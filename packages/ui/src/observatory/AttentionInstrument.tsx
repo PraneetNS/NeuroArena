@@ -485,13 +485,28 @@ export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
 
         {/* Horizontal Tokens Row */}
         <div
+          tabIndex={0}
+          role="region"
+          aria-label="Attention token strip. Use Left and Right arrow keys to navigate tokens."
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              setSelectedTokenIdx((prev) => (prev === null ? 0 : Math.min(T - 1, prev + 1)));
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              setSelectedTokenIdx((prev) => (prev === null ? 0 : Math.max(0, prev - 1)));
+            } else if (e.key === 'Escape') {
+              setSelectedTokenIdx(null);
+            }
+          }}
           style={{
             display: 'flex',
             gap: 'var(--na-space-1)',
             overflowX: 'auto',
             paddingTop: 'var(--na-space-3)',
             borderTop: '1px solid var(--na-line)',
-            alignItems: 'flex-start'
+            alignItems: 'flex-start',
+            outline: 'none'
           }}
         >
           {inspection.tokens.map((_tokId, idx) => {
