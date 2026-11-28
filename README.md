@@ -38,9 +38,11 @@ NeuroArena runs an end-to-end autoregressive Transformer engine written with zer
   - **Scout**: Compact 4-layer, 4-head transformer ($d_{\text{model}} = 64$) for rapid iteration and tutorial beats.
   - **Pioneer**: Mid-tier 6-layer model for intermediate domain tasks.
   - **Elder**: 12-layer deep transformer trained to convergence on curated textual corpora.
+- **N-Gram Engine (`NGramEngine`)**: Full $N=1..5$ count tables with Modified Kneser-Ney (MKN) and Add-k smoothing, hash-based context lookup, and sparsity backoff analysis.
 - **Compute Shaders (WGSL)**: Custom forward and backward passes, scaled dot-product attention with KV caching, fused LayerNorm, custom Cross-Entropy loss with online softmax stabilization, and parallel AdamW optimizer kernel with weight decay and gradient clipping.
 - **Automated Diagnostics**: Real-time diagnostic monitors detecting optimization divergence, gradient stalls, slow progress (sub-optimal learning rates), and overfitting via running-average validation loss tracking.
 - **Attention Probing**: Real-time head pattern classification across attention layers (previous-token, local-window, first-token, and induction heads).
+- **Proven Results Ledger (`pnpm results`)**: Cryptographically guarded ledger generating `docs/results/latest.json` with strict commit, tokenizer, and evaluation set hash verification.
 
 ---
 
@@ -127,6 +129,27 @@ pnpm --filter @na/bench dev
 # Build all packages and applications
 pnpm build
 ```
+
+---
+
+## 🧵 Region 1: The Loom & Count-Based N-Gram Modeling
+
+In Region 1 (The Fen), players interact with **The Loom**—a diegetic machine where historical count-based language models are woven and analyzed:
+- **Beads & Threads**: Tokens appear as beads along warp threads, where thread thickness corresponds to empirical collocation frequency.
+- **Context Fraying**: When an unseen context is encountered during text generation, the thread visibly frays, showing the exact step-by-step backoff to lower-order n-grams.
+- **Smoothing Models**: Evaluates both Modified Kneser-Ney (MKN) and naive Add-k smoothing across orders $N=1..5$ to illustrate why discrete counting struggles as context length increases (combinatorial explosion and sparsity).
+- **The Crossover**: Demonstrates the exact empirical boundary where the continuous representations of a Scout Transformer surpass count-based n-grams on held-out validation loss.
+
+### Measured N-Gram vs Transformer Crossover
+*Source: [`docs/R1D_PROVENANCE_LEDGER.md`](file:///d:/NeuroArena/docs/R1D_PROVENANCE_LEDGER.md)*
+
+| Data Size | KN Trigram (nats/char) | Scout 3k (nats/char) | Scout 12k (nats/char) | Winner | Crossover Step |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **25k** | 2.3771 | 2.4182 | 2.2965 | KN Trigram at 3k; Scout at 12k | Step 6,250 |
+| **100k** | 1.9796 | 1.8415 | 1.6219 | Scout | Step 1,450 |
+| **174k (Camp)**| 1.8660 | 1.4833 | 1.4283 | Scout | Step 1,120 |
+| **400k** | 1.7481 | 1.3411 | 1.2210 | Scout | Step 720 |
+| **Full TRAIN** | 1.5269 | 1.2657 | 1.1588 | Scout | Step 480 |
 
 ---
 
