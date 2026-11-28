@@ -409,9 +409,9 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'workbench_train_scout',
     paragraphs: [
       'Perplexity is the exponentiated cross-entropy loss (PPL = exp(loss)), representing the effective branching factor—the number of equally likely tokens the model is choosing between at each step. Lower perplexity indicates greater predictive confidence.',
-      'On the bpe1024-v2 Shakespeare general validation set (4 whole works, 214,980 tokens), uniform random guessing yields PPL 1,024.0 (loss 6.932 nats). The unigram baseline drops perplexity to 316.8 (5.758 nats), bigram to 55.6 (4.018 nats), Kneser-Ney trigram to 33.8 (3.522 nats), Scout to 18.6 (2.925 nats), and Elder-H (12,000 steps) to 27.6 (3.319 nats).'
+      'On the bpe1024-v2 Shakespeare general validation set (4 whole works, 214,980 tokens), uniform random guessing yields PPL 1,024.0 (loss 6.932 nats). The unigram baseline drops perplexity to 316.8 (5.758 nats), bigram to 55.2 (4.011 nats), Kneser-Ney trigram to 32.9 (3.493 nats), Scout to 18.6 (2.925 nats), and Elder-H (12,000 steps, full context T=128) achieves PPL 12.05 (2.489 nats, strictly outperforming Scout).'
     ],
-    formulaPlain: 'Perplexity = exp(Loss_nats) ; PPL: Uniform=1024.0 → Unigram=316.8 → Bigram=55.6 → Trigram_KN=33.8 → Scout=18.6 → Elder-H=27.6',
+    formulaPlain: 'Perplexity = exp(Loss_nats) ; PPL: Uniform=1024.0 → Unigram=316.8 → Bigram=55.2 → Trigram_KN=32.9 → Scout=18.6 → Elder-H=12.05',
     widgetType: 'perplexity_widget'
   },
 

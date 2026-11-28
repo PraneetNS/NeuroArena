@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CODEX_ENTRIES, CodexConceptId, CodexEntryDef } from '@na/game-core';
-import { BASELINES } from '@na/ml-core';
+import { BASELINES, PERPLEXITY_CANONICAL, GENERATED_RESULTS } from '@na/ml-core';
 
 export interface CodexModalProps {
   isOpen: boolean;
@@ -1349,33 +1349,33 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
                       <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Uniform Random</div>
                       <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-danger)', fontWeight: 700, marginTop: '2px' }}>
-                        PPL 1,024.0
+                        PPL {PERPLEXITY_CANONICAL.uniform.toFixed(1)}
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: 6.932 nats</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.canonicalGates.uniform.tok.toFixed(3)} nats</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
                       <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>KN Trigram</div>
                       <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-warning)', fontWeight: 700, marginTop: '2px' }}>
-                        PPL 33.8
+                        PPL {PERPLEXITY_CANONICAL.trigram.toFixed(1)}
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: 3.522 nats</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.canonicalGates.trigramCanonical.tok.toFixed(3)} nats</div>
                     </div>
 
-                    <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
+                    <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent-cool)' }}>
                       <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Scout (3k Steps)</div>
                       <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 700, marginTop: '2px' }}>
-                        PPL 18.6
+                        PPL {PERPLEXITY_CANONICAL.scout3k.toFixed(1)}
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: 2.925 nats</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.canonicalGates.scout3k.tok.toFixed(3)} nats</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent)' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-accent)', textTransform: 'uppercase' }}>Elder-H (12k Steps)</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-accent)', textTransform: 'uppercase' }}>Elder-H (12k Steps, T=128)</div>
                       <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 700, marginTop: '2px' }}>
-                        PPL 27.6
+                        PPL {PERPLEXITY_CANONICAL.elderH.toFixed(2)}
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)', marginTop: '2px' }}>Loss: 3.319 nats</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.elderH.fullContext.valLossTok.toFixed(3)} nats</div>
                     </div>
                   </div>
                 </div>

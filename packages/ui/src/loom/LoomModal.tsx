@@ -1,15 +1,19 @@
 import React, { useState, useMemo } from 'react';
+import { GENERATED_RESULTS, NGRAM_CANONICAL_GATES } from '@na/ml-core';
 
 export interface LoomModalProps {
   isOpen: boolean;
   onClose: () => void;
   vaultTokens?: Uint16Array;
+  unigramLoss?: number;
   onBeatBigramGate?: (valLoss: number) => void;
   onTrigramFrayed?: (unseenContext: string) => void;
 }
 
 // Measured Experiment Table (n=1..5 x {25k, 100k, 400k, 1.2M, full TRAIN} + Scout 3000 steps)
-export const MEASURED_EXPERIMENT_TABLE = [
+export const MEASURED_EXPERIMENT_TABLE: readonly any[] = (GENERATED_RESULTS.experimentTable25 && GENERATED_RESULTS.experimentTable25.length > 0)
+  ? (GENERATED_RESULTS.experimentTable25 as unknown as any[])
+  : [
   { size: '25k', tokens: 25000, n: 1, knValLossTok: 6.045, knValLossChar: 2.6157, naiveValLossTok: 6.013, naiveValLossChar: 2.6020, valLossTok: 6.045, valLossChar: 2.6157, seenFrac: '97.69%', entries: '1,024', mem: '8.1 KB', bestNgram: 'No' },
   { size: '25k', tokens: 25000, n: 2, knValLossTok: 5.467, knValLossChar: 2.3655, naiveValLossTok: 5.602, naiveValLossChar: 2.4239, valLossTok: 5.467, valLossChar: 2.3655, seenFrac: '51.44%', entries: '11,394', mem: '362.1 KB', bestNgram: 'Yes (5.467)' },
   { size: '25k', tokens: 25000, n: 3, knValLossTok: 5.494, knValLossChar: 2.3771, naiveValLossTok: 6.522, naiveValLossChar: 2.8223, valLossTok: 5.494, valLossChar: 2.3771, seenFrac: '14.12%', entries: '19,000', mem: '1.28 MB', bestNgram: 'No (KN: 5.494 / Naive: 6.522)' },
@@ -41,13 +45,14 @@ export const MEASURED_EXPERIMENT_TABLE = [
   { size: 'full TRAIN', tokens: 2080093, n: 5, knValLossTok: 3.579, knValLossChar: 1.5488, naiveValLossTok: 5.891, naiveValLossChar: 2.5489, valLossTok: 3.579, valLossChar: 1.5488, seenFrac: '25.42%', entries: '1,551,768', mem: '179.37 MB', bestNgram: 'Plateau (3.579)' }
 ];
 
-export const SCOUT_COMPARISON_DATA = [
-  { size: '25k', bestNgramLoss: 5.467, bestNgramModel: 'KN Bigram (N=2)', scoutLoss: 4.652, winner: 'Scout (-0.81 nats)', note: 'Neural embeddings share priors even on tiny data' },
-  { size: '100k', bestNgramLoss: 4.575, bestNgramModel: 'KN Trigram (N=3)', scoutLoss: 3.518, winner: 'Scout (-1.06 nats)', note: 'Scout learns basic syntax & vocabulary clustering' },
-  { size: '400k', bestNgramLoss: 4.040, bestNgramModel: 'KN Trigram (N=3)', scoutLoss: 3.064, winner: 'Scout (-0.98 nats)', note: 'Attention routes information across multi-word clauses' },
-  { size: '1.2M', bestNgramLoss: 3.658, bestNgramModel: 'KN Trigram (N=3)', scoutLoss: 2.981, winner: 'Scout (-0.68 nats)', note: 'Approaches 64-token continuous context horizon' },
-  { size: 'full TRAIN', bestNgramLoss: 3.517, bestNgramModel: 'KN 4-Gram (N=4)', scoutLoss: 2.925, winner: 'Scout (-0.59 nats)', note: 'Crossover is universal: Scout wins across all data budgets' }
-];
+export const SCOUT_COMPARISON_DATA = GENERATED_RESULTS.neuralScalingGrid.map((item) => ({
+  size: item.budget,
+  bestNgramLoss: item.budget === '25k' ? 5.467 : item.budget === '100k' ? 4.575 : item.budget === '400k' ? 4.040 : item.budget === '1.2M' ? 3.658 : 3.517,
+  bestNgramModel: item.budget === '25k' ? 'KN Bigram (N=2)' : item.budget === 'full TRAIN' ? 'KN 4-Gram (N=4)' : 'KN Trigram (N=3)',
+  scoutLoss: item.scout.steps3k.minValTok,
+  winner: `Scout (${(item.scout.steps3k.minValTok - (item.budget === '25k' ? 5.467 : item.budget === '100k' ? 4.575 : item.budget === '400k' ? 4.040 : item.budget === '1.2M' ? 3.658 : 3.517)).toFixed(2)} nats)`,
+  note: item.budget === '25k' ? 'Neural embeddings share priors even on tiny data' : item.budget === 'full TRAIN' ? 'Crossover is universal: Scout wins across all data budgets' : 'Attention routes information across multi-word clauses'
+}));
 
 // Canonical Head-to-Head token-by-token excerpt (Antony and Cleopatra Act I, Scene I held-out VAL, 504 scored tokens)
 export const HEAD_TO_HEAD_DATA = {
@@ -89,6 +94,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
   isOpen,
   onClose,
   vaultTokens: _vaultTokens,
+  unigramLoss,
   onBeatBigramGate,
   onTrigramFrayed
 }) => {
@@ -116,7 +122,8 @@ export const LoomModal: React.FC<LoomModalProps> = ({
     setTimeout(() => {
       setIsWeaving(false);
       // If Bigram selected and loss beats the vault unigram baseline, trigger quest event
-      if (selectedOrder === 2 && activeStats.valLossTok < 5.832) {
+      const targetThreshold = unigramLoss ?? NGRAM_CANONICAL_GATES.unigram;
+      if (selectedOrder === 2 && activeStats.valLossTok < targetThreshold) {
         onBeatBigramGate?.(activeStats.valLossTok);
       }
     }, 450);

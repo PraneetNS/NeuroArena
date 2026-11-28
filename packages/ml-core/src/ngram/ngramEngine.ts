@@ -21,6 +21,7 @@
  */
 
 import { ByteBPE } from '../tokenizers/bpe.js';
+import { GENERATED_RESULTS } from '../generatedResults.js';
 
 export type SmoothingMode = 'kn' | 'naive';
 
@@ -68,19 +69,19 @@ export interface NGramBuildBenchmark {
 
 // Canonical empirical gates produced by KN smoothing on full TRAIN (bpe1024-v2)
 export const NGRAM_CANONICAL_GATES = {
-  unigram: 5.758,
-  bigram: 4.017,
-  trigram: 3.522, // 3.5218 nats/token with D3=0.88
-  fourgram: 3.515,
-  fivegram: 3.578
+  unigram: GENERATED_RESULTS.canonicalGates.unigram.tok,
+  bigram: GENERATED_RESULTS.canonicalGates.bigramKn.tok,
+  trigram: GENERATED_RESULTS.canonicalGates.trigramCanonical.tok,
+  fourgram: GENERATED_RESULTS.canonicalGates.fourgramKn.tok,
+  fivegram: GENERATED_RESULTS.canonicalGates.fivegramKn.tok
 } as const;
 
 export const NGRAM_CANONICAL_GATES_PER_CHAR = {
-  unigram: 2.4921,
-  bigram: 1.7386,
-  trigram: 1.5241, // 1.5241 nats/char (3.5218 / 2.3107)
-  fourgram: 1.5213,
-  fivegram: 1.5484
+  unigram: GENERATED_RESULTS.canonicalGates.unigram.char,
+  bigram: GENERATED_RESULTS.canonicalGates.bigramKn.char,
+  trigram: GENERATED_RESULTS.canonicalGates.trigramCanonical.char,
+  fourgram: GENERATED_RESULTS.canonicalGates.fourgramKn.char,
+  fivegram: GENERATED_RESULTS.canonicalGates.fivegramKn.char
 } as const;
 
 // Naive table failure gates (no backoff, Add-k)

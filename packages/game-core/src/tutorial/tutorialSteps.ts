@@ -316,8 +316,9 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
     },
     completionTrigger: 'loom_bigram_beaten',
     validateCompletion: (event: TutorialEvent) => {
-      const loss = event.payload?.valLoss ?? event.payload?.bigramLoss ?? 99;
-      const unigramLoss = event.payload?.unigramLoss ?? 5.832;
+      const loss = event.payload?.valLoss ?? event.payload?.bigramLoss;
+      const unigramLoss = event.payload?.unigramLoss;
+      if (typeof loss !== 'number' || typeof unigramLoss !== 'number') return false;
       return loss < unigramLoss;
     },
     expectedDurationSec: 180
@@ -354,8 +355,9 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
     },
     completionTrigger: 'scout_trigram_beaten',
     validateCompletion: (event: TutorialEvent) => {
-      const loss = event.payload?.valLoss ?? 99;
-      const targetTrigramLoss = event.payload?.targetTrigramLoss ?? 4.445;
+      const loss = event.payload?.valLoss;
+      const targetTrigramLoss = event.payload?.targetTrigramLoss;
+      if (typeof loss !== 'number' || typeof targetTrigramLoss !== 'number') return false;
       return loss <= targetTrigramLoss;
     },
     expectedDurationSec: 240

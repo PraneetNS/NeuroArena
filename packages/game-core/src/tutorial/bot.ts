@@ -6,6 +6,7 @@
 
 import { TutorialDirector } from './director.js';
 import { TutorialEvent, TutorialStepId } from './types.js';
+import { BASELINES } from '@na/ml-core/baselines';
 
 export interface BotRunReport {
   success: boolean;
@@ -130,7 +131,7 @@ export class TutorialBot {
       },
       {
         stepId: 'loom_build_bigram',
-        event: { type: 'loom_bigram_beaten', payload: { valLoss: 4.614, bigramLoss: 4.614, unigramLoss: 5.832 } },
+        event: { type: 'loom_bigram_beaten', payload: { valLoss: 4.011, bigramLoss: 4.011, unigramLoss: BASELINES.unigram } },
         simulatedDelayMs: 60
       },
       {
@@ -140,7 +141,7 @@ export class TutorialBot {
       },
       {
         stepId: 'workbench_train_scout',
-        event: { type: 'scout_trigram_beaten', payload: { valLoss: 2.925, targetTrigramLoss: 4.445 } },
+        event: { type: 'scout_trigram_beaten', payload: { valLoss: 2.925, targetTrigramLoss: BASELINES.trigram } },
         simulatedDelayMs: 80
       },
       {

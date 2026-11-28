@@ -1150,10 +1150,32 @@ export class NeuroArenaGame {
     this.latestSample = null;
     this.isTrainingCompleted = false;
 
+    let hasFiredTrigramBeaten = false;
+    const vaultTokensForCamp = this.vaultManager.vaultToTokenStream(this.tokenizer).trainTokens;
+    let liveTrigramLoss: number;
+    if (vaultTokensForCamp && vaultTokensForCamp.length >= 100) {
+      const engine = new mlCore.NGramEngine();
+      engine.build(vaultTokensForCamp, 3);
+      const valTokens = mlCore.getValTokens();
+      liveTrigramLoss = engine.valLoss(3, valTokens, undefined, 'kn').valLossPerToken;
+    } else {
+      liveTrigramLoss = mlCore.NGRAM_CANONICAL_GATES.trigram;
+    }
+
     this.campUnsubscribe = runtime.subscribe({
       onStep: (stats) => {
         this.latestStepStats = stats;
         this.campScene?.onTrainingStep(stats);
+        if (stats.valLoss <= liveTrigramLoss && !hasFiredTrigramBeaten) {
+          hasFiredTrigramBeaten = true;
+          this.director.handleEvent({
+            type: 'scout_trigram_beaten',
+            payload: {
+              valLoss: stats.valLoss,
+              targetTrigramLoss: liveTrigramLoss
+            }
+          });
+        }
       },
       onSample: (sample) => {
         this.latestSample = sample;
@@ -1175,12 +1197,13 @@ export class NeuroArenaGame {
           this.campScene?.onTrainingFinished();
           this.renderCampOverlay();
           this.director.handleEvent({ type: 'model_trained', payload: this.latestStepStats });
-          if (this.latestStepStats) {
+          if (this.latestStepStats && !hasFiredTrigramBeaten) {
+            hasFiredTrigramBeaten = true;
             this.director.handleEvent({
               type: 'scout_trigram_beaten',
               payload: {
                 valLoss: this.latestStepStats.valLoss,
-                targetTrigramLoss: 4.445
+                targetTrigramLoss: liveTrigramLoss
               }
             });
           }
@@ -1472,16 +1495,28 @@ export class NeuroArenaGame {
   }
 
   private renderLoom(): void {
+    const vaultTokens = this.vaultManager.vaultToTokenStream(this.tokenizer).trainTokens;
+    let liveUnigramLoss: number;
+    if (vaultTokens && vaultTokens.length >= 100) {
+      const engine = new mlCore.NGramEngine();
+      engine.build(vaultTokens, 1);
+      const valTokens = mlCore.getValTokens();
+      liveUnigramLoss = engine.valLoss(1, valTokens).valLossPerToken;
+    } else {
+      liveUnigramLoss = mlCore.NGRAM_CANONICAL_GATES.unigram;
+    }
+
     this.loomRoot.render(
       React.createElement(LoomModal, {
         isOpen: this.isLoomOpen,
         onClose: () => this.toggleLoom(false),
-        vaultTokens: this.vaultManager.vaultToTokenStream(this.tokenizer).tokens,
+        vaultTokens,
+        unigramLoss: liveUnigramLoss,
         onBeatBigramGate: (valLoss: number) => {
           this.audio.playCheckpointUnlocked();
           this.director.handleEvent({
             type: 'loom_bigram_beaten',
-            payload: { valLoss, bigramLoss: valLoss, unigramLoss: 5.832 }
+            payload: { valLoss, bigramLoss: valLoss, unigramLoss: liveUnigramLoss }
           });
         },
         onTrigramFrayed: (unseenContext: string) => {
