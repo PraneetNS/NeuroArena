@@ -45,8 +45,9 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
     },
     completionTrigger: 'shard_harvested',
     validateCompletion: (event: TutorialEvent, _state: TutorialState) => {
-      const count = event.payload?.keptCount ?? 0;
-      return count >= 3 || event.type === 'shard_harvested';
+      const count = event.payload?.keptCount ?? event.payload?.vaultCount ?? 0;
+      const added = event.payload?.addedCount ?? 1;
+      return event.type === 'shard_harvested' && count >= 1 && added > 0;
     },
     fallbackTrigger: (_state: TutorialState) => {
       // Fallback: If player wandered away without harvesting, ping nearest shard
@@ -85,7 +86,8 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
     },
     completionTrigger: 'shard_discarded',
     validateCompletion: (event: TutorialEvent) => {
-      return event.type === 'shard_discarded';
+      const discarded = event.payload?.discarded === true || (event.payload?.discardedCount ?? 0) > 0;
+      return event.type === 'shard_discarded' && discarded;
     },
     fallbackTrigger: (_state: TutorialState) => {
       // Fallback: If player discarded both shards, automatically respawn a clean shard
@@ -106,7 +108,8 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
     },
     completionTrigger: 'cache_swept',
     validateCompletion: (event: TutorialEvent) => {
-      return event.type === 'cache_swept';
+      const tokensGrown = event.payload?.tokensGrown === true || (event.payload?.tokensAdded ?? 0) > 0 || (event.payload?.newTokens ?? 0) > (event.payload?.oldTokens ?? 0);
+      return event.type === 'cache_swept' && tokensGrown;
     },
     fallbackTrigger: (_state: TutorialState) => {
       // Fallback: Auto-inject cache shards into vault if player misses sweep
@@ -357,8 +360,10 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
     validateCompletion: (event: TutorialEvent) => {
       const loss = event.payload?.valLoss;
       const targetTrigramLoss = event.payload?.targetTrigramLoss;
+      const isFinished = event.payload?.isFinished !== false;
+      const finalStep = event.payload?.finalStep ?? event.payload?.step ?? 3000;
       if (typeof loss !== 'number' || typeof targetTrigramLoss !== 'number') return false;
-      return loss <= targetTrigramLoss;
+      return isFinished && finalStep >= 3000 && loss <= targetTrigramLoss;
     },
     expectedDurationSec: 240
   },

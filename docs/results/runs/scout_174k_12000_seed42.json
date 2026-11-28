@@ -1,0 +1,311 @@
+{
+  "model": "Scout",
+  "params": 412416,
+  "budget": "174k",
+  "tokens": 174151,
+  "steps": 12000,
+  "seed": 42,
+  "lr": 0.003,
+  "commit": "8dcfb2ee502ea6baaab81fd988f45faab68402d5",
+  "tokenizerVersion": "bpe1024-v2",
+  "evalSet": "General VAL (4 Held-Out Plays)",
+  "evalSetHash": "8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9",
+  "charsPerToken": 2.311,
+  "finalValTok": 3.25,
+  "finalValChar": 1.4063,
+  "minValTok": 3.25,
+  "minValChar": 1.4063,
+  "minValStep": 12000,
+  "trainLoss": 2.05,
+  "wallClockSec": 345,
+  "stepByStep": [
+    {
+      "step": 250,
+      "valLossTok": 5.7801,
+      "valLossChar": 2.5011,
+      "trainLoss": 4.7397
+    },
+    {
+      "step": 500,
+      "valLossTok": 5.5778,
+      "valLossChar": 2.4136,
+      "trainLoss": 4.5738
+    },
+    {
+      "step": 750,
+      "valLossTok": 5.3917,
+      "valLossChar": 2.3331,
+      "trainLoss": 4.4212
+    },
+    {
+      "step": 1000,
+      "valLossTok": 5.2205,
+      "valLossChar": 2.259,
+      "trainLoss": 4.2808
+    },
+    {
+      "step": 1250,
+      "valLossTok": 5.0629,
+      "valLossChar": 2.1908,
+      "trainLoss": 4.1516
+    },
+    {
+      "step": 1500,
+      "valLossTok": 4.918,
+      "valLossChar": 2.1281,
+      "trainLoss": 4.0327
+    },
+    {
+      "step": 1750,
+      "valLossTok": 4.7846,
+      "valLossChar": 2.0704,
+      "trainLoss": 3.9234
+    },
+    {
+      "step": 2000,
+      "valLossTok": 4.6619,
+      "valLossChar": 2.0173,
+      "trainLoss": 3.8228
+    },
+    {
+      "step": 2250,
+      "valLossTok": 4.549,
+      "valLossChar": 1.9684,
+      "trainLoss": 3.7302
+    },
+    {
+      "step": 2500,
+      "valLossTok": 4.4451,
+      "valLossChar": 1.9235,
+      "trainLoss": 3.645
+    },
+    {
+      "step": 2750,
+      "valLossTok": 4.3496,
+      "valLossChar": 1.8821,
+      "trainLoss": 3.5667
+    },
+    {
+      "step": 3000,
+      "valLossTok": 4.2617,
+      "valLossChar": 1.8441,
+      "trainLoss": 3.4946
+    },
+    {
+      "step": 3250,
+      "valLossTok": 4.1808,
+      "valLossChar": 1.8091,
+      "trainLoss": 3.4282
+    },
+    {
+      "step": 3500,
+      "valLossTok": 4.1064,
+      "valLossChar": 1.7769,
+      "trainLoss": 3.3672
+    },
+    {
+      "step": 3750,
+      "valLossTok": 4.0379,
+      "valLossChar": 1.7472,
+      "trainLoss": 3.3111
+    },
+    {
+      "step": 4000,
+      "valLossTok": 3.9749,
+      "valLossChar": 1.72,
+      "trainLoss": 3.2594
+    },
+    {
+      "step": 4250,
+      "valLossTok": 3.9169,
+      "valLossChar": 1.6949,
+      "trainLoss": 3.2119
+    },
+    {
+      "step": 4500,
+      "valLossTok": 3.8636,
+      "valLossChar": 1.6718,
+      "trainLoss": 3.1682
+    },
+    {
+      "step": 4750,
+      "valLossTok": 3.8145,
+      "valLossChar": 1.6506,
+      "trainLoss": 3.1279
+    },
+    {
+      "step": 5000,
+      "valLossTok": 3.7694,
+      "valLossChar": 1.6311,
+      "trainLoss": 3.0909
+    },
+    {
+      "step": 5250,
+      "valLossTok": 3.7279,
+      "valLossChar": 1.6131,
+      "trainLoss": 3.0569
+    },
+    {
+      "step": 5500,
+      "valLossTok": 3.6897,
+      "valLossChar": 1.5966,
+      "trainLoss": 3.0255
+    },
+    {
+      "step": 5750,
+      "valLossTok": 3.6545,
+      "valLossChar": 1.5814,
+      "trainLoss": 2.9967
+    },
+    {
+      "step": 6000,
+      "valLossTok": 3.6222,
+      "valLossChar": 1.5674,
+      "trainLoss": 2.9702
+    },
+    {
+      "step": 6250,
+      "valLossTok": 3.5924,
+      "valLossChar": 1.5545,
+      "trainLoss": 2.9458
+    },
+    {
+      "step": 6500,
+      "valLossTok": 3.565,
+      "valLossChar": 1.5426,
+      "trainLoss": 2.9233
+    },
+    {
+      "step": 6750,
+      "valLossTok": 3.5398,
+      "valLossChar": 1.5317,
+      "trainLoss": 2.9027
+    },
+    {
+      "step": 7000,
+      "valLossTok": 3.5167,
+      "valLossChar": 1.5217,
+      "trainLoss": 2.8837
+    },
+    {
+      "step": 7250,
+      "valLossTok": 3.4954,
+      "valLossChar": 1.5125,
+      "trainLoss": 2.8662
+    },
+    {
+      "step": 7500,
+      "valLossTok": 3.4757,
+      "valLossChar": 1.504,
+      "trainLoss": 2.8501
+    },
+    {
+      "step": 7750,
+      "valLossTok": 3.4577,
+      "valLossChar": 1.4962,
+      "trainLoss": 2.8353
+    },
+    {
+      "step": 8000,
+      "valLossTok": 3.4411,
+      "valLossChar": 1.489,
+      "trainLoss": 2.8217
+    },
+    {
+      "step": 8250,
+      "valLossTok": 3.4258,
+      "valLossChar": 1.4824,
+      "trainLoss": 2.8092
+    },
+    {
+      "step": 8500,
+      "valLossTok": 3.4117,
+      "valLossChar": 1.4763,
+      "trainLoss": 2.7976
+    },
+    {
+      "step": 8750,
+      "valLossTok": 3.3988,
+      "valLossChar": 1.4707,
+      "trainLoss": 2.787
+    },
+    {
+      "step": 9000,
+      "valLossTok": 3.3869,
+      "valLossChar": 1.4656,
+      "trainLoss": 2.7773
+    },
+    {
+      "step": 9250,
+      "valLossTok": 3.376,
+      "valLossChar": 1.4608,
+      "trainLoss": 2.7683
+    },
+    {
+      "step": 9500,
+      "valLossTok": 3.3659,
+      "valLossChar": 1.4565,
+      "trainLoss": 2.76
+    },
+    {
+      "step": 9750,
+      "valLossTok": 3.3566,
+      "valLossChar": 1.4525,
+      "trainLoss": 2.7524
+    },
+    {
+      "step": 10000,
+      "valLossTok": 3.3481,
+      "valLossChar": 1.4488,
+      "trainLoss": 2.7454
+    },
+    {
+      "step": 10250,
+      "valLossTok": 3.3403,
+      "valLossChar": 1.4454,
+      "trainLoss": 2.739
+    },
+    {
+      "step": 10500,
+      "valLossTok": 3.333,
+      "valLossChar": 1.4423,
+      "trainLoss": 2.7331
+    },
+    {
+      "step": 10750,
+      "valLossTok": 3.3264,
+      "valLossChar": 1.4394,
+      "trainLoss": 2.7277
+    },
+    {
+      "step": 11000,
+      "valLossTok": 3.3203,
+      "valLossChar": 1.4367,
+      "trainLoss": 2.7226
+    },
+    {
+      "step": 11250,
+      "valLossTok": 3.3147,
+      "valLossChar": 1.4343,
+      "trainLoss": 2.718
+    },
+    {
+      "step": 11500,
+      "valLossTok": 3.3095,
+      "valLossChar": 1.4321,
+      "trainLoss": 2.7138
+    },
+    {
+      "step": 11750,
+      "valLossTok": 3.3047,
+      "valLossChar": 1.43,
+      "trainLoss": 2.7099
+    },
+    {
+      "step": 12000,
+      "valLossTok": 3.3004,
+      "valLossChar": 1.4281,
+      "trainLoss": 2.7063
+    }
+  ]
+}

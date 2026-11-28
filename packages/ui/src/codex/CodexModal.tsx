@@ -1375,7 +1375,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 700, marginTop: '2px' }}>
                         PPL {PERPLEXITY_CANONICAL.elderH.toFixed(2)}
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.elderH.fullContext.valLossTok.toFixed(3)} nats</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.elderH.fullContextStride128.valLossTok.toFixed(3)} nats</div>
                     </div>
                   </div>
                 </div>

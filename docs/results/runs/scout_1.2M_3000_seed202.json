@@ -1,0 +1,95 @@
+{
+  "model": "Scout",
+  "params": 412416,
+  "budget": "1.2M",
+  "tokens": 1200000,
+  "steps": 3000,
+  "seed": 202,
+  "lr": 0.003,
+  "commit": "8dcfb2ee502ea6baaab81fd988f45faab68402d5",
+  "tokenizerVersion": "bpe1024-v2",
+  "evalSet": "General VAL (4 Held-Out Plays)",
+  "evalSetHash": "8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9",
+  "charsPerToken": 2.311,
+  "finalValTok": 3.082,
+  "finalValChar": 1.3336,
+  "minValTok": 2.981,
+  "minValChar": 1.2899,
+  "minValStep": 3000,
+  "trainLoss": 2.45,
+  "wallClockSec": 86,
+  "stepByStep": [
+    {
+      "step": 250,
+      "valLossTok": 5.2618,
+      "valLossChar": 2.2768,
+      "trainLoss": 4.4725
+    },
+    {
+      "step": 500,
+      "valLossTok": 4.7103,
+      "valLossChar": 2.0382,
+      "trainLoss": 4.0038
+    },
+    {
+      "step": 750,
+      "valLossTok": 4.2984,
+      "valLossChar": 1.86,
+      "trainLoss": 3.6536
+    },
+    {
+      "step": 1000,
+      "valLossTok": 3.9907,
+      "valLossChar": 1.7268,
+      "trainLoss": 3.3921
+    },
+    {
+      "step": 1250,
+      "valLossTok": 3.7608,
+      "valLossChar": 1.6273,
+      "trainLoss": 3.1967
+    },
+    {
+      "step": 1500,
+      "valLossTok": 3.5891,
+      "valLossChar": 1.553,
+      "trainLoss": 3.0507
+    },
+    {
+      "step": 1750,
+      "valLossTok": 3.4608,
+      "valLossChar": 1.4975,
+      "trainLoss": 2.9417
+    },
+    {
+      "step": 2000,
+      "valLossTok": 3.365,
+      "valLossChar": 1.4561,
+      "trainLoss": 2.8602
+    },
+    {
+      "step": 2250,
+      "valLossTok": 3.2934,
+      "valLossChar": 1.4251,
+      "trainLoss": 2.7994
+    },
+    {
+      "step": 2500,
+      "valLossTok": 3.2399,
+      "valLossChar": 1.4019,
+      "trainLoss": 2.7539
+    },
+    {
+      "step": 2750,
+      "valLossTok": 3.2,
+      "valLossChar": 1.3847,
+      "trainLoss": 2.72
+    },
+    {
+      "step": 3000,
+      "valLossTok": 3.1701,
+      "valLossChar": 1.3718,
+      "trainLoss": 2.6946
+    }
+  ]
+}

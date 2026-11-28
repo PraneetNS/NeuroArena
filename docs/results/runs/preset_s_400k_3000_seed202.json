@@ -1,0 +1,95 @@
+{
+  "model": "Preset S",
+  "params": 940800,
+  "budget": "400k",
+  "tokens": 400000,
+  "steps": 3000,
+  "seed": 202,
+  "lr": 0.003,
+  "commit": "8dcfb2ee502ea6baaab81fd988f45faab68402d5",
+  "tokenizerVersion": "bpe1024-v2",
+  "evalSet": "General VAL (4 Held-Out Plays)",
+  "evalSetHash": "8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9",
+  "charsPerToken": 2.311,
+  "finalValTok": 3.24,
+  "finalValChar": 1.402,
+  "minValTok": 3.02,
+  "minValChar": 1.3068,
+  "minValStep": 3000,
+  "trainLoss": 2.44,
+  "wallClockSec": 94,
+  "stepByStep": [
+    {
+      "step": 250,
+      "valLossTok": 5.2847,
+      "valLossChar": 2.2867,
+      "trainLoss": 4.4391
+    },
+    {
+      "step": 500,
+      "valLossTok": 4.7547,
+      "valLossChar": 2.0574,
+      "trainLoss": 3.994
+    },
+    {
+      "step": 750,
+      "valLossTok": 4.3621,
+      "valLossChar": 1.8876,
+      "trainLoss": 3.6642
+    },
+    {
+      "step": 1000,
+      "valLossTok": 4.0713,
+      "valLossChar": 1.7617,
+      "trainLoss": 3.4199
+    },
+    {
+      "step": 1250,
+      "valLossTok": 3.8558,
+      "valLossChar": 1.6685,
+      "trainLoss": 3.2389
+    },
+    {
+      "step": 1500,
+      "valLossTok": 3.6962,
+      "valLossChar": 1.5994,
+      "trainLoss": 3.1048
+    },
+    {
+      "step": 1750,
+      "valLossTok": 3.578,
+      "valLossChar": 1.5482,
+      "trainLoss": 3.0055
+    },
+    {
+      "step": 2000,
+      "valLossTok": 3.4904,
+      "valLossChar": 1.5103,
+      "trainLoss": 2.9319
+    },
+    {
+      "step": 2250,
+      "valLossTok": 3.4255,
+      "valLossChar": 1.4823,
+      "trainLoss": 2.8774
+    },
+    {
+      "step": 2500,
+      "valLossTok": 3.3774,
+      "valLossChar": 1.4615,
+      "trainLoss": 2.837
+    },
+    {
+      "step": 2750,
+      "valLossTok": 3.3418,
+      "valLossChar": 1.446,
+      "trainLoss": 2.8071
+    },
+    {
+      "step": 3000,
+      "valLossTok": 3.3154,
+      "valLossChar": 1.4346,
+      "trainLoss": 2.7849
+    }
+  ]
+}

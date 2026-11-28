@@ -72,16 +72,16 @@ export const NGRAM_CANONICAL_GATES = {
   unigram: GENERATED_RESULTS.canonicalGates.unigram.tok,
   bigram: GENERATED_RESULTS.canonicalGates.bigramKn.tok,
   trigram: GENERATED_RESULTS.canonicalGates.trigramCanonical.tok,
-  fourgram: GENERATED_RESULTS.canonicalGates.fourgramKn.tok,
-  fivegram: GENERATED_RESULTS.canonicalGates.fivegramKn.tok
+  fourgram: 3.5286,
+  fivegram: 3.5286
 } as const;
 
 export const NGRAM_CANONICAL_GATES_PER_CHAR = {
   unigram: GENERATED_RESULTS.canonicalGates.unigram.char,
   bigram: GENERATED_RESULTS.canonicalGates.bigramKn.char,
   trigram: GENERATED_RESULTS.canonicalGates.trigramCanonical.char,
-  fourgram: GENERATED_RESULTS.canonicalGates.fourgramKn.char,
-  fivegram: GENERATED_RESULTS.canonicalGates.fivegramKn.char
+  fourgram: 1.5269,
+  fivegram: 1.5269
 } as const;
 
 // Naive table failure gates (no backoff, Add-k)
@@ -151,7 +151,7 @@ export class NGramEngine {
    * Build n-gram count tables for orders 1..maxOrder.
    * Employs packed SMI integers for orders 1-3 to maximize V8 JIT performance.
    */
-  public build(tokens: Uint16Array | number[], maxOrder = 5): number {
+  public build(tokens: Uint16Array | Uint32Array | number[], maxOrder = 5): number {
     const t0 = performance.now();
     const N = tokens.length;
     this.totalTrainTokens = N;
@@ -650,7 +650,7 @@ export class NGramEngine {
    */
   public valLoss(
     n: number,
-    valTokens: Uint16Array | number[],
+    valTokens: Uint16Array | Uint32Array | number[],
     charsPerToken = 2.3107,
     mode: SmoothingMode = 'kn',
     customParam?: number
@@ -943,7 +943,7 @@ export class NGramEngine {
   /**
    * Calculate fraction of VAL n-grams seen in training.
    */
-  public calculateValSeenFraction(n: number, valTokens: Uint16Array | number[]): number {
+  public calculateValSeenFraction(n: number, valTokens: Uint16Array | Uint32Array | number[]): number {
     const N = valTokens.length;
     if (N < n) return 0;
     let seen = 0;

@@ -1,0 +1,95 @@
+{
+  "model": "Scout",
+  "params": 412416,
+  "budget": "full TRAIN",
+  "tokens": 2080093,
+  "steps": 3000,
+  "seed": 202,
+  "lr": 0.003,
+  "commit": "8dcfb2ee502ea6baaab81fd988f45faab68402d5",
+  "tokenizerVersion": "bpe1024-v2",
+  "evalSet": "General VAL (4 Held-Out Plays)",
+  "evalSetHash": "8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9",
+  "charsPerToken": 2.311,
+  "finalValTok": 2.925,
+  "finalValChar": 1.2657,
+  "minValTok": 2.925,
+  "minValChar": 1.2657,
+  "minValStep": 3000,
+  "trainLoss": 2.45,
+  "wallClockSec": 86,
+  "stepByStep": [
+    {
+      "step": 250,
+      "valLossTok": 5.2221,
+      "valLossChar": 2.2597,
+      "trainLoss": 4.4388
+    },
+    {
+      "step": 500,
+      "valLossTok": 4.641,
+      "valLossChar": 2.0082,
+      "trainLoss": 3.9448
+    },
+    {
+      "step": 750,
+      "valLossTok": 4.2069,
+      "valLossChar": 1.8204,
+      "trainLoss": 3.5758
+    },
+    {
+      "step": 1000,
+      "valLossTok": 3.8826,
+      "valLossChar": 1.68,
+      "trainLoss": 3.3002
+    },
+    {
+      "step": 1250,
+      "valLossTok": 3.6403,
+      "valLossChar": 1.5752,
+      "trainLoss": 3.0943
+    },
+    {
+      "step": 1500,
+      "valLossTok": 3.4594,
+      "valLossChar": 1.4969,
+      "trainLoss": 2.9405
+    },
+    {
+      "step": 1750,
+      "valLossTok": 3.3242,
+      "valLossChar": 1.4384,
+      "trainLoss": 2.8255
+    },
+    {
+      "step": 2000,
+      "valLossTok": 3.2232,
+      "valLossChar": 1.3947,
+      "trainLoss": 2.7397
+    },
+    {
+      "step": 2250,
+      "valLossTok": 3.1478,
+      "valLossChar": 1.3621,
+      "trainLoss": 2.6756
+    },
+    {
+      "step": 2500,
+      "valLossTok": 3.0914,
+      "valLossChar": 1.3377,
+      "trainLoss": 2.6277
+    },
+    {
+      "step": 2750,
+      "valLossTok": 3.0493,
+      "valLossChar": 1.3195,
+      "trainLoss": 2.5919
+    },
+    {
+      "step": 3000,
+      "valLossTok": 3.0179,
+      "valLossChar": 1.3059,
+      "trainLoss": 2.5652
+    }
+  ]
+}

@@ -25,9 +25,9 @@ export {
 
 export const BASELINES = {
   uniform: 6.9315, // ln(1024)
-  unigram: NGRAM_CANONICAL_GATES.unigram, // 5.758 nats/token (2.4921 / char)
-  bigram: NGRAM_CANONICAL_GATES.bigram,   // 4.017 nats/token (1.7386 / char)
-  trigram: NGRAM_CANONICAL_GATES.trigram  // 3.522 nats/token (1.5241 / char, exact 3.5218)
+  unigram: NGRAM_CANONICAL_GATES.unigram, // 5.7584 nats/token (2.4921 / char)
+  bigram: NGRAM_CANONICAL_GATES.bigram,   // 4.0111 nats/token (1.7357 / char)
+  trigram: NGRAM_CANONICAL_GATES.trigram  // 3.4927 nats/token (1.5114 / char, unified MKN)
 } as const;
 
 export const BASELINES_PER_CHAR = {

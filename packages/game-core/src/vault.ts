@@ -37,6 +37,8 @@ export function computeDatasetFingerprint(entries: VaultEntry[]): string {
   return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
 }
 
+let cachedValTokens: Uint32Array | null = null;
+
 export class VaultManager {
   private entries: VaultEntry[] = [];
   private onUpdateCallbacks: Array<(state: VaultState) => void> = [];
@@ -481,15 +483,16 @@ export class VaultManager {
     }
 
     // Fixed held-out validation split independent of collection (last 10% of input.txt)
-    const valText = VALIDATION_CORPUS_TEXT;
-
     const trainEncoded = tokenizer.encode(trainText);
-    const valEncoded = tokenizer.encode(valText);
+    if (!cachedValTokens) {
+      cachedValTokens = new Uint32Array(tokenizer.encode(VALIDATION_CORPUS_TEXT));
+    }
+    const valTokens = cachedValTokens;
     const fingerprint = computeDatasetFingerprint(this.entries);
 
     return {
       trainTokens: new Uint32Array(trainEncoded),
-      valTokens: new Uint32Array(valEncoded),
+      valTokens,
       rawText: trainText,
       fingerprint
     };

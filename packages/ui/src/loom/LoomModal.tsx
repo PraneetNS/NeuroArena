@@ -1,18 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import { GENERATED_RESULTS, NGRAM_CANONICAL_GATES } from '@na/ml-core';
+import { GENERATED_RESULTS, NGRAM_CANONICAL_GATES, NGramEngine, getValTokens } from '@na/ml-core';
 
 export interface LoomModalProps {
   isOpen: boolean;
   onClose: () => void;
-  vaultTokens?: Uint16Array;
+  vaultTokens?: Uint16Array | Uint32Array;
   unigramLoss?: number;
   onBeatBigramGate?: (valLoss: number) => void;
   onTrigramFrayed?: (unseenContext: string) => void;
 }
 
 // Measured Experiment Table (n=1..5 x {25k, 100k, 400k, 1.2M, full TRAIN} + Scout 3000 steps)
-export const MEASURED_EXPERIMENT_TABLE: readonly any[] = (GENERATED_RESULTS.experimentTable25 && GENERATED_RESULTS.experimentTable25.length > 0)
-  ? (GENERATED_RESULTS.experimentTable25 as unknown as any[])
+export const MEASURED_EXPERIMENT_TABLE: readonly any[] = (GENERATED_RESULTS.experimentTable && GENERATED_RESULTS.experimentTable.length > 0)
+  ? (GENERATED_RESULTS.experimentTable as unknown as any[])
   : [
   { size: '25k', tokens: 25000, n: 1, knValLossTok: 6.045, knValLossChar: 2.6157, naiveValLossTok: 6.013, naiveValLossChar: 2.6020, valLossTok: 6.045, valLossChar: 2.6157, seenFrac: '97.69%', entries: '1,024', mem: '8.1 KB', bestNgram: 'No' },
   { size: '25k', tokens: 25000, n: 2, knValLossTok: 5.467, knValLossChar: 2.3655, naiveValLossTok: 5.602, naiveValLossChar: 2.4239, valLossTok: 5.467, valLossChar: 2.3655, seenFrac: '51.44%', entries: '11,394', mem: '362.1 KB', bestNgram: 'Yes (5.467)' },
@@ -93,26 +93,57 @@ export const HEAD_TO_HEAD_DATA = {
 export const LoomModal: React.FC<LoomModalProps> = ({
   isOpen,
   onClose,
-  vaultTokens: _vaultTokens,
+  vaultTokens,
   unigramLoss,
   onBeatBigramGate,
   onTrigramFrayed
 }) => {
   const [activeTab, setActiveTab] = useState<'loom' | 'charts' | 'head_to_head' | 'experiment_table'>('loom');
   const [selectedOrder, setSelectedOrder] = useState<number>(2); // Default to Bigram
-  const [selectedDataSize, setSelectedDataSize] = useState<string>('full TRAIN');
+  const hasVaultTokens = Boolean(vaultTokens && vaultTokens.length >= 100);
+  const [selectedDataSize, setSelectedDataSize] = useState<string>(hasVaultTokens ? 'vault' : 'full TRAIN');
   const [promptText, setPromptText] = useState<string>('To be, or not to be, that is the ');
   const [generatedText, setGeneratedText] = useState<string>('');
   const [isWeaving, setIsWeaving] = useState<boolean>(false);
   const [frayedEvent, setFrayedEvent] = useState<{ step: number; msg: string; order: number } | null>(null);
 
-  // Active statistics derived from measured table
+  // Live vault stats dynamically calculated from player's tokens
+  const vaultStats = useMemo(() => {
+    if (!vaultTokens || vaultTokens.length < 100) return null;
+    const engine = new NGramEngine();
+    engine.build(vaultTokens, selectedOrder);
+    const valTokens = getValTokens();
+    const knRes = engine.valLoss(selectedOrder, valTokens, 2.310657, 'kn');
+    const naiveRes = engine.valLoss(selectedOrder, valTokens, 2.310657, 'naive');
+    const memStats = engine.getMemoryStats(selectedOrder);
+    const seenFrac = engine.calculateValSeenFraction(selectedOrder, valTokens);
+    return {
+      size: 'vault',
+      tokens: vaultTokens.length,
+      n: selectedOrder,
+      valLossTok: knRes.valLossPerToken,
+      valLossChar: knRes.valLossPerChar,
+      knValLossTok: knRes.valLossPerToken,
+      knValLossChar: knRes.valLossPerChar,
+      naiveValLossTok: naiveRes.valLossPerToken,
+      naiveValLossChar: naiveRes.valLossPerChar,
+      entries: memStats.entries.toLocaleString(),
+      seenFrac: `${(seenFrac * 100).toFixed(2)}%`,
+      mem: memStats.formattedMemory,
+      bestNgram: selectedOrder === 2 ? 'Yes' : 'No'
+    };
+  }, [vaultTokens, selectedOrder]);
+
+  // Active statistics derived from measured table or live vault
   const activeStats = useMemo(() => {
+    if (selectedDataSize === 'vault' && vaultStats) {
+      return vaultStats;
+    }
     const row = MEASURED_EXPERIMENT_TABLE.find(
       (r) => r.size === selectedDataSize && r.n === selectedOrder
     ) || MEASURED_EXPERIMENT_TABLE[21]; // Full TRAIN Bigram
     return row;
-  }, [selectedDataSize, selectedOrder]);
+  }, [selectedDataSize, selectedOrder, vaultStats]);
 
   if (!isOpen) return null;
 
@@ -297,6 +328,11 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                     fontSize: '12px'
                   }}
                 >
+                  {hasVaultTokens && (
+                    <option value="vault">
+                      My Vault ({vaultTokens!.length.toLocaleString()} tokens - LIVE)
+                    </option>
+                  )}
                   <option value="25k">25,000 tokens (Starter slice)</option>
                   <option value="100k">100,000 tokens</option>
                   <option value="400k">400,000 tokens (Sub-2s target)</option>
