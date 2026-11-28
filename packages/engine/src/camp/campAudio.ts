@@ -72,7 +72,7 @@ export class CampAudio {
     this.isRunning = false;
 
     if (this.crackleTimer !== null) {
-      window.clearInterval(this.crackleTimer);
+      window.clearTimeout(this.crackleTimer);
       this.crackleTimer = null;
     }
     if (this.motifTimer !== null) {
@@ -213,6 +213,7 @@ export class CampAudio {
     hiss.connect(hissFilter);
     hissFilter.connect(this.crackleGain);
     hiss.start();
+    this.activeSources.push(hiss);
 
     // Random ember pops & snaps
     const scheduleNextPop = () => {
@@ -284,9 +285,9 @@ export class CampAudio {
   /**
    * Melodic motif that plays periodically.
    * Root pitch and musical scale drift peacefully with smoothed loss:
-   * - Loss > 3.5: Minor / searching arpeggio
-   * - Loss <= 3.286 (Bigram beaten): Lydian / hopeful
-   * - Loss <= 2.834 (Trigram beaten): Major / triumphant peaceful resolution
+   * - Loss > 4.011: Minor / searching arpeggio
+   * - Loss <= 4.011 (Bigram beaten): Lydian / hopeful
+   * - Loss <= 3.493 (Trigram beaten): Major / triumphant peaceful resolution
    */
   private startMotifLoop(ctx: AudioContext): void {
     if (!this.masterGain) return;
