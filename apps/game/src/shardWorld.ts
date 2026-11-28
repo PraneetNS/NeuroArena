@@ -557,6 +557,7 @@ export class ShardWorld {
       let colorNeedsUpdate = false;
       let glyphMeshNeedsUpdate = false;
       let glyphColorNeedsUpdate = false;
+      const currentVaultState = this.isScanMode ? this.vault.getState() : null;
 
       for (let i = 0; i < shards.length; i++) {
         const shard = shards[i];
@@ -715,8 +716,8 @@ export class ShardWorld {
         }
 
         // Tint color if in Scan Mode
-        if (this.isScanMode) {
-          const scan = scanShard(shard, this.vault.getState());
+        if (this.isScanMode && currentVaultState) {
+          const scan = scanShard(shard, currentVaultState);
           const signalVal = scan.signals[this.activeSignalKey] || 0;
           const tintColor = this.getHeatmapColor(signalVal);
           instancedMesh.setColorAt(i, tintColor);
@@ -746,9 +747,9 @@ export class ShardWorld {
 
     // Handle ongoing Sweep Net channel
     if (this.isSweeping) {
-      // Movement cancellation: if player moved > 0.5m from activation point
-      const moveDist = playerPos.distanceTo(this.sweepStartPos);
-      if (moveDist > 0.5) {
+      // Movement cancellation: if player moved > 0.5m (0.25m^2) from activation point
+      const moveDistSq = playerPos.distanceToSquared(this.sweepStartPos);
+      if (moveDistSq > 0.25) {
         this.cancelSweep();
       } else {
         this.sweepTimer += dt;
