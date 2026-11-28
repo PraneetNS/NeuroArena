@@ -637,6 +637,8 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
                   padding: '2px 8px',
                   fontSize: 'var(--na-text-xs)',
                   borderRadius: 'var(--na-radius-sm)',
@@ -646,6 +648,16 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
                   cursor: 'pointer'
                 }}
               >
+                <span
+                  style={{
+                    display: 'inline-block',
+                    width: '6px',
+                    height: '6px',
+                    borderRadius: '50%',
+                    backgroundColor: CATEGORY_METAS[cat].colorVar,
+                    marginRight: '5px'
+                  }}
+                />
                 {CATEGORY_METAS[cat].label} ({categoryCounts[cat] || 0})
               </button>
             ))}
