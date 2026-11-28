@@ -69,14 +69,14 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
   },
 
   camp_mentors_note: {
-    text: 'The lantern flared as the learning rate pushed loss past the numerical stability boundary.',
+    text: 'The lantern flickered low as the learning rate (1e-4) made sluggish progress across the landscape.',
     subtext: 'Read the Mentor’s Note on the board for the diagnosed remedy.',
-    hint: 'Open the Mentor’s Note finding: reduce the learning rate to prevent gradient divergence.'
+    hint: 'Open the Mentor’s Note finding: increase the learning rate to 0.003 for healthy descent.'
   },
 
   apply_fix_retrain: {
-    text: 'Apply the suggested learning rate and reignite the run.',
-    subtext: 'Watch the scroll turn from random noise into frequent words.',
+    text: 'Apply the suggested learning rate (0.003) and reignite the run.',
+    subtext: 'Watch the loss descend swiftly as the scroll turns from random noise into frequent words.',
     hint: 'Click Apply Fix or set the learning rate to 0.003, then restart the training run.'
   },
 

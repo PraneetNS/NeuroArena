@@ -203,9 +203,9 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
       id: 'camp-mentors-board-note',
       label: 'Mentor’s Note'
     },
-    completionTrigger: 'divergence_observed',
+    completionTrigger: 'slow_progress_observed',
     validateCompletion: (event: TutorialEvent) => {
-      return event.type === 'divergence_observed';
+      return event.type === 'slow_progress_observed' || event.type === 'divergence_observed';
     },
     expectedDurationSec: 120
   },

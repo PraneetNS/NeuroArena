@@ -44,6 +44,7 @@ export type TutorialEventType =
   | 'nodes_connected'
   | 'tokenizer_inspected'
   | 'training_started'
+  | 'slow_progress_observed'
   | 'divergence_observed'
   | 'fix_applied'
   | 'model_trained'
