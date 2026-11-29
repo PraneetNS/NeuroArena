@@ -30,6 +30,7 @@ export interface TrainingHyperparameters {
   valBatches: number;
   checkpointInterval: number;
   keepCheckpoints: number;
+  charsPerToken?: number;
 }
 
 export interface TrainingRunConfig {
@@ -152,6 +153,7 @@ export interface FinishedEventData {
   finalLoss: number;
   finalValLoss?: number;
   elapsedSec: number;
+  runPayload?: any;
 }
 
 // Typed Messages from Main -> Worker

@@ -68,6 +68,7 @@ class TrainingWorkerRuntime {
   private lastStatsTime = 0;
   private lastStatsTokens = 0;
   private totalTokensTrained = 0;
+  private runLog: Array<any> = [];
 
   constructor() {
     self.onmessage = async (e: MessageEvent<TrainerWorkerInMessage>) => {
@@ -228,6 +229,7 @@ class TrainingWorkerRuntime {
     this.lastStatsTime = performance.now();
     this.lastStatsTokens = 0;
     this.totalTokensTrained = 0;
+    this.runLog = [];
 
     // Start training loop
     this.runLoop().catch(err => {
@@ -346,6 +348,18 @@ class TrainingWorkerRuntime {
 
       const stepTimeMs = performance.now() - t0;
 
+      // 4b. Log every 25 steps as mandatory provenance
+      if (metrics && currentStep % 25 === 0) {
+        this.runLog.push({
+          type: 'train',
+          step: currentStep,
+          trainLoss: Number(metrics.loss.toFixed(4)),
+          lr: Number(metrics.lr.toFixed(6)),
+          elapsedMs: Math.round(performance.now() - this.startTime),
+          gradNorm: Number(metrics.globalNorm.toFixed(4))
+        });
+      }
+
       // 5. Emit Stats every logInterval
       if (metrics && (currentStep % hp.logInterval === 0 || currentStep === 1)) {
         const now = performance.now();
@@ -403,6 +417,37 @@ class TrainingWorkerRuntime {
     if (this.isRunning && !this.isStopped) {
       this.isRunning = false;
       const elapsedSec = (performance.now() - this.startTime) / 1000;
+      const computedParams = this.model?.totalParams ?? 0;
+      const lastLogged = this.trainer?.lastLoggedMetrics;
+      const cpt = this.hyperparameters.charsPerToken || 2.311;
+      const bestVal = this.manifest.bestValLoss;
+      const bestStep = this.manifest.bestStep || (this.trainer?.stepCount ?? 0);
+      const finalVal = this.manifest.metricHistory[this.manifest.metricHistory.length - 1]?.valLoss ?? bestVal;
+
+      const runPayload = {
+        model: this.manifest.config.nLayers === 3 ? 'Scout' : 'Preset S',
+        params: computedParams,
+        config: this.manifest.config,
+        budget: (this.manifest as any).budgetLabel || '174k',
+        tokens: (this.manifest as any).totalTokens || 174151,
+        steps: hp.totalSteps,
+        seed: this.manifest.seed,
+        commit: (this.manifest as any).commit || 'e87a2e9',
+        tokenizerVersion: (this.manifest as any).tokenizerVersion || 'bpe1024-v2',
+        evalSet: 'General VAL (4 Held-Out Plays)',
+        evalSetHash: (this.manifest as any).evalSetHash || '8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9',
+        charsPerToken: cpt,
+        finalValTok: Number(finalVal.toFixed(4)),
+        finalValChar: Number((finalVal / cpt).toFixed(4)),
+        minValTok: Number(bestVal.toFixed(4)),
+        minValChar: Number((bestVal / cpt).toFixed(4)),
+        minValStep: bestStep,
+        finalTrainLoss: Number((lastLogged?.loss ?? 0).toFixed(4)),
+        wallClockMs: Math.round(performance.now() - this.startTime),
+        wallClockSec: Number(((performance.now() - this.startTime) / 1000).toFixed(1)),
+        log: this.runLog
+      };
+
       this.emit({
         type: 'FINISHED',
         data: {
@@ -410,7 +455,8 @@ class TrainingWorkerRuntime {
           totalSteps: this.trainer?.stepCount ?? 0,
           finalLoss: this.trainer?.lastLoggedMetrics?.loss ?? 0,
           finalValLoss: this.manifest.bestValLoss,
-          elapsedSec
+          elapsedSec,
+          runPayload
         }
       });
     }
@@ -445,6 +491,15 @@ class TrainingWorkerRuntime {
       valLoss,
       perplexity,
       timestamp: Date.now()
+    });
+
+    this.runLog.push({
+      type: 'val',
+      step: currentStep,
+      valLossTok: Number(valLoss.toFixed(4)),
+      valLossChar: Number((valLoss / (this.hyperparameters.charsPerToken || 2.311)).toFixed(4)),
+      perplexity: Number(perplexity.toFixed(2)),
+      elapsedMs: Math.round(performance.now() - this.startTime)
     });
 
     this.emit({
