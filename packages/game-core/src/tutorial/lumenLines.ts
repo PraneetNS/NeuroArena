@@ -111,21 +111,27 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
   },
 
   loom_build_bigram: {
-    text: 'Weave your vault into a bigram model. Beat the 4.001 loss gate to master pairs.',
-    subtext: 'Adjacent tokens form syntax, lowering loss well below unigrams.',
+    text: 'Weave your vault into a bigram model. Surpass the unigram baseline to master token pairs.',
+    subtext: 'Adjacent tokens form syntax, lowering cross-entropy loss well below unigram frequency tables.',
     hint: 'Select Bigram (N=2) in the Loom and click Weave to evaluate on validation text.'
   },
 
   loom_unseen_context: {
     text: 'Test the trigram on a novel sequence. Watch the thread fray when counts vanish.',
-    subtext: 'Discrete tables cannot bridge unseen combinations—they must fall back.',
+    subtext: 'Discrete tables cannot bridge unseen combinations—they must fall back to lower orders.',
     hint: 'Type an unusual three-word prompt into the Loom to observe backoff and thread fraying.'
   },
 
   workbench_train_scout: {
-    text: 'Where counts fray, neural vectors bridge. Train Scout to beat the 3.959 trigram gate.',
-    subtext: 'Continuous embeddings share knowledge across related tokens.',
-    hint: 'Open the Workbench with {KEY_WORKBENCH} and train Scout to surpass the trigram baseline.'
+    text: 'Where counts fray, neural vectors bridge. Train Scout to beat the bigram baseline from your vault.',
+    subtext: 'Surpassing your vault bigram proves continuous embeddings generalize. Beating the trigram unlocks the bonus line.',
+    hint: 'Open the Workbench with {KEY_WORKBENCH} and train Scout to surpass your vault bigram baseline.'
+  },
+
+  workbench_scout_bonus: {
+    text: 'Extraordinary. Your Scout surpassed the trigram baseline—a feat rare even in the high archives.',
+    subtext: 'Continuous representations defeated discrete counts across both pairwise and triadic combinations.',
+    hint: 'Proceed to the Observatory to witness your model’s attention streams in full resonance.'
   },
 
   fen_observatory_unlocked: {

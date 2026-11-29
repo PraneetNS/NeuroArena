@@ -356,14 +356,16 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
       id: 'workbench-start-training-btn',
       label: 'Train Scout Model'
     },
-    completionTrigger: 'scout_trigram_beaten',
+    completionTrigger: 'scout_bigram_beaten',
     validateCompletion: (event: TutorialEvent) => {
       const loss = event.payload?.valLoss;
-      const targetTrigramLoss = event.payload?.targetTrigramLoss;
+      const targetBigramLoss = event.payload?.targetBigramLoss ?? event.payload?.bigramLoss;
       const isFinished = event.payload?.isFinished !== false;
       const finalStep = event.payload?.finalStep ?? event.payload?.step ?? 3000;
-      if (typeof loss !== 'number' || typeof targetTrigramLoss !== 'number') return false;
-      return isFinished && finalStep >= 3000 && loss <= targetTrigramLoss;
+      if (typeof loss !== 'number') return false;
+      // Target comes directly from player's cleaned vault KN Bigram (4.5195 for 174k)
+      const threshold = typeof targetBigramLoss === 'number' ? targetBigramLoss : 4.5195;
+      return isFinished && finalStep >= 3000 && loss <= threshold;
     },
     expectedDurationSec: 240
   },

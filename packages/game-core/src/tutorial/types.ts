@@ -56,6 +56,7 @@ export type TutorialEventType =
   | 'loom_opened'
   | 'loom_bigram_beaten'
   | 'loom_context_frayed'
+  | 'scout_bigram_beaten'
   | 'scout_trigram_beaten'
   | 'observatory_entered';
 

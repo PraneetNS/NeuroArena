@@ -45,14 +45,19 @@ export const MEASURED_EXPERIMENT_TABLE: readonly any[] = (GENERATED_RESULTS.expe
   { size: 'full TRAIN', tokens: 2080093, n: 5, knValLossTok: 3.579, knValLossChar: 1.5488, naiveValLossTok: 5.891, naiveValLossChar: 2.5489, valLossTok: 3.579, valLossChar: 1.5488, seenFrac: '25.42%', entries: '1,551,768', mem: '179.37 MB', bestNgram: 'Plateau (3.579)' }
 ];
 
-export const SCOUT_COMPARISON_DATA = GENERATED_RESULTS.neuralScalingGrid.map((item) => ({
-  size: item.budget,
-  bestNgramLoss: item.budget === '25k' ? 5.467 : item.budget === '100k' ? 4.575 : item.budget === '400k' ? 4.040 : item.budget === '1.2M' ? 3.658 : 3.517,
-  bestNgramModel: item.budget === '25k' ? 'KN Bigram (N=2)' : item.budget === 'full TRAIN' ? 'KN 4-Gram (N=4)' : 'KN Trigram (N=3)',
-  scoutLoss: item.scout.steps3k.minValTok,
-  winner: `Scout (${(item.scout.steps3k.minValTok - (item.budget === '25k' ? 5.467 : item.budget === '100k' ? 4.575 : item.budget === '400k' ? 4.040 : item.budget === '1.2M' ? 3.658 : 3.517)).toFixed(2)} nats)`,
-  note: item.budget === '25k' ? 'Neural embeddings share priors even on tiny data' : item.budget === 'full TRAIN' ? 'Crossover is universal: Scout wins across all data budgets' : 'Attention routes information across multi-word clauses'
-}));
+export const SCOUT_COMPARISON_DATA = GENERATED_RESULTS.neuralScalingGrid.map((item) => {
+  const isMeasured = typeof item.scout.steps3k.minValTok === 'number';
+  const scoutLoss = isMeasured ? (item.scout.steps3k.minValTok as number) : null;
+  const bestNgramLoss = item.budget === '25k' ? 5.467 : item.budget === '100k' ? 4.575 : item.budget === '400k' ? 4.040 : item.budget === '1.2M' ? 3.658 : 3.517;
+  return {
+    size: item.budget,
+    bestNgramLoss,
+    bestNgramModel: item.budget === '25k' ? 'KN Bigram (N=2)' : item.budget === 'full TRAIN' ? 'KN 4-Gram (N=4)' : 'KN Trigram (N=3)',
+    scoutLoss: scoutLoss !== null ? scoutLoss : 'NOT MEASURED',
+    winner: scoutLoss !== null ? (scoutLoss < bestNgramLoss ? `Scout (-${(bestNgramLoss - scoutLoss).toFixed(2)} nats)` : `KN Bigram (+${(scoutLoss - bestNgramLoss).toFixed(2)} nats)`) : 'NOT MEASURED',
+    note: item.budget === '174k' ? 'Authentic WebGPU RTX 3050 Run (10 seeds)' : 'Cell not measured'
+  };
+});
 
 // Canonical Head-to-Head token-by-token excerpt (Antony and Cleopatra Act I, Scene I held-out VAL, 504 scored tokens)
 export const HEAD_TO_HEAD_DATA = {
@@ -777,7 +782,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                   <div key={i} style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-xs)', border: '1px solid var(--na-line)' }}>
                     <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--na-text)' }}>Budget: {row.size}</div>
                     <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '4px' }}>Best N-Gram: {row.bestNgramLoss.toFixed(3)}</div>
-                    <div style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', fontWeight: 700, color: 'var(--na-accent)', marginTop: '2px' }}>Scout: {row.scoutLoss.toFixed(3)}</div>
+                    <div style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', fontWeight: 700, color: 'var(--na-accent)', marginTop: '2px' }}>Scout: {typeof row.scoutLoss === 'number' ? row.scoutLoss.toFixed(3) : row.scoutLoss}</div>
                     <div style={{ fontSize: '10px', color: 'var(--na-success)', fontWeight: 600, marginTop: '4px' }}>{row.winner}</div>
                   </div>
                 ))}

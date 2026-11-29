@@ -175,7 +175,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'evaluator_inspection',
     paragraphs: [
       'A loss value is meaningless without reference points. Uniform random guessing on a 1,024-token vocabulary yields ln(1024) ≈ 6.931. An empirical unigram frequency baseline yields 5.758 (2.492 / char).',
-      'Surpassing the unigram baseline proves the model learned which words are common, not how they fit together. The bigram gate (4.001) awaits in Region 1 with the promise of grammar.'
+      'Surpassing the unigram baseline proves the model learned which words are common, not how they fit together. In Region 1, the player’s Scout faces the bigram baseline from their own vault, with the trigram as the harder target.'
     ],
     formulaPlain: 'Tutorial_Gate: Val_Loss < 5.758 (Unigram)',
     widgetType: 'baseline_bars'
@@ -357,7 +357,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'fen_beacon',
     paragraphs: [
       'An N-Gram model approximates language by assuming the probability of token w depends solely on the preceding n-1 tokens. Probabilities are estimated by tallying co-occurrence frequencies directly from a text corpus.',
-      'In NeuroArena, the Loom builds discrete tables for orders 1 through 5 over the 1,024-token vocabulary. Moving from unigram (5.758 nats) to bigram (4.001 nats) and trigram (3.959 nats) drastically improves syntax by capturing local pairings.'
+      'In NeuroArena, the Loom builds discrete tables for orders 1 through 5 over the player’s cleaned vault tokens. For the ~174k vault, Kneser-Ney yields: unigram 5.816 nats, bigram 4.520 nats, trigram 4.313 nats, 4-gram 4.362 nats, and 5-gram 4.397 nats.'
     ],
     formulaPlain: 'P(w_i | w_{i-n+1} ... w_{i-1}) = Count(w_{i-n+1} ... w_i) / Count(w_{i-n+1} ... w_{i-1})',
     widgetType: 'ngram_widget'
