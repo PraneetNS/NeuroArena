@@ -332,7 +332,7 @@ export function createDefaultNode(kind: NodeKind, x: number, y: number, idSuffix
         data: {
           learningRate: 0.003,
           batchSize: 16,
-          maxSteps: 600,
+          maxSteps: 1500,
           warmupSteps: 20,
           weightDecay: 0.01,
           seed: 42,

@@ -409,9 +409,9 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'workbench_train_scout',
     paragraphs: [
       'Perplexity is the exponentiated cross-entropy loss (PPL = exp(loss)), representing the effective branching factor—the number of equally likely tokens the model is choosing between at each step. Lower perplexity indicates greater predictive confidence.',
-      'On the bpe1024-v2 Shakespeare general validation set (4 whole works, 214,980 tokens), uniform random guessing yields PPL 1,024.0 (loss 6.932 nats). The unigram baseline drops perplexity to 316.8 (5.758 nats), bigram to 55.2 (4.011 nats), Kneser-Ney trigram to 32.9 (3.493 nats), Scout to 18.6 (2.925 nats), and Elder-H (12,000 steps, full context T=128) achieves PPL 12.05 (2.489 nats, strictly outperforming Scout).'
+      'On the bpe1024-v2 Shakespeare general validation set (4 whole works, 214,980 tokens), uniform random guessing yields PPL 1,024.0 (loss 6.932 nats). The unigram baseline drops perplexity to 316.8 (5.758 nats), bigram to 55.2 (4.011 nats), Kneser-Ney trigram to 32.9 (3.493 nats), and Elder-H (12,000 steps, full context T=128) achieves PPL 27.64 (3.319 nats, strictly outperforming n-gram baselines).'
     ],
-    formulaPlain: 'Perplexity = exp(Loss_nats) ; PPL: Uniform=1024.0 → Unigram=316.8 → Bigram=55.2 → Trigram_KN=32.9 → Scout=18.6 → Elder-H=12.05',
+    formulaPlain: 'Perplexity = exp(Loss_nats) ; PPL: Uniform=1024.0 → Unigram=316.8 → Bigram=55.2 → Trigram_KN=32.9 → Elder-H=27.6',
     widgetType: 'perplexity_widget'
   },
 
@@ -422,7 +422,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'workbench_train_scout',
     paragraphs: [
       'Count-based n-gram models treat every token as an isolated orthogonal dimension: seeing "the king commands" provides zero statistical evidence for "the monarch commands". When word combinations shift, count tables fail immediately.',
-      'Neural networks embed discrete tokens into continuous vector spaces where semantically related words cluster together. Multi-head self-attention routes information dynamically across sequences, allowing neural models like Scout and Elder-H to generalize smoothly across novel texts.'
+      'Neural networks embed discrete tokens into continuous vector spaces where semantically related words cluster together. On the 174k player vault, Scout (96/3/3/384) beats the KN Bigram (4.519 nats) around step 500, achieving its optimal generalization valley (min val ~4.331 nats) around step 1,000–1,250 before the rising tail of finite-vault memorization.'
     ],
     formulaPlain: 'Representation: N-Gram = One-Hot Orthogonal ∈ R^{1024} vs Neural = Dense Continuous Vector ∈ R^d',
     widgetType: 'generalization_widget'

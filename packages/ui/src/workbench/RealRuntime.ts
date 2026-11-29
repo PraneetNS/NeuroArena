@@ -84,7 +84,7 @@ export class RealRuntime implements WorkbenchRuntime {
   // Simulation fallback timer if WebGPU is absent
   private simTimer: number | null = null;
   private currentStep = 0;
-  private maxSteps = 600;
+  private maxSteps = 1500;
   private startTime = 0;
 
   constructor(options?: { vaultManager?: VaultManager }) {
@@ -541,7 +541,7 @@ export class RealRuntime implements WorkbenchRuntime {
     }
 
     const tData = (trainerNode?.data as TrainerNodeData) || {};
-    this.maxSteps = tData.maxSteps || 600;
+    this.maxSteps = tData.maxSteps || 1500;
     this.currentStep = 0;
     this.startTime = performance.now();
     this.activeRunId = `run-${Date.now()}`;
@@ -649,6 +649,9 @@ export class RealRuntime implements WorkbenchRuntime {
       warmupSteps: tData.warmupSteps || 25,
       weightDecay: tData.weightDecay || 0.01,
       seed: tData.seed || 42,
+      valInterval: 125,
+      checkpointInterval: 125,
+      keepCheckpoints: 5,
       throttle: tData.throttle ?? 0.85
     });
   }

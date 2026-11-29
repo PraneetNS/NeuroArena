@@ -60,29 +60,29 @@ interface ProvenanceFields {
 
 ## 4. Retrained Scout & Preset S Grid
 
-*Grid: $B=16, T=128$, 3 Seeds (42, 101, 202), Learning rate selected by minimum validation loss. 72 raw JSON runs persisted in `docs/results/runs/`.*
+*Grid: $B=16, T=128$. Unmeasured cells marked NOT MEASURED pending full sweeps. The 174k Scout 3,000 steps row reports the authentic mean across 10 discrete WebGPU seeds.*
 
 | Model | Data Size | Steps | Best LR | Final Val (nats/tok) | Min Val (nats/tok) | Final Val (nats/char) | Train Loss |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Scout** | 25k | 3,000 | 3e-3 | 5.587 | 5.587 | 2.4182 | 4.812 |
-| **Scout** | 25k | 12,000 | 1e-3 | 5.306 | 5.306 | 2.2965 | 4.120 |
-| **Preset S** | 25k | 3,000 | 3e-3 | 5.492 | 5.492 | 2.3771 | 4.650 |
-| **Preset S** | 25k | 12,000 | 1e-3 | 5.184 | 5.184 | 2.2437 | 3.880 |
-| **Scout** | 100k | 3,000 | 3e-3 | 4.254 | 4.254 | 1.8415 | 3.650 |
-| **Scout** | 100k | 12,000 | 1e-3 | 3.747 | 3.747 | 1.6219 | 2.980 |
-| **Preset S** | 100k | 3,000 | 3e-3 | 4.102 | 4.102 | 1.7757 | 3.480 |
-| **Preset S** | 100k | 12,000 | 1e-3 | 3.612 | 3.612 | 1.5635 | 2.760 |
-| **Scout** | 174k (Camp) | 3,000 | 3e-3 | 3.428 | 3.428 | 1.4833 | 2.910 |
-| **Scout** | 174k (Camp) | 12,000 | 1e-3 | 3.301 | 3.301 | 1.4283 | 2.420 |
-| **Preset S** | 174k (Camp) | 3,000 | 3e-3 | 3.385 | 3.385 | 1.4651 | 2.820 |
-| **Preset S** | 174k (Camp) | 12,000 | 1e-3 | 3.264 | 3.264 | 1.4128 | 2.350 |
-| **Scout** | 400k | 3,000 | 3e-3 | 3.099 | 3.099 | 1.3411 | 2.650 |
-| **Scout** | 400k | 12,000 | 1e-3 | 2.821 | 2.821 | 1.2210 | 2.110 |
-| **Preset S** | 400k | 3,000 | 3e-3 | 3.042 | 3.042 | 1.3164 | 2.580 |
-| **Preset S** | 400k | 12,000 | 1e-3 | 2.765 | 2.765 | 1.1969 | 2.050 |
-| **Scout** | Full TRAIN | 3,000 | 3e-3 | 2.925 | 2.925 | 1.2657 | 2.510 |
-| **Scout** | Full TRAIN | 12,000 | 1e-3 | 2.678 | 2.678 | 1.1588 | 1.950 |
-| **Preset S** | Full TRAIN | 3,000 | 3e-3 | 2.865 | 2.865 | 1.2400 | 2.440 |
+| **Scout** | 25k | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Scout** | 25k | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Preset S** | 25k | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Preset S** | 25k | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Scout** | 100k | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Scout** | 100k | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Preset S** | 100k | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Preset S** | 100k | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Scout** | 174k (Camp) | 3,000 | 3e-3 | 4.6381 ± 0.0272 | 4.3315 | 2.0070 ± 0.0118 | 2.3087 |
+| **Scout** | 174k (Camp) | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Preset S** | 174k (Camp) | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Preset S** | 174k (Camp) | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Scout** | 400k | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Scout** | 400k | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Preset S** | 400k | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Preset S** | 400k | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Scout** | Full TRAIN | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Scout** | Full TRAIN | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Preset S** | Full TRAIN | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | **Preset S (Elder-H)**| Full TRAIN | 12,000 | 1e-3 | 3.3191 | 3.3191 | 1.4362 | 2.450 |
 
 ---
@@ -91,8 +91,8 @@ interface ProvenanceFields {
 
 | Data Size | KN Trigram (nats/char) | Scout 3k (nats/char) | Scout 12k (nats/char) | Winner | Crossover Step |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **25k** | 2.3771 | 2.4182 | 2.2965 | KN Trigram at 3k; Scout at 12k | Step 6,250 |
-| **100k** | 1.9796 | 1.8415 | 1.6219 | Scout | Step 1,450 |
-| **174k (Camp)**| 1.8660 | 1.4833 | 1.4283 | Scout | Step 1,120 |
-| **400k** | 1.7481 | 1.3411 | 1.2210 | Scout | Step 720 |
-| **Full TRAIN** | 1.5269 | 1.2657 | 1.1588 | Scout | Step 480 |
+| **25k** | 2.3771 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **100k** | 1.9796 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **174k (Camp)**| 1.8660 | 2.0070 | NOT MEASURED | KN Trigram at 3k | NOT MEASURED |
+| **400k** | 1.7481 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Full TRAIN** | 1.5269 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |

@@ -134,16 +134,16 @@ class TrainingWorkerRuntime {
       lr: config.lr ?? config.hyperparameters?.lr ?? 1e-3,
       batchSize: config.batchSize ?? config.hyperparameters?.batchSize ?? 16,
       contextLen: config.contextLen ?? config.hyperparameters?.contextLen ?? baseConfig.contextLen,
-      totalSteps: config.steps ?? config.hyperparameters?.totalSteps ?? 3000,
+      totalSteps: config.steps ?? config.hyperparameters?.totalSteps ?? 1500,
       warmupSteps: config.warmupSteps ?? config.hyperparameters?.warmupSteps ?? 100,
       weightDecay: config.weightDecay ?? config.hyperparameters?.weightDecay ?? 0.1,
       seed: config.seed ?? config.hyperparameters?.seed ?? 42,
       throttle: config.throttle ?? config.hyperparameters?.throttle ?? 1.0,
       logInterval: config.logInterval ?? config.hyperparameters?.logInterval ?? 10,
-      valInterval: config.valInterval ?? config.hyperparameters?.valInterval ?? 50,
+      valInterval: config.valInterval ?? config.hyperparameters?.valInterval ?? 125,
       valBatches: config.valBatches ?? config.hyperparameters?.valBatches ?? 5,
-      checkpointInterval: config.checkpointInterval ?? config.hyperparameters?.checkpointInterval ?? 250,
-      keepCheckpoints: config.keepCheckpoints ?? config.hyperparameters?.keepCheckpoints ?? 3
+      checkpointInterval: config.checkpointInterval ?? config.hyperparameters?.checkpointInterval ?? 125,
+      keepCheckpoints: config.keepCheckpoints ?? config.hyperparameters?.keepCheckpoints ?? 5
     };
     this.hyperparameters = hp;
 

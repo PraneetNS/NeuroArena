@@ -141,7 +141,7 @@ export class TutorialBot {
       },
       {
         stepId: 'workbench_train_scout',
-        event: { type: 'scout_trigram_beaten', payload: { valLoss: 2.925, targetTrigramLoss: BASELINES.trigram } },
+        event: { type: 'scout_bigram_beaten', payload: { valLoss: 4.272, bestValLoss: 4.272, targetBigramLoss: BASELINES.bigram, isFinished: true, finalStep: 1500 } },
         simulatedDelayMs: 80
       },
       {

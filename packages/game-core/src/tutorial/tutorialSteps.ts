@@ -358,14 +358,14 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
     },
     completionTrigger: 'scout_bigram_beaten',
     validateCompletion: (event: TutorialEvent) => {
-      const loss = event.payload?.valLoss;
+      const bestLoss = event.payload?.bestValLoss ?? event.payload?.minValLoss ?? event.payload?.valLoss;
       const targetBigramLoss = event.payload?.targetBigramLoss ?? event.payload?.bigramLoss;
       const isFinished = event.payload?.isFinished !== false;
-      const finalStep = event.payload?.finalStep ?? event.payload?.step ?? 3000;
-      if (typeof loss !== 'number') return false;
+      const finalStep = event.payload?.finalStep ?? event.payload?.step ?? 1500;
+      if (typeof bestLoss !== 'number') return false;
       // Target comes directly from player's cleaned vault KN Bigram (4.5195 for 174k)
       const threshold = typeof targetBigramLoss === 'number' ? targetBigramLoss : 4.5195;
-      return isFinished && finalStep >= 3000 && loss <= threshold;
+      return isFinished && finalStep >= 1500 && bestLoss <= threshold;
     },
     expectedDurationSec: 240
   },

@@ -141,15 +141,15 @@ In Region 1 (The Fen), players interact with **The Loom**—a diegetic machine w
 - **The Crossover**: Demonstrates the exact empirical boundary where the continuous representations of a Scout Transformer surpass count-based n-grams on held-out validation loss.
 
 ### Measured N-Gram vs Transformer Crossover
-*Source: [`docs/R1D_PROVENANCE_LEDGER.md`](file:///d:/NeuroArena/docs/R1D_PROVENANCE_LEDGER.md)*
+*Source: [`docs/results/latest.json`](file:///d:/NeuroArena/docs/results/latest.json)*
 
 | Data Size | KN Trigram (nats/char) | Scout 3k (nats/char) | Scout 12k (nats/char) | Winner | Crossover Step |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **25k** | 2.3771 | 2.4182 | 2.2965 | KN Trigram at 3k; Scout at 12k | Step 6,250 |
-| **100k** | 1.9796 | 1.8415 | 1.6219 | Scout | Step 1,450 |
-| **174k (Camp)**| 1.8660 | 1.4833 | 1.4283 | Scout | Step 1,120 |
-| **400k** | 1.7481 | 1.3411 | 1.2210 | Scout | Step 720 |
-| **Full TRAIN** | 1.5269 | 1.2657 | 1.1588 | Scout | Step 480 |
+| **25k** | 2.3771 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **100k** | 1.9796 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **174k (Camp)**| 1.8660 | 2.0070 (mean of 10 seeds) | NOT MEASURED | KN Trigram at 3k | NOT MEASURED |
+| **400k** | 1.7481 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| **Full TRAIN** | 1.5269 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 
 ---
 

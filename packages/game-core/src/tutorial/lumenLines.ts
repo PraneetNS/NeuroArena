@@ -123,9 +123,9 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
   },
 
   workbench_train_scout: {
-    text: 'Where counts fray, neural vectors bridge. Train Scout to beat the bigram baseline from your vault.',
-    subtext: 'Surpassing your vault bigram proves continuous embeddings generalize. Beating the trigram unlocks the bonus line.',
-    hint: 'Open the Workbench with {KEY_WORKBENCH} and train Scout to surpass your vault bigram baseline.'
+    text: 'Where counts fray, neural vectors bridge. Train Scout for 1,500 steps to beat the bigram baseline from your vault.',
+    subtext: 'Validation checks every 125 steps. Note the best validation loss valley around step 1,000–1,250 before the rising tail of finite-vault memorization.',
+    hint: 'Open the Workbench with {KEY_WORKBENCH} and train Scout to surpass your vault bigram baseline (4.519 nats). The best checkpoint is automatically saved.'
   },
 
   workbench_scout_bonus: {
