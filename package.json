@@ -9,6 +9,7 @@
     "dev:bench": "pnpm --filter @na/bench dev",
     "build": "pnpm -r build",
     "typecheck": "tsc -b",
+    "verify": "tsx scripts/verify_reproduce.ts",
     "results": "tsx scripts/generate_results_ledger.ts",
     "demo": "pnpm --filter ml-core demo",
     "tokenize-demo": "pnpm --filter ml-core tokenize-demo",

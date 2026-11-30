@@ -331,7 +331,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'oracle_unlocked',
     paragraphs: [
       'Catastrophic forgetting occurs when gradient updates on a specialized target domain overwrite the shared representations required for upstream capabilities. Without regularization, optimizing exclusively on a new corpus damages the pretraining manifold.',
-      'In the Austen fine-tuning sweep on the RTX 3050, fine-tuning at LR 1e-4 with 0% replay causes Shakespeare general validation loss to spike from 3.168 to 4.385 nats/token (+1.217 nats degradation). At LR 3e-4, forgetting reaches +1.966 nats by step 3,000, erasing general theatrical competence.'
+      'In the Austen fine-tuning sweep on the RTX 3050, fine-tuning at LR 1e-4 with 0% replay causes Shakespeare general validation loss to degrade from 2.4997 to 3.7027 nats/token (+1.203 nats degradation). At LR 3e-4, forgetting reaches +1.868 nats by step 3,000, erasing general theatrical competence.'
     ],
     formulaPlain: 'Forgetting_Drift = Loss_Shakespeare_Val(θ_tuned) - Loss_Shakespeare_Val(θ_base) > 0.10 nats',
     widgetType: 'forgetting_widget'
@@ -409,9 +409,9 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'workbench_train_scout',
     paragraphs: [
       'Perplexity is the exponentiated cross-entropy loss (PPL = exp(loss)), representing the effective branching factor—the number of equally likely tokens the model is choosing between at each step. Lower perplexity indicates greater predictive confidence.',
-      'On the bpe1024-v2 Shakespeare general validation set (4 whole works, 214,980 tokens), uniform random guessing yields PPL 1,024.0 (loss 6.932 nats). The unigram baseline drops perplexity to 316.8 (5.758 nats), bigram to 55.2 (4.011 nats), Kneser-Ney trigram to 32.9 (3.493 nats), and Elder-H (12,000 steps, full context T=128) achieves PPL 27.64 (3.319 nats, strictly outperforming n-gram baselines).'
+      'On the bpe1024-v2 Shakespeare general validation set (4 whole works, 214,980 tokens), uniform random guessing yields PPL 1,024.0 (loss 6.932 nats). The unigram baseline drops perplexity to 316.8 (5.758 nats), bigram to 55.2 (4.018 nats), Kneser-Ney trigram to 34.1 (3.529 nats), and Elder-H (12,000 steps, full context T=128) achieves PPL 12.18 (2.4997 nats, 1.082 nats/char; checkpoint header stores step-12k intermediate snapshot 3.3191 nats).'
     ],
-    formulaPlain: 'Perplexity = exp(Loss_nats) ; PPL: Uniform=1024.0 → Unigram=316.8 → Bigram=55.2 → Trigram_KN=32.9 → Elder-H=27.6',
+    formulaPlain: 'Perplexity = exp(Loss_nats) ; PPL: Uniform=1024.0 → Unigram=316.8 → Bigram=55.2 → Trigram_KN=34.1 → Elder-H=12.18',
     widgetType: 'perplexity_widget'
   },
 

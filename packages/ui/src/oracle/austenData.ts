@@ -101,7 +101,7 @@ export interface SweepPoint {
 export function generateSyntheticCurve(lr: number, replay: number): { points: SweepPoint[]; minStep: number; minAusten: number } {
   const points: SweepPoint[] = [];
   const baseAusten = 4.690;
-  const baseShake = 3.164;
+  const baseShake = 2.4997;
 
   let minAusten = Infinity;
   let minStep = 0;

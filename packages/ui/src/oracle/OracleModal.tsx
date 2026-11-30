@@ -1524,7 +1524,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
                   {/* Dynamic Threshold Explanations (Shown ONLY when data matches) */}
                   {(() => {
                     const baseAusten = 4.690;
-                    const baseShake = 3.164;
+                    const baseShake = 2.4997;
                     const curPoint = points.find((p) => p.step === ftSteps) || points[points.length - 1];
                     const austenDrop = baseAusten - curPoint.austenHeldOut;
                     const shakeRise = curPoint.shakeVal - baseShake;
@@ -1927,7 +1927,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid var(--na-line)' }}>
                   <span style={{ color: 'var(--na-muted)' }}>Untuned Elder-H Base:</span>
-                  <span style={{ color: 'var(--na-text)' }}>4.690 nats (Austen) | 3.164 (Shake)</span>
+                  <span style={{ color: 'var(--na-text)' }}>4.690 nats (Austen) | 2.500 nats (Shake)</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid var(--na-line)' }}>
                   <span style={{ color: 'var(--na-muted)' }}>Pareto Optimum (25% Replay):</span>

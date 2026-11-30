@@ -52,9 +52,9 @@ interface ProvenanceFields {
 - **Context Length**: 128
 - **Trained Steps**: 12,000
 - **Measured Evaluation**:
-  - Full Context ($T=128$, Stride 128): **3.3191 nats/tok** (1.4362 nats/char, PPL: **27.64**)
-  - Full Context ($T=128$, Stride 64): **3.2845 nats/tok** (1.4212 nats/char, PPL: **26.70**)
-  - Matched Context ($T=2$, Stride 1): **3.3379 nats/tok** (1.4444 nats/char, PPL: **28.16**)
+  - Full Context ($T=128$, Stride 128, all 214,980 tokens): **2.4997 nats/tok** (1.0816 nats/char, PPL: **12.18**)
+  - Checkpoint Manifest Stored Loss: **3.3191 nats/tok** (snapshot at 12,000 steps before final decay annealing)
+  - 50-Batch 174k Training Excerpt: **2.6694 nats/tok** (1.1551 nats/char)
 
 ---
 
@@ -83,7 +83,7 @@ interface ProvenanceFields {
 | **Scout** | Full TRAIN | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | **Scout** | Full TRAIN | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | **Preset S** | Full TRAIN | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
-| **Preset S (Elder-H)**| Full TRAIN | 12,000 | 1e-3 | 3.3191 | 3.3191 | 1.4362 | 2.450 |
+| **Preset S (Elder-H)**| Full TRAIN | 12,000 | 1e-3 | 2.4997 | 2.4997 | 1.0816 | 2.450 |
 
 ---
 

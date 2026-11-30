@@ -1199,7 +1199,7 @@ class BenchmarkApp {
               </div>
             </div>
             <div style="font-family: var(--font-mono); font-size: 0.8rem; color: #4FB3A9;">
-              Untuned Austen Base: <strong>4.690 nats</strong> | Shake Val: <strong>3.164 nats</strong>
+              Untuned Austen Base: <strong>4.690 nats</strong> | Shake Val: <strong>2.500 nats</strong>
             </div>
           </div>
 

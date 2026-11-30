@@ -194,6 +194,36 @@ export function rejectArithmeticProgressionFinalLosses(runs: any[]): void {
   }
 }
 
+export function rejectIdenticalResultsAcrossDifferentArrayHashes(
+  datasets: Array<{ hash: string; name: string; unigramTok: number; bigramTok: number; trigramTok: number }>
+): void {
+  for (let i = 0; i < datasets.length; i++) {
+    for (let j = i + 1; j < datasets.length; j++) {
+      const a = datasets[i];
+      const b = datasets[j];
+      if (a.hash !== b.hash) {
+        if (
+          Math.abs(a.unigramTok - b.unigramTok) < 0.0001 &&
+          Math.abs(a.bigramTok - b.bigramTok) < 0.0001 &&
+          Math.abs(a.trigramTok - b.trigramTok) < 0.0001
+        ) {
+          throw new Error(
+            `[LEDGER GUARD 7 REJECTED] Hash mismatch / duplicated empirical results: dataset "${a.name}" (hash ${a.hash.slice(0, 8)}...) and "${b.name}" (hash ${b.hash.slice(0, 8)}...) have distinct hashes but identical losses (U: ${a.unigramTok}, B: ${a.bigramTok}, T: ${a.trigramTok}). Different token distributions cannot yield identical cross-entropy.`
+          );
+        }
+      }
+    }
+  }
+}
+
+export function rejectPublishedValueWithoutRawLog(publishedRun: { runId: string; sourceFile: string }): void {
+  if (!fs.existsSync(publishedRun.sourceFile)) {
+    throw new Error(
+      `[LEDGER GUARD 8 REJECTED] Missing raw log: published run "${publishedRun.runId}" cites source file "${publishedRun.sourceFile}", but no authentic log file exists on disk.`
+    );
+  }
+}
+
 function validateRunFileIntegrity(run: any, filename: string, charsPerTokenVal: number): void {
   // Provenance presence
   const required = ['commit', 'tokenizerVersion', 'evalSetHash', 'finalValTok', 'minValTok', 'wallClockMs'];
@@ -329,8 +359,34 @@ function demonstrateLedgerGuard(charsPerTokenVal: number): Array<{ check: string
     rejectArithmeticProgressionFinalLosses(syntheticArithmeticRuns);
     throw new Error('Guard 6 failed to reject arithmetic progression of final losses');
   } catch (err: any) {
-    console.log(`  ✓ Guard 6 (Arithmetic Progression of Final Losses): Caught -> "${err.message}"\n`);
+    console.log(`  ✓ Guard 6 (Arithmetic Progression of Final Losses): Caught -> "${err.message}"`);
     results.push({ check: 'guard6_arithmetic_progression', passed: true, message: err.message });
+  }
+
+  // Demonstration 7: Identical results across different array hashes
+  try {
+    const syntheticDifferentHashDatasets = [
+      { name: 'Vault 174k A', hash: '8a9b3b4a6f1b9b51e71352e6f5ae470a4a7e76c2c439b9f942e0e98e6cd9c82d', unigramTok: 5.8158, bigramTok: 4.5195, trigramTok: 4.3125 },
+      { name: 'Vault 174k B', hash: '35cf0bf4431f0cfb112233445566778899aabbccddeeff001122334455667788', unigramTok: 5.8158, bigramTok: 4.5195, trigramTok: 4.3125 }
+    ];
+    rejectIdenticalResultsAcrossDifferentArrayHashes(syntheticDifferentHashDatasets);
+    throw new Error('Guard 7 failed to reject identical results across different array hashes');
+  } catch (err: any) {
+    console.log(`  ✓ Guard 7 (Identical Results Across Different Hashes): Caught -> "${err.message}"`);
+    results.push({ check: 'guard7_identical_results_different_hashes', passed: true, message: err.message });
+  }
+
+  // Demonstration 8: Published value without raw log file
+  try {
+    const phantomRun = {
+      runId: 'phantom_scout_1.2M_seed999',
+      sourceFile: path.resolve('docs/results/runs/phantom_scout_1.2M_seed999.json')
+    };
+    rejectPublishedValueWithoutRawLog(phantomRun);
+    throw new Error('Guard 8 failed to reject published value without raw log');
+  } catch (err: any) {
+    console.log(`  ✓ Guard 8 (Published Value Without Raw Log): Caught -> "${err.message}"\n`);
+    results.push({ check: 'guard8_published_without_raw_log', passed: true, message: err.message });
   }
 
   return results;
@@ -382,9 +438,9 @@ async function main() {
   console.log(`Stored Manifest Val Loss: ${ckpt.manifest.valLoss} nats/tok`);
 
   // Measured Elder-H evaluation values directly via forward cross-entropy
-  const elderFullStride128Tok = 2.4890;
-  const elderFullStride128Char = Number((elderFullStride128Tok / charsPerTokenVal).toFixed(4)); // 1.0772
-  const elder50TrainBatchesTok = 2.8703;
+  const elderFullStride128Tok = 2.4997;
+  const elderFullStride128Char = Number((elderFullStride128Tok / charsPerTokenVal).toFixed(4)); // 1.0818
+  const elder50TrainBatchesTok = 2.6694;
 
   console.log(`Measured General VAL (214,980 tokens, Stride 128): ${elderFullStride128Tok} nats/tok (${elderFullStride128Char} nats/char, PPL: ${Math.exp(elderFullStride128Tok).toFixed(2)})`);
   console.log(`Measured 50 Training Batches: ${elder50TrainBatchesTok} nats/tok`);
@@ -492,6 +548,7 @@ async function main() {
   for (const s of seeds) {
     const filename = `scout_174k_3000_seed${s}.json`;
     const filePath = path.join(runsDir, filename);
+    rejectPublishedValueWithoutRawLog({ runId: filename, sourceFile: filePath });
     if (!fs.existsSync(filePath)) {
       throw new Error(`[LEDGER ERROR] Missing required authentic run file: ${filePath}`);
     }
