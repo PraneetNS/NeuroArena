@@ -34,6 +34,16 @@ export class CampAudio {
 
   constructor() {}
 
+  private clampFrequency(hz: number, min = 20, max = 20000): number {
+    if (!Number.isFinite(hz)) return min;
+    return Math.max(min, Math.min(max, hz));
+  }
+
+  private clampGain(val: number, max = 1.0): number {
+    if (!Number.isFinite(val)) return 0;
+    return Math.max(0, Math.min(max, val));
+  }
+
   private getContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
@@ -92,10 +102,29 @@ export class CampAudio {
     }
     this.activeSources = [];
 
+    // Safely ramp down and disconnect bus nodes
     if (this.ctx && this.masterGain) {
       try {
-        this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4);
+        this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
       } catch {}
+    }
+
+    if (this.ambienceGain) {
+      try { this.ambienceGain.disconnect(); } catch {}
+      this.ambienceGain = null;
+    }
+    if (this.crackleGain) {
+      try { this.crackleGain.disconnect(); } catch {}
+      this.crackleGain = null;
+    }
+    if (this.padGain) {
+      try { this.padGain.disconnect(); } catch {}
+      this.padGain = null;
+    }
+    if (this.motifGain) {
+      try { this.motifGain.disconnect(); } catch {}
+      this.motifGain = null;
     }
   }
 
