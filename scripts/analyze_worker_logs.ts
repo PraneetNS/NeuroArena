@@ -3,6 +3,11 @@ import path from 'path';
 
 const logsDir = path.resolve('docs/results/runs/logs');
 
+if (!fs.existsSync(logsDir)) {
+  console.error(`Error: Logs directory not found at ${logsDir}`);
+  process.exit(1);
+}
+
 function analyzeLog(filename: string) {
   const filePath = path.join(logsDir, filename);
   const lines = fs.readFileSync(filePath, 'utf8').trim().split('\n').map(l => JSON.parse(l));

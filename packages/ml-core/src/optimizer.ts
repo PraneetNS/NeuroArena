@@ -115,6 +115,7 @@ export class AdamW {
     } else if (this.scheduler) {
       lr = this.scheduler.getLR(this.stepCount - 1);
     }
+    lr = Math.max(0, Number.isFinite(lr) ? lr : 0);
     const beta1 = this.beta1;
     const beta2 = this.beta2;
     const eps = this.eps;

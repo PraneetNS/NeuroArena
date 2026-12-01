@@ -16,6 +16,21 @@ import '@na/ui/styles';
 (window as any).GpuContext = mlCore.GpuContext;
 (window as any).TrainingClient = mlCore.TrainingClient;
 
+(window as any).inspectGpuAdapter = async () => {
+  if (typeof navigator === 'undefined' || !(navigator as any).gpu) {
+    return { supported: false, error: 'WebGPU not supported on this platform' };
+  }
+  const adapter = await (navigator as any).gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) return { supported: true, adapter: null };
+  const info = adapter.info ? {
+    vendor: adapter.info.vendor,
+    architecture: adapter.info.architecture,
+    device: adapter.info.device,
+    description: adapter.info.description
+  } : 'Unknown adapter info';
+  return { supported: true, info, isFallbackAdapter: adapter.isFallbackAdapter };
+};
+
 (window as any).runFullParitySuite = async (vocabSize = 81) => {
   const ctx = await mlCore.GpuContext.create();
   return mlCore.runFullParitySuite(ctx, vocabSize);

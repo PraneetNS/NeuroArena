@@ -233,6 +233,11 @@ export function createModelFromCheckpoint(
   checkpointData: { manifest: ElderCheckpointManifest; weights: Float32Array }
 ): TinyGPT {
   const model = new TinyGPT(checkpointData.manifest.config, 42);
+  if (checkpointData.weights.length !== model.totalParams) {
+    throw new Error(
+      `Checkpoint weights length (${checkpointData.weights.length}) does not match model total parameters (${model.totalParams})`
+    );
+  }
   for (let i = 0; i < checkpointData.weights.length; i++) {
     model.params[i] = checkpointData.weights[i];
   }

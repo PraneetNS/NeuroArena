@@ -621,3 +621,31 @@ export function euclideanDistance(
   return Math.sqrt(sumSq);
 }
 
+/**
+ * Computes Euclidean (L2) norm of a vector: sqrt(sum(v_i^2)).
+ */
+export function vectorL2Norm(
+  v: Float32Array | Float64Array,
+  length: number,
+  offset = 0
+): number {
+  let sumSq = 0;
+  for (let i = 0; i < length; i++) {
+    const val = v[offset + i];
+    sumSq += val * val;
+  }
+  return Math.sqrt(sumSq);
+}
+
+/**
+ * Fast zero-fill utility with typed array fill support.
+ */
+export function fastZeroFill(
+  target: Float32Array | Float64Array,
+  start = 0,
+  end?: number
+): void {
+  target.fill(0, start, end ?? target.length);
+}
+
+

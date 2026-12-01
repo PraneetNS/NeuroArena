@@ -71,6 +71,13 @@ export class TinyGPT {
     const dFF = config.dFF ?? (4 * dModel);
     const vocabSize = config.vocabSize;
 
+    if (dModel % nHeads !== 0) {
+      throw new Error(`dModel (${dModel}) must be divisible by nHeads (${nHeads})`);
+    }
+    if (vocabSize <= 0 || !Number.isInteger(vocabSize)) {
+      throw new Error(`vocabSize must be a positive integer, got ${vocabSize}`);
+    }
+
     this.config = {
       vocabSize,
       dModel,
