@@ -135,6 +135,9 @@ export class NeuroArenaGame {
 
   private tokenizer: Tokenizer;
   private dataset: Dataset;
+  public shippedBpe: mlCore.ByteBPE | null = null;
+  public shippedValTokens: Uint16Array | null = null;
+  public shippedAssetsReady: Promise<void>;
 
   private vaultManager: VaultManager;
   private shardWorld: ShardWorld;
@@ -254,10 +257,19 @@ export class NeuroArenaGame {
     this.companion = new CompanionDrone();
     this.world.scene.add(this.companion.group);
 
-    // 2. Initialize ML Core
+    // 2. Initialize ML Core & eagerly lock canonical shipped bpe1024-v2 + General VAL
     this.tokenizer = new Tokenizer();
     this.dataset = new Dataset(this.tokenizer, PRESET_CORPORA.companion);
     this.tokenizer.buildVocab(this.dataset.rawText);
+    this.shippedAssetsReady = mlCore.loadShippedBrowserAssets()
+      .then(({ tokenizer, valTokens }) => {
+        this.shippedBpe = tokenizer;
+        this.shippedValTokens = valTokens;
+        if (this.isLoomOpen) this.renderLoom();
+      })
+      .catch((err) => {
+        console.warn('[NeuroArena] Failed to preload shipped bpe1024-v2 assets:', err);
+      });
 
     // 3. Initialize UI System & Diagnostics Overlay
     this.hud = new HUD(this.uiContainer, {
@@ -1150,29 +1162,63 @@ export class NeuroArenaGame {
     this.latestSample = null;
     this.isTrainingCompleted = false;
 
-    let hasFiredTrigramBeaten = false;
-    const vaultTokensForCamp = this.vaultManager.vaultToTokenStream(this.tokenizer).trainTokens;
+    let hasFiredBigramBeaten = false;
+    let bestValSeen = Infinity;
+    const runtimeTokenizerId: string = (runtime as any).tokenizerId || mlCore.SHIPPED_TOKENIZER_ID;
+    const runtimeCharsPerTok: number = (runtime as any).charsPerTokenVal || mlCore.CORPUS_PROVENANCE.charsPerToken.val;
+    const runtimeGates = (runtime as any).liveGates;
+
+    let liveBigramLoss: number;
     let liveTrigramLoss: number;
-    if (vaultTokensForCamp && vaultTokensForCamp.length >= 100) {
-      const engine = new mlCore.NGramEngine();
-      engine.build(vaultTokensForCamp, 3);
-      const valTokens = mlCore.getValTokens();
-      liveTrigramLoss = engine.valLoss(3, valTokens, undefined, 'kn').valLossPerToken;
+    let gateTokenizerId = mlCore.SHIPPED_TOKENIZER_ID;
+
+    if (runtimeGates && runtimeGates.tokenizerId === runtimeTokenizerId) {
+      liveBigramLoss = runtimeGates.bigramTok;
+      liveTrigramLoss = runtimeGates.trigramTok;
+      gateTokenizerId = runtimeGates.tokenizerId;
+    } else if (this.shippedBpe && this.shippedValTokens) {
+      const activeTok = (runtime as any).tokenizer && (runtime as any).tokenizer.vocabSize > 0
+        ? (runtime as any).tokenizer
+        : this.shippedBpe;
+      const activeVal = (runtime as any).valTokens && (runtime as any).valTokens.length >= 100
+        ? (runtime as any).valTokens
+        : this.shippedValTokens;
+      const vaultTokensForCamp = (runtime as any).trainTokens && (runtime as any).trainTokens.length >= 100
+        ? (runtime as any).trainTokens
+        : this.vaultManager.vaultToTokenStream(activeTok).trainTokens;
+      gateTokenizerId = (runtime as any).tokenizerId || mlCore.SHIPPED_TOKENIZER_ID;
+      if (vaultTokensForCamp && vaultTokensForCamp.length >= 100) {
+        const engine = new mlCore.NGramEngine(activeTok, activeTok.vocabSize);
+        engine.build(vaultTokensForCamp, 3);
+        liveBigramLoss = engine.valLoss(2, activeVal, runtimeCharsPerTok, 'kn').valLossPerToken;
+        liveTrigramLoss = engine.valLoss(3, activeVal, runtimeCharsPerTok, 'kn').valLossPerToken;
+      } else {
+        liveBigramLoss = mlCore.NGRAM_CANONICAL_GATES.bigram;
+        liveTrigramLoss = mlCore.NGRAM_CANONICAL_GATES.trigram;
+      }
     } else {
+      liveBigramLoss = mlCore.NGRAM_CANONICAL_GATES.bigram;
       liveTrigramLoss = mlCore.NGRAM_CANONICAL_GATES.trigram;
     }
+
+    mlCore.assertSameTokenizerForGate(runtimeTokenizerId, gateTokenizerId, 'Camp Beat-5 gate');
 
     this.campUnsubscribe = runtime.subscribe({
       onStep: (stats) => {
         this.latestStepStats = stats;
         this.campScene?.onTrainingStep(stats);
-        if (stats.valLoss <= liveTrigramLoss && !hasFiredTrigramBeaten) {
-          hasFiredTrigramBeaten = true;
+        if (stats.valLoss > 0 && stats.valLoss < bestValSeen) {
+          bestValSeen = stats.valLoss;
+        }
+        if (stats.valLoss > 0 && bestValSeen < liveBigramLoss && !hasFiredBigramBeaten) {
+          hasFiredBigramBeaten = true;
           this.director.handleEvent({
             type: 'scout_trigram_beaten',
             payload: {
-              valLoss: stats.valLoss,
-              targetTrigramLoss: liveTrigramLoss
+              valLoss: bestValSeen,
+              targetBigramLoss: liveBigramLoss,
+              targetTrigramLoss: liveTrigramLoss,
+              tokenizerId: runtimeTokenizerId
             }
           });
         }
@@ -1197,13 +1243,15 @@ export class NeuroArenaGame {
           this.campScene?.onTrainingFinished();
           this.renderCampOverlay();
           this.director.handleEvent({ type: 'model_trained', payload: this.latestStepStats });
-          if (this.latestStepStats && !hasFiredTrigramBeaten) {
-            hasFiredTrigramBeaten = true;
+          if (Number.isFinite(bestValSeen) && bestValSeen < liveBigramLoss && !hasFiredBigramBeaten) {
+            hasFiredBigramBeaten = true;
             this.director.handleEvent({
               type: 'scout_trigram_beaten',
               payload: {
-                valLoss: this.latestStepStats.valLoss,
-                targetTrigramLoss: liveTrigramLoss
+                valLoss: bestValSeen,
+                targetBigramLoss: liveBigramLoss,
+                targetTrigramLoss: liveTrigramLoss,
+                tokenizerId: runtimeTokenizerId
               }
             });
           }
@@ -1491,19 +1539,32 @@ export class NeuroArenaGame {
       }
     }
     this.isLoomOpen = nextState;
+    if (this.isLoomOpen && (!this.shippedBpe || !this.shippedValTokens)) {
+      this.shippedAssetsReady.then(() => {
+        if (this.isLoomOpen) this.renderLoom();
+      });
+    }
     this.renderLoom();
   }
 
   private renderLoom(): void {
-    const vaultTokens = this.vaultManager.vaultToTokenStream(this.tokenizer).trainTokens;
-    let liveUnigramLoss: number;
-    if (vaultTokens && vaultTokens.length >= 100) {
-      const engine = new mlCore.NGramEngine();
-      engine.build(vaultTokens, 1);
-      const valTokens = mlCore.getValTokens();
-      liveUnigramLoss = engine.valLoss(1, valTokens).valLossPerToken;
-    } else {
-      liveUnigramLoss = mlCore.NGRAM_CANONICAL_GATES.unigram;
+    // Lock Loom strictly to the canonical shipped bpe1024-v2 tokenizer and General VAL
+    let vaultTokens: Uint16Array | Uint32Array | undefined;
+    let liveUnigramLoss: number = mlCore.NGRAM_CANONICAL_GATES.unigram;
+
+    if (this.shippedBpe && this.shippedValTokens) {
+      const keptText = this.vaultManager.getState().entries
+        .filter((e) => e.status === 'keep')
+        .map((e) => e.text)
+        .join('\n\n');
+      if (keptText.length > 0) {
+        vaultTokens = this.shippedBpe.encode(keptText);
+        if (vaultTokens.length >= 100) {
+          const engine = new mlCore.NGramEngine(this.shippedBpe, 1024);
+          engine.build(vaultTokens, 1);
+          liveUnigramLoss = engine.valLoss(1, this.shippedValTokens, mlCore.CORPUS_PROVENANCE.charsPerToken.val, 'kn').valLossPerToken;
+        }
+      }
     }
 
     this.loomRoot.render(
@@ -1511,12 +1572,14 @@ export class NeuroArenaGame {
         isOpen: this.isLoomOpen,
         onClose: () => this.toggleLoom(false),
         vaultTokens,
+        tokenizerId: mlCore.SHIPPED_TOKENIZER_ID,
+        charsPerTokenVal: mlCore.CORPUS_PROVENANCE.charsPerToken.val,
         unigramLoss: liveUnigramLoss,
         onBeatBigramGate: (valLoss: number) => {
           this.audio.playCheckpointUnlocked();
           this.director.handleEvent({
             type: 'loom_bigram_beaten',
-            payload: { valLoss, bigramLoss: valLoss, unigramLoss: liveUnigramLoss }
+            payload: { valLoss, bigramLoss: valLoss, unigramLoss: liveUnigramLoss, tokenizerId: mlCore.SHIPPED_TOKENIZER_ID }
           });
         },
         onTrigramFrayed: (unseenContext: string) => {

@@ -1,0 +1,13 @@
+{"type":"train","step":25,"trainLoss":0,"lr":0.0003,"elapsedMs":4,"gradNorm":0}
+{"type":"train","step":50,"trainLoss":0,"lr":0.000293,"elapsedMs":5,"gradNorm":0}
+{"type":"train","step":75,"trainLoss":0,"lr":0.000276,"elapsedMs":6,"gradNorm":0}
+{"type":"train","step":100,"trainLoss":0,"lr":0.00025,"elapsedMs":8,"gradNorm":0}
+{"type":"train","step":125,"trainLoss":0,"lr":0.000218,"elapsedMs":9,"gradNorm":0}
+{"type":"train","step":150,"trainLoss":0,"lr":0.000182,"elapsedMs":11,"gradNorm":0}
+{"type":"train","step":175,"trainLoss":0,"lr":0.000144,"elapsedMs":14,"gradNorm":0}
+{"type":"train","step":200,"trainLoss":0,"lr":0.000108,"elapsedMs":16,"gradNorm":0}
+{"type":"train","step":225,"trainLoss":0,"lr":0.000076,"elapsedMs":18,"gradNorm":0}
+{"type":"train","step":250,"trainLoss":0,"lr":0.000052,"elapsedMs":22,"gradNorm":0}
+{"type":"train","step":275,"trainLoss":0,"lr":0.000036,"elapsedMs":24,"gradNorm":0}
+{"type":"train","step":300,"trainLoss":0,"lr":0.00003,"elapsedMs":25,"gradNorm":0}
+{"type":"val","step":300,"austenHeldTok":2.852,"austenHeldChar":1.1605,"austenTuneTok":2.7148,"shakeGenValTok":2.7109,"shakeScrValTok":3.3993,"elapsedMs":20206}

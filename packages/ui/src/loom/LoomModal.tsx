@@ -1,10 +1,12 @@
-import React, { useState, useMemo } from 'react';
-import { GENERATED_RESULTS, NGRAM_CANONICAL_GATES, NGramEngine, getValTokens } from '@na/ml-core';
+import React, { useState, useMemo, useEffect } from 'react';
+import { GENERATED_RESULTS, NGRAM_CANONICAL_GATES, NGramEngine, getValTokens, CORPUS_PROVENANCE, SHIPPED_TOKENIZER_ID } from '@na/ml-core';
 
 export interface LoomModalProps {
   isOpen: boolean;
   onClose: () => void;
   vaultTokens?: Uint16Array | Uint32Array;
+  tokenizerId?: string;
+  charsPerTokenVal?: number;
   unigramLoss?: number;
   onBeatBigramGate?: (valLoss: number) => void;
   onTrigramFrayed?: (unseenContext: string) => void;
@@ -99,6 +101,8 @@ export const LoomModal: React.FC<LoomModalProps> = ({
   isOpen,
   onClose,
   vaultTokens,
+  tokenizerId = SHIPPED_TOKENIZER_ID,
+  charsPerTokenVal = CORPUS_PROVENANCE.charsPerToken.val,
   unigramLoss,
   onBeatBigramGate,
   onTrigramFrayed
@@ -112,32 +116,50 @@ export const LoomModal: React.FC<LoomModalProps> = ({
   const [isWeaving, setIsWeaving] = useState<boolean>(false);
   const [frayedEvent, setFrayedEvent] = useState<{ step: number; msg: string; order: number } | null>(null);
 
-  // Live vault stats dynamically calculated from player's tokens
-  const vaultStats = useMemo(() => {
+  useEffect(() => {
+    if (hasVaultTokens) {
+      setSelectedDataSize('vault');
+    }
+  }, [hasVaultTokens, vaultTokens]);
+
+  // Live vault stats dynamically calculated from player's shipped bpe1024-v2 tokens (n=1..3 + selectedOrder)
+  const vaultSummary = useMemo(() => {
     if (!vaultTokens || vaultTokens.length < 100) return null;
+    const maxOrder = Math.max(3, selectedOrder);
     const engine = new NGramEngine();
-    engine.build(vaultTokens, selectedOrder);
+    const buildMs = engine.build(vaultTokens, maxOrder);
     const valTokens = getValTokens();
-    const knRes = engine.valLoss(selectedOrder, valTokens, 2.310657, 'kn');
-    const naiveRes = engine.valLoss(selectedOrder, valTokens, 2.310657, 'naive');
+    const uRes = engine.valLoss(1, valTokens, charsPerTokenVal, 'kn');
+    const bRes = engine.valLoss(2, valTokens, charsPerTokenVal, 'kn');
+    const tRes = engine.valLoss(3, valTokens, charsPerTokenVal, 'kn');
+    const knRes = selectedOrder === 1 ? uRes : selectedOrder === 2 ? bRes : selectedOrder === 3 ? tRes : engine.valLoss(selectedOrder, valTokens, charsPerTokenVal, 'kn');
+    const naiveRes = engine.valLoss(selectedOrder, valTokens, charsPerTokenVal, 'naive');
     const memStats = engine.getMemoryStats(selectedOrder);
     const seenFrac = engine.calculateValSeenFraction(selectedOrder, valTokens);
     return {
-      size: 'vault',
-      tokens: vaultTokens.length,
-      n: selectedOrder,
-      valLossTok: knRes.valLossPerToken,
-      valLossChar: knRes.valLossPerChar,
-      knValLossTok: knRes.valLossPerToken,
-      knValLossChar: knRes.valLossPerChar,
-      naiveValLossTok: naiveRes.valLossPerToken,
-      naiveValLossChar: naiveRes.valLossPerChar,
-      entries: memStats.entries.toLocaleString(),
-      seenFrac: `${(seenFrac * 100).toFixed(2)}%`,
-      mem: memStats.formattedMemory,
-      bestNgram: selectedOrder === 2 ? 'Yes' : 'No'
+      buildMs,
+      unigramTok: uRes.valLossPerToken,
+      bigramTok: bRes.valLossPerToken,
+      trigramTok: tRes.valLossPerToken,
+      active: {
+        size: 'vault',
+        tokens: vaultTokens.length,
+        n: selectedOrder,
+        valLossTok: knRes.valLossPerToken,
+        valLossChar: knRes.valLossPerChar,
+        knValLossTok: knRes.valLossPerToken,
+        knValLossChar: knRes.valLossPerChar,
+        naiveValLossTok: naiveRes.valLossPerToken,
+        naiveValLossChar: naiveRes.valLossPerChar,
+        entries: memStats.entries.toLocaleString(),
+        seenFrac: `${(seenFrac * 100).toFixed(2)}%`,
+        mem: memStats.formattedMemory,
+        bestNgram: selectedOrder === 2 ? 'Yes' : 'No'
+      }
     };
-  }, [vaultTokens, selectedOrder]);
+  }, [vaultTokens, selectedOrder, charsPerTokenVal]);
+
+  const vaultStats = vaultSummary?.active ?? null;
 
   // Active statistics derived from measured table or live vault
   const activeStats = useMemo(() => {
@@ -252,6 +274,8 @@ export const LoomModal: React.FC<LoomModalProps> = ({
             ].map((tab) => (
               <button
                 key={tab.id}
+                role="tab"
+                aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
                 style={{
                   padding: '6px 14px',
@@ -348,26 +372,36 @@ export const LoomModal: React.FC<LoomModalProps> = ({
 
               {/* Validation Cross-Entropy Loss */}
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '11px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Validation Loss (VAL)</div>
+                <div style={{ fontSize: '11px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
+                  Validation Loss ({tokenizerId})
+                </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '4px' }}>
-                  <span style={{ fontSize: '24px', fontFamily: 'var(--na-font-mono)', fontWeight: 700, color: selectedOrder === 2 && activeStats.valLossTok <= 4.001 ? 'var(--na-success)' : 'var(--na-accent)' }}>
-                    {activeStats.valLossTok.toFixed(3)}
+                  <span
+                    data-testid="loom-val-loss"
+                    style={{ fontSize: '24px', fontFamily: 'var(--na-font-mono)', fontWeight: 700, color: selectedOrder === 2 && activeStats.valLossTok <= 4.001 ? 'var(--na-success)' : 'var(--na-accent)' }}
+                  >
+                    {activeStats.valLossTok.toFixed(4)}
                   </span>
                   <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>nats/tok</span>
                 </div>
                 <div style={{ fontSize: '10px', color: 'var(--na-faint)', marginTop: '2px' }}>
                   ({activeStats.valLossChar.toFixed(4)} / char)
                 </div>
+                {vaultSummary && selectedDataSize === 'vault' && (
+                  <div style={{ fontSize: '10px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', marginTop: '4px' }}>
+                    Bi: <span data-testid="loom-bigram-loss">{vaultSummary.bigramTok.toFixed(4)}</span> · Tri: <span data-testid="loom-trigram-loss">{vaultSummary.trigramTok.toFixed(4)}</span>
+                  </div>
+                )}
               </div>
 
               {/* Table Memory & Speed */}
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
                 <div style={{ fontSize: '11px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Table Footprint & Speed</div>
                 <div style={{ fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', fontWeight: 600, marginTop: '4px' }}>
-                  {activeStats.entries} entries · {activeStats.mem}
+                  <span data-testid="loom-entries">{activeStats.entries}</span> entries · {activeStats.mem}
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--na-accent-cool)', marginTop: '2px' }}>
-                  Build time: {selectedDataSize === '400k' ? '708 ms (PASS < 2 s)' : selectedDataSize === '25k' ? '30 ms' : selectedDataSize === '100k' ? '176 ms' : '3.9 s'}
+                  Seen: <span data-testid="loom-seen">{activeStats.seenFrac}</span> · Build: {selectedDataSize === 'vault' && vaultSummary ? `${vaultSummary.buildMs.toFixed(1)} ms` : selectedDataSize === '400k' ? '708 ms (PASS < 2 s)' : selectedDataSize === '25k' ? '30 ms' : selectedDataSize === '100k' ? '176 ms' : '3.9 s'}
                 </div>
               </div>
             </div>

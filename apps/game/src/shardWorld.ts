@@ -289,6 +289,31 @@ export class ShardWorld {
   private currentTargetShard: Shard | null = null;
   private currentTargetDist = Infinity;
   private currentScanResult: ScanResult | null = null;
+  private scanCache = new Map<string, ScanResult>();
+  private scanCacheFingerprint = '';
+  private cachedVault3Grams = new Set<string>();
+
+  private getCachedScan(shard: Shard, vaultState: ReturnType<VaultManager['getState']>): ScanResult {
+    const fp = vaultState.stats.fingerprint;
+    if (fp !== this.scanCacheFingerprint) {
+      this.scanCacheFingerprint = fp;
+      this.scanCache.clear();
+      this.cachedVault3Grams.clear();
+      for (const entry of vaultState.entries) {
+        if (entry.status !== 'discard') {
+          for (const g of extractWord3Grams(entry.text)) {
+            this.cachedVault3Grams.add(g);
+          }
+        }
+      }
+    }
+    let cached = this.scanCache.get(shard.id);
+    if (!cached) {
+      cached = scanShard(shard, vaultState, this.cachedVault3Grams);
+      this.scanCache.set(shard.id, cached);
+    }
+    return cached;
+  }
 
   // Sweep Net & Lens Rules state
   public readonly SWEEP_RADIUS = 18.0; // 18m radius
@@ -431,6 +456,9 @@ export class ShardWorld {
         if (dSq > maxDistSq) maxDistSq = dSq;
       }
       const radius = Math.sqrt(maxDistSq);
+      const CULL_RADIUS = 220;
+      const cullDist = CULL_RADIUS + radius;
+      const cullDistSq = cullDist * cullDist;
 
       this.scene.add(instancedMesh);
       this.scene.add(glyphMesh);
@@ -443,7 +471,7 @@ export class ShardWorld {
         baseColor: new THREE.Color(config.color),
         shardVisible: new Uint8Array(count),
         glyphVisible: new Uint8Array(count),
-        bounds: { cx, cz, radius },
+        bounds: { cx, cz, radius, cullDistSq },
         allCulled: false
       });
     }
@@ -496,7 +524,7 @@ export class ShardWorld {
     // Scan target: nearest interactive shard or nearest in scan radius
     const scanTarget = nearestInteractShard || nearestScanShard;
     if (this.isScanMode && scanTarget) {
-      this.currentScanResult = scanShard(scanTarget, this.vault.getState());
+      this.currentScanResult = this.getCachedScan(scanTarget, this.vault.getState());
     } else {
       this.currentScanResult = null;
     }
@@ -523,10 +551,9 @@ export class ShardWorld {
       const regDx = bounds.cx - playerPos.x;
       const regDz = bounds.cz - playerPos.z;
       const regDistSq = regDx * regDx + regDz * regDz;
-      const cullThreshold = CULL_RADIUS + bounds.radius;
 
-      // Whole-region spatial bounding rejection
-      if (regDistSq > cullThreshold * cullThreshold) {
+      // Whole-region spatial bounding rejection using precomputed cullDistSq
+      if (regDistSq > bounds.cullDistSq) {
         this.culledInstancesCount += shards.length;
         if (!data.allCulled) {
           for (let i = 0; i < shards.length; i++) {
@@ -639,7 +666,7 @@ export class ShardWorld {
         const isTarget = shard === this.currentTargetShard;
 
         if (distSq < 65 * 65) {
-          const scan = scanShard(shard, this.vault.getState());
+          const scan = this.getCachedScan(shard, currentVaultState ?? this.vault.getState());
           const sig = scan.signals;
 
           // 1. Jitter (OCR noise: low dictionary hit rate <= 0.978 or high nonAlphabeticRatio >= 0.262):
@@ -717,7 +744,7 @@ export class ShardWorld {
 
         // Tint color if in Scan Mode
         if (this.isScanMode && currentVaultState) {
-          const scan = scanShard(shard, currentVaultState);
+          const scan = this.getCachedScan(shard, currentVaultState);
           const signalVal = scan.signals[this.activeSignalKey] || 0;
           const tintColor = this.getHeatmapColor(signalVal);
           instancedMesh.setColorAt(i, tintColor);

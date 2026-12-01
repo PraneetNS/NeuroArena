@@ -59,13 +59,27 @@ export interface CleanerNodeData {
 }
 
 export interface TokenizerNodeData {
+  mode?: 'shipped' | 'custom';
+  tokenizerId?: string;
+  label?: string;
   vocabSize: number;
   isTrained: boolean;
-  compressionRatio: number; // bytes per token (e.g. 3.84)
+  compressionRatio: number; // chars per token (e.g. 2.31)
+  charsPerTokenVal?: number;
   totalTokens: number;
   mergesCount: number;
   sampleInputText: string;
   tokenizedSpans: Array<{ text: string; id: number; colorIndex: number }>;
+  recomputedGates?: {
+    tokenizerId: string;
+    charsPerTokenVal: number;
+    unigramTok: number;
+    bigramTok: number;
+    trigramTok: number;
+    unigramChar: number;
+    bigramChar: number;
+    trigramChar: number;
+  };
 }
 
 export interface ModelNodeData {
@@ -108,6 +122,9 @@ export interface TrainerNodeData {
 
 export interface EvaluatorNodeData {
   valLoss: number;
+  bestValLoss?: number;
+  bestStep?: number;
+  valHistory?: Array<{ step: number; valLoss: number; valLossChar: number; elapsedSeconds: number }>;
   perplexity: number;
   prompts: string[];
   temperature: number;

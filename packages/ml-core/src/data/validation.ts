@@ -58,12 +58,17 @@ export const VAL_END_OFFSET = CORPUS_PROVENANCE.characters.total;
 export const VAL_CHAR_COUNT = CORPUS_PROVENANCE.characters.val;
 export const VAL_SPLIT_RATIO = 0.0927;
 
+export const SHIPPED_TOKENIZER_ID = 'bpe1024-v2' as const;
+export const SHIPPED_TOKENIZER_SHA256 = '5f63788d1f7b412b9a224be47e62643e3aeec17f53d6cd4f930470046b08007d' as const;
+export const GENERAL_VAL_SHA256 = '8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9' as const;
+
 // In-memory caches for lazy loading
 let cachedTrainText: string | null = null;
 let cachedValText: string | null = null;
 let cachedTokenizer: ByteBPE | null = null;
 let cachedTrainTokens: Uint16Array | null = null;
 let cachedValTokens: Uint16Array | null = null;
+let browserAssetLoadPromise: Promise<{ tokenizer: ByteBPE; valTokens: Uint16Array; valText: string }> | null = null;
 
 // Node environment helpers loaded lazily
 let nodeFs: any = null;
@@ -205,11 +210,117 @@ export function getBpeTokenizer(): ByteBPE {
 }
 
 /**
+ * Sets the cached shipped BPE tokenizer (e.g., after fetching /data/bpe_1024.json in browser).
+ */
+export function setBpeTokenizer(tok: ByteBPE): void {
+  cachedTokenizer = tok;
+}
+
+/**
+ * Sets preloaded validation tokens (e.g., from /assets/val_tokens_215k.bin in browser).
+ */
+export function setCachedValTokens(val: Uint16Array): void {
+  cachedValTokens = val;
+}
+
+/**
  * Sets preloaded train and val tokens (e.g. from browser assets or API)
  */
 export function setCachedTokens(train: Uint16Array, val: Uint16Array): void {
   cachedTrainTokens = train;
   cachedValTokens = val;
+}
+
+/**
+ * Loads the canonical shipped bpe1024-v2 tokenizer (/data/bpe_1024.json)
+ * and General VAL token array (/assets/val_tokens_215k.bin) in browser environments,
+ * caching them globally so Loom, Workbench, Camp, and Oracle share one exact vocabulary.
+ */
+export async function loadShippedBrowserAssets(baseUrl = ''): Promise<{
+  tokenizer: ByteBPE;
+  valTokens: Uint16Array;
+  valText: string;
+}> {
+  if (cachedTokenizer && cachedValTokens && cachedValTokens.length === CORPUS_PROVENANCE.bpe1024Tokens.val && cachedValText && cachedValText.length > 100000) {
+    return { tokenizer: cachedTokenizer, valTokens: cachedValTokens, valText: cachedValText };
+  }
+
+  if (typeof window === 'undefined') {
+    const tokenizer = getBpeTokenizer();
+    const valTokens = getValTokens();
+    const valText = getValText();
+    return { tokenizer, valTokens, valText };
+  }
+
+  if (!browserAssetLoadPromise) {
+    browserAssetLoadPromise = (async () => {
+      const [bpeRes, valRes] = await Promise.all([
+        fetch(`${baseUrl}/data/bpe_1024.json`),
+        fetch(`${baseUrl}/assets/val_tokens_215k.bin`)
+      ]);
+      if (!bpeRes.ok) {
+        throw new Error(`Failed to load shipped bpe1024-v2 tokenizer (${bpeRes.status})`);
+      }
+      if (!valRes.ok) {
+        throw new Error(`Failed to load shipped General VAL tokens (${valRes.status})`);
+      }
+      const bpeJson = await bpeRes.text();
+      const valBuf = await valRes.arrayBuffer();
+      const tokenizer = ByteBPE.fromJSON(bpeJson);
+      const valTokens = new Uint16Array(valBuf);
+      if (tokenizer.vocabSize !== 1024) {
+        throw new Error(`Shipped tokenizer vocab mismatch: expected 1024, got ${tokenizer.vocabSize}`);
+      }
+      if (valTokens.length !== CORPUS_PROVENANCE.bpe1024Tokens.val) {
+        throw new Error(`Shipped General VAL length mismatch: expected ${CORPUS_PROVENANCE.bpe1024Tokens.val}, got ${valTokens.length}`);
+      }
+      const valText = tokenizer.decode(valTokens);
+      cachedTokenizer = tokenizer;
+      cachedValTokens = valTokens;
+      cachedValText = valText;
+      return { tokenizer, valTokens, valText };
+    })().catch((err) => {
+      browserAssetLoadPromise = null;
+      throw err;
+    });
+  }
+
+  return browserAssetLoadPromise;
+}
+
+/**
+ * Enforces tokenizer identity before comparing per-token losses against a gate.
+ * Cross-tokenizer comparisons must convert to nats per character.
+ */
+export function assertSameTokenizerForGate(
+  modelTokenizerId: string,
+  gateTokenizerId: string,
+  contextLabel = 'gate comparison'
+): void {
+  if (!modelTokenizerId || !gateTokenizerId || modelTokenizerId !== gateTokenizerId) {
+    throw new Error(
+      `[TOKENIZER MISMATCH] Refusing per-token ${contextLabel}: model uses "${modelTokenizerId}" while gate uses "${gateTokenizerId}". Recompute gate with the same tokenizer or compare strictly in nats/char.`
+    );
+  }
+}
+
+/**
+ * Compares two models across potentially different tokenizers strictly in nats per character.
+ */
+export function compareAcrossTokenizersPerChar(
+  lossTokA: number,
+  charsPerTokA: number,
+  lossTokB: number,
+  charsPerTokB: number
+): { lossCharA: number; lossCharB: number; deltaChar: number; aBeatsB: boolean } {
+  const lossCharA = lossTokA / charsPerTokA;
+  const lossCharB = lossTokB / charsPerTokB;
+  return {
+    lossCharA,
+    lossCharB,
+    deltaChar: lossCharA - lossCharB,
+    aBeatsB: lossCharA < lossCharB
+  };
 }
 
 /**

@@ -16,3 +16,15 @@ export const PRIDE_AND_PREJUDICE_EXCERPTS: string[] = [
   "Elizabeth felt herself growing more angry every moment; yet she tried to the utmost to speak with composure when she said: \"You are mistaken, Mr. Darcy, if you suppose that the mode of your declaration affected me in any other way, than as it spared me the concern which I might have felt in refusing you, had you behaved in a more gentlemanlike manner.\"",
   "\"From the very beginning—from the first moment, I may almost say—of my acquaintance with you, your manners, impressing me with the fullest belief of your arrogance, your conceit, and your selfish disdain of the feelings of others, were such as to form the groundwork of disapprobation on which succeeding events have built so immovable a dislike.\""
 ];
+
+/**
+ * Verified Chapter Split Specification for Domain Adaptation Tuning.
+ * Clean, LF-normalized text across Chapters 1-61.
+ */
+export const NOVEL_CHAPTERS = {
+  total: 61,
+  tuningChapters: [1, 52] as const,
+  heldOutChapters: [53, 61] as const,
+  heldOutChars: 107052,
+  heldOutTokens: 43560
+} as const;

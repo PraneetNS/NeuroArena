@@ -195,7 +195,7 @@ export function createDefaultNode(kind: NodeKind, x: number, y: number, idSuffix
           dedupeEnabled: true,
           nearDedupeThreshold: 0.20,
           minDictionaryHitRate: 0.60,
-          maxNonAlphaRatio: 0.25,
+          maxNonAlphaRatio: 0.35,
           maxUppercaseRatio: 0.20,
           minTextLength: 400,
           maxTextLength: 4500,
@@ -234,12 +234,16 @@ export function createDefaultNode(kind: NodeKind, x: number, y: number, idSuffix
           }
         ],
         data: {
+          mode: 'shipped',
+          tokenizerId: 'bpe1024-v2',
+          label: 'bpe1024-v2 (trained on Shakespeare)',
           vocabSize: 1024,
-          isTrained: false,
-          compressionRatio: 0,
+          isTrained: true,
+          compressionRatio: 2.34,
+          charsPerTokenVal: 2.311,
           totalTokens: 0,
-          mergesCount: 0,
-          sampleInputText: 'Shall I compare thee to a summer day?',
+          mergesCount: 768,
+          sampleInputText: 'To be, or not to be',
           tokenizedSpans: []
         } as TokenizerNodeData
       };
@@ -333,13 +337,13 @@ export function createDefaultNode(kind: NodeKind, x: number, y: number, idSuffix
           learningRate: 0.003,
           batchSize: 16,
           maxSteps: 1500,
-          warmupSteps: 20,
-          weightDecay: 0.01,
+          warmupSteps: 25,
+          weightDecay: 0.1,
           seed: 42,
-          throttle: 0,
+          throttle: 1.0,
           currentStep: 0,
-          currentLoss: 4.47,
-          etaSeconds: 18
+          currentLoss: 0,
+          etaSeconds: 0
         } as TrainerNodeData
       };
 
@@ -1007,13 +1011,24 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
             }
             if (n.kind === 'evaluator') {
               const evData = n.data as EvaluatorNodeData;
+              const rt = runtimeRef.current as any;
+              const valHistory = Array.isArray(rt?.valHistory) ? [...rt.valHistory] : evData.valHistory;
+              const bestValLoss = typeof rt?.bestValLoss === 'number' && Number.isFinite(rt.bestValLoss)
+                ? rt.bestValLoss
+                : evData.bestValLoss;
+              const bestStep = typeof rt?.bestStep === 'number' && rt.bestStep > 0
+                ? rt.bestStep
+                : evData.bestStep;
               return {
                 ...n,
                 state: 'running',
                 data: {
                   ...evData,
                   valLoss: stats.valLoss,
-                  perplexity: Math.exp(Math.min(stats.valLoss, 6.0))
+                  bestValLoss,
+                  bestStep,
+                  valHistory,
+                  perplexity: stats.valLoss > 0 ? Math.exp(Math.min(stats.valLoss, 10.0)) : 0
                 }
               };
             }

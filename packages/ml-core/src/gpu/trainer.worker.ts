@@ -156,6 +156,7 @@ class TrainingWorkerRuntime {
       if (config.tokenizer.type === 'bpe') {
         const bpeJson = JSON.stringify({
           type: 'byte_bpe',
+          version: 'bpe1024-v2',
           vocabSize: config.tokenizer.vocabSize,
           merges: config.tokenizer.merges || []
         });
@@ -400,9 +401,13 @@ class TrainingWorkerRuntime {
         await this.runValidation(currentStep);
       }
 
-      // 7. Checkpoints every checkpointInterval
+      // 7. Checkpoints every checkpointInterval (best-effort OPFS persistence)
       if (currentStep % hp.checkpointInterval === 0 || currentStep === hp.totalSteps) {
-        await this.saveCheckpoint();
+        try {
+          await this.saveCheckpoint();
+        } catch (ckptErr) {
+          console.warn('[Worker] OPFS checkpoint skipped:', ckptErr);
+        }
       }
 
       // 8. Throttle: Insert idle time to release worker event loop and GPU queue

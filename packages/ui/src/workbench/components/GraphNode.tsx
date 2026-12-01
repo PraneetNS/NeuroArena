@@ -162,14 +162,13 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--na-muted)' }}>Vocab Size:</span>
-              <span style={{ fontFamily: 'var(--na-font-mono)' }}>{data.vocabSize} tokens</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--na-muted)' }}>Compression:</span>
-              <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)' }}>
-                {data.compressionRatio ? `${data.compressionRatio.toFixed(2)}x` : '--'}
+              <span style={{ color: 'var(--na-muted)' }}>Vocab:</span>
+              <span style={{ fontFamily: 'var(--na-font-mono)' }} data-testid="tokenizer-id">
+                {data.mode === 'custom' ? `Custom (${data.vocabSize})` : 'bpe1024-v2 (fixed)'}
               </span>
+            </div>
+            <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)' }}>
+              {data.mode === 'custom' ? 'Re-tokenises VAL (nats/char)' : 'trained on Shakespeare'}
             </div>
           </div>
         );
@@ -248,16 +247,32 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--na-muted)' }}>Val Loss:</span>
-              <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)' }}>
-                {data.valLoss ? data.valLoss.toFixed(3) : '--'}
+              <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)' }} data-testid="workbench-val-loss">
+                {data.valLoss ? data.valLoss.toFixed(4) : '--'}
               </span>
             </div>
+            {data.bestValLoss !== undefined && Number.isFinite(data.bestValLoss) && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
+                <span style={{ color: 'var(--na-muted)' }}>Best Val:</span>
+                <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-success)' }} data-testid="workbench-best-val">
+                  {data.bestValLoss.toFixed(4)} @ {data.bestStep ?? '--'}
+                </span>
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--na-muted)' }}>Perplexity:</span>
               <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-success)' }}>
                 {data.perplexity ? data.perplexity.toFixed(2) : '--'}
               </span>
             </div>
+            {Array.isArray(data.valHistory) && data.valHistory.length > 0 && (
+              <div
+                data-testid="workbench-val-history"
+                style={{ fontSize: '9px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)', maxHeight: '42px', overflowY: 'auto' }}
+              >
+                {data.valHistory.map((h: any) => `${h.step}:${h.valLoss.toFixed(4)}`).join(' | ')}
+              </div>
+            )}
             <button
               onClick={(e) => {
                 e.stopPropagation();

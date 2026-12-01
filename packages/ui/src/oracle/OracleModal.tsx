@@ -123,7 +123,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
   const handleCopyTranscript = () => {
     const fullText = activeBranch.prompt + activeBranch.tokens.map((t) => t.token).join('');
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(fullText);
+      navigator.clipboard.writeText(fullText).catch(() => {});
       setCopiedTranscript(true);
       setTimeout(() => setCopiedTranscript(false), 2000);
     }
@@ -1524,7 +1524,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
                   {/* Dynamic Threshold Explanations (Shown ONLY when data matches) */}
                   {(() => {
                     const baseAusten = 4.690;
-                    const baseShake = 2.4997;
+                    const baseShake = 3.3191;
                     const curPoint = points.find((p) => p.step === ftSteps) || points[points.length - 1];
                     const austenDrop = baseAusten - curPoint.austenHeldOut;
                     const shakeRise = curPoint.shakeVal - baseShake;

@@ -56,7 +56,14 @@ import {
   GPTConfig,
   DiagnosticsSnapshot,
   predictedValLoss,
-  getBaselinePosition
+  getBaselinePosition,
+  NGramEngine,
+  CORPUS_PROVENANCE,
+  SHIPPED_TOKENIZER_ID,
+  loadShippedBrowserAssets,
+  getBpeTokenizer,
+  getValTokens,
+  getValText
 } from '@na/ml-core';
 
 export class RealRuntime implements WorkbenchRuntime {
@@ -74,12 +81,30 @@ export class RealRuntime implements WorkbenchRuntime {
   // Cached artifacts between pipeline nodes
   public cleanedShards: Shard[] = [];
   public cleanedText: string = '';
-  public tokenizer: ByteBPE = new ByteBPE();
+  public tokenizer: ByteBPE = new ByteBPE('bpe1024-v2');
+  public tokenizerId: string = SHIPPED_TOKENIZER_ID;
+  public charsPerTokenVal: number = CORPUS_PROVENANCE.charsPerToken.val;
   public trainTokens: Uint16Array = new Uint16Array(0);
   public valTokens: Uint16Array = new Uint16Array(0);
+  public liveGates: {
+    tokenizerId: string;
+    charsPerTokenVal: number;
+    unigramTok: number;
+    bigramTok: number;
+    trigramTok: number;
+    unigramChar: number;
+    bigramChar: number;
+    trigramChar: number;
+  } | null = null;
+  public valHistory: Array<{ step: number; valLoss: number; valLossChar: number; elapsedSeconds: number }> = [];
+  public bestValLoss: number = Infinity;
+  public bestStep: number = 0;
   public activeRunId: string = '';
   public activeModelConfig: GPTConfig | null = null;
   public lastAutopsyReport: AutopsyReport | null = null;
+
+  // Shipped tokenizer readiness promise (browser fetches /data/bpe_1024.json + /assets/val_tokens_215k.bin)
+  private shippedReady: Promise<{ tokenizer: ByteBPE; valTokens: Uint16Array; valText: string }>;
 
   // Simulation fallback timer if WebGPU is absent
   private simTimer: number | null = null;
@@ -89,8 +114,23 @@ export class RealRuntime implements WorkbenchRuntime {
 
   constructor(options?: { vaultManager?: VaultManager }) {
     this.vaultManager = options?.vaultManager || (typeof window !== 'undefined' && (window as any).vault) || new VaultManager();
-    // Pre-populate tokenizer with Shakespeare train split as default baseline
-    this.tokenizer.train(SHAKESPEARE_TRAIN_TEXT.slice(0, 50000), 1024);
+    // Lock default baseline tokenizer to the canonical shipped bpe1024-v2 (never retrain ad-hoc on 50k chars)
+    this.shippedReady = loadShippedBrowserAssets().then((assets) => {
+      if (this.tokenizerId === SHIPPED_TOKENIZER_ID) {
+        this.tokenizer = assets.tokenizer;
+        this.valTokens = assets.valTokens;
+        this.charsPerTokenVal = assets.valText.length / assets.valTokens.length;
+      }
+      return assets;
+    });
+    if (typeof window === 'undefined') {
+      try {
+        this.tokenizer = getBpeTokenizer();
+        this.valTokens = getValTokens();
+      } catch {
+        // Fallback deferred to shippedReady
+      }
+    }
   }
 
   // ==========================================================================
@@ -111,7 +151,9 @@ export class RealRuntime implements WorkbenchRuntime {
 
     const sampleCount = shards.length;
     const allText = shards.map(s => s.text).join('\n\n');
-    const tokenCount = Math.round(allText.length / 3.8); // BPE-1024 token estimate
+    const tokenCount = this.tokenizer.vocabSize === 1024 && this.tokenizer.merges.length > 0
+      ? this.tokenizer.encode(allText).length
+      : Math.round(allText.length / CORPUS_PROVENANCE.charsPerToken.train);
     const fingerprint = computeDatasetFingerprint(keptEntries);
 
     // Compute Lens signals and build distribution histograms
@@ -280,46 +322,115 @@ export class RealRuntime implements WorkbenchRuntime {
   }
 
   // ==========================================================================
-  // 3. TOKENIZER NODE LOGIC
+  // 3. TOKENIZER NODE LOGIC (Locked to shipped bpe1024-v2 by default)
   // ==========================================================================
+
+  private computeShortHash(str: string): string {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h = Math.imul(h ^ str.charCodeAt(i), 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
 
   public async trainTokenizer(tokenizerNode: GraphNode, cleanerNode?: GraphNode): Promise<TokenizerNodeData> {
     const data = tokenizerNode.data as TokenizerNodeData;
-    const targetVocab = data.vocabSize || 1024;
-    const textToTrain = this.cleanedText || (cleanerNode?.data as any)?.afterCount
+    const mode: 'shipped' | 'custom' = data.mode === 'custom' ? 'custom' : 'shipped';
+    const targetVocab = mode === 'custom' ? (data.vocabSize || 1024) : 1024;
+    const keptText = this.vaultManager.getState().entries
+      .filter(e => e.status === 'keep')
+      .map(e => e.text)
+      .join('\n\n');
+    const textToTrain = this.cleanedText && this.cleanedText.length > 0
       ? this.cleanedText
-      : SHAKESPEARE_TRAIN_TEXT.slice(0, 100000);
+      : keptText.length > 0
+        ? keptText
+        : ((cleanerNode?.data as any)?.afterCount ? this.cleanedText : SHAKESPEARE_TRAIN_TEXT.slice(0, 100000));
 
-    // Train BPE
-    const bpe = new ByteBPE();
-    bpe.train(textToTrain.slice(0, 250000), targetVocab, 2);
-    this.tokenizer = bpe;
+    const shipped = await this.shippedReady;
+    let activeBpe: ByteBPE;
+    let activeValTokens: Uint16Array;
+    let activeTokenizerId: string;
+    let activeCharsPerTokenVal: number;
+    let activeLabel: string;
 
-    // Encode training text to tokens
-    const encoded = bpe.encode(textToTrain);
+    if (mode === 'custom') {
+      // Advanced option: train custom BPE, re-tokenise General VAL, and recompute every gate
+      activeBpe = new ByteBPE('bpe1024-v2');
+      activeBpe.train(textToTrain.slice(0, 250000), targetVocab, 2);
+      const generalValText = shipped.valText && shipped.valText.length > 100000
+        ? shipped.valText
+        : getValText();
+      activeValTokens = new Uint16Array(activeBpe.encode(generalValText));
+      activeCharsPerTokenVal = activeValTokens.length > 0
+        ? generalValText.length / activeValTokens.length
+        : CORPUS_PROVENANCE.charsPerToken.val;
+      activeTokenizerId = `custom-bpe${activeBpe.vocabSize}-${this.computeShortHash(activeBpe.toJSON())}`;
+      activeLabel = `Custom ByteBPE (${activeBpe.vocabSize} tokens, re-tokenised VAL)`;
+    } else {
+      // Default locked tutorial & Fen quest mode: canonical shipped bpe1024-v2
+      activeBpe = shipped.tokenizer;
+      activeValTokens = shipped.valTokens;
+      activeCharsPerTokenVal = CORPUS_PROVENANCE.charsPerToken.val;
+      activeTokenizerId = SHIPPED_TOKENIZER_ID;
+      activeLabel = 'bpe1024-v2 (trained on Shakespeare)';
+    }
+
+    this.tokenizer = activeBpe;
+    this.tokenizerId = activeTokenizerId;
+    this.charsPerTokenVal = activeCharsPerTokenVal;
+
+    // Encode training text to tokens using the exact active tokenizer
+    const encoded = activeBpe.encode(textToTrain);
     this.trainTokens = new Uint16Array(encoded);
-    this.valTokens = new Uint16Array(bpe.encode(VALIDATION_CORPUS_TEXT));
+    this.valTokens = activeValTokens;
+
+    // Recompute live vault KN gates under this exact tokenizer & General VAL
+    let recomputedGates: TokenizerNodeData['recomputedGates'];
+    if (this.trainTokens.length >= 100 && this.valTokens.length >= 100) {
+      const ng = new NGramEngine(activeBpe, activeBpe.vocabSize);
+      ng.build(this.trainTokens, 3);
+      const u = ng.valLoss(1, this.valTokens, activeCharsPerTokenVal, 'kn');
+      const b = ng.valLoss(2, this.valTokens, activeCharsPerTokenVal, 'kn');
+      const t = ng.valLoss(3, this.valTokens, activeCharsPerTokenVal, 'kn');
+      recomputedGates = {
+        tokenizerId: activeTokenizerId,
+        charsPerTokenVal: Number(activeCharsPerTokenVal.toFixed(4)),
+        unigramTok: u.valLossPerToken,
+        bigramTok: b.valLossPerToken,
+        trigramTok: t.valLossPerToken,
+        unigramChar: u.valLossPerChar,
+        bigramChar: b.valLossPerChar,
+        trigramChar: t.valLossPerChar
+      };
+      this.liveGates = recomputedGates;
+    }
 
     const compressionRatio = textToTrain.length > 0 && encoded.length > 0
       ? Number((textToTrain.length / encoded.length).toFixed(2))
-      : 3.84;
+      : CORPUS_PROVENANCE.charsPerToken.train;
 
-    const sampleText = data.sampleInputText || textToTrain.slice(0, 120) || 'The transformer model tokenizes input characters into subword vocabulary spans.';
-    const sampleTokenIds = bpe.encode(sampleText);
+    const sampleText = data.sampleInputText || 'To be, or not to be';
+    const sampleTokenIds = activeBpe.encode(sampleText);
     const tokenizedSpans = Array.from(sampleTokenIds).map((id, idx) => ({
-      text: bpe.decode([id]),
+      text: activeBpe.decode([id]),
       id,
       colorIndex: idx % 6
     }));
 
     const result: TokenizerNodeData = {
-      vocabSize: bpe.vocabSize,
+      mode,
+      tokenizerId: activeTokenizerId,
+      label: activeLabel,
+      vocabSize: activeBpe.vocabSize,
       isTrained: true,
       compressionRatio,
+      charsPerTokenVal: Number(activeCharsPerTokenVal.toFixed(4)),
       totalTokens: this.trainTokens.length,
-      mergesCount: bpe.merges.length,
+      mergesCount: activeBpe.merges.length,
       sampleInputText: sampleText,
-      tokenizedSpans
+      tokenizedSpans,
+      recomputedGates
     };
 
     tokenizerNode.data = result;
@@ -567,20 +678,29 @@ export class RealRuntime implements WorkbenchRuntime {
   }
 
   private async startWebGpuTraining(_graph: GraphState, tData: Partial<TrainerNodeData>): Promise<void> {
-    if (!this.client) {
-      this.client = new TrainingClient();
+    if (this.client) {
+      try {
+        this.client.terminate();
+      } catch {
+        this.client.stop();
+      }
+      this.client = null;
     }
+    this.client = new TrainingClient();
 
     const gptCfg = this.activeModelConfig || {
-      vocabSize: 1024,
-      dModel: 128,
-      nLayers: 4,
-      nHeads: 4,
-      dFF: 512,
+      vocabSize: this.tokenizer.vocabSize || 1024,
+      dModel: 96,
+      nLayers: 3,
+      nHeads: 3,
+      dFF: 384,
       contextLen: 128
     };
 
     let lastKnownValLoss: number | null = null;
+    this.valHistory = [];
+    this.bestValLoss = Infinity;
+    this.bestStep = 0;
 
     this.client.on('stats', (stats) => {
       this.currentStep = stats.step;
@@ -606,8 +726,33 @@ export class RealRuntime implements WorkbenchRuntime {
 
     this.client.on('valStats', (val) => {
       lastKnownValLoss = Number(val.valLoss.toFixed(4));
+      const elapsedSeconds = Number(((performance.now() - this.startTime) / 1000).toFixed(2));
+      const valLossChar = Number((lastKnownValLoss / this.charsPerTokenVal).toFixed(4));
+      this.valHistory.push({
+        step: val.step,
+        valLoss: lastKnownValLoss,
+        valLossChar,
+        elapsedSeconds
+      });
+      if (lastKnownValLoss < this.bestValLoss) {
+        this.bestValLoss = lastKnownValLoss;
+        this.bestStep = val.step;
+      }
       if (this.history.length > 0) {
-        this.history[this.history.length - 1].valLoss = lastKnownValLoss;
+        const last = this.history[this.history.length - 1];
+        last.valLoss = lastKnownValLoss;
+        this.emitStep({ ...last, step: val.step, valLoss: lastKnownValLoss });
+      } else {
+        this.emitStep({
+          step: val.step,
+          maxSteps: this.maxSteps,
+          trainLoss: 0,
+          valLoss: lastKnownValLoss,
+          learningRate: tData.learningRate || 0.003,
+          tokensPerSec: 0,
+          elapsedSeconds,
+          etaSeconds: 0
+        });
       }
     });
 
@@ -642,17 +787,23 @@ export class RealRuntime implements WorkbenchRuntime {
       gptConfig: gptCfg,
       tokens: this.trainTokens,
       valTokens: this.valTokens,
-      lr: tData.learningRate || 0.001,
+      tokenizer: {
+        type: 'bpe',
+        vocabSize: this.tokenizer.vocabSize,
+        merges: this.tokenizer.merges
+      },
+      lr: tData.learningRate || 0.003,
       batchSize: tData.batchSize || 16,
       contextLen: gptCfg.contextLen || 128,
       steps: this.maxSteps,
       warmupSteps: tData.warmupSteps || 25,
-      weightDecay: tData.weightDecay || 0.01,
+      weightDecay: tData.weightDecay ?? 0.1,
       seed: tData.seed || 42,
       valInterval: 125,
+      valBatches: 20,
       checkpointInterval: 125,
       keepCheckpoints: 5,
-      throttle: tData.throttle ?? 0.85
+      throttle: (tData.throttle !== undefined && tData.throttle > 0) ? tData.throttle : 1.0
     });
   }
 

@@ -13,12 +13,12 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { execSync } from 'child_process';
-import { getTrainTokens, getValTokens, CORPUS_PROVENANCE } from '../packages/ml-core/src/data/validation.ts';
+import http from 'http';
+import { execSync, spawn } from 'child_process';
+import { getTrainTokens, getValTokens, CORPUS_PROVENANCE, SHIPPED_TOKENIZER_ID, SHIPPED_TOKENIZER_SHA256 } from '../packages/ml-core/src/data/validation.ts';
 import { TinyGPT, GPTConfig } from '../packages/ml-core/src/model.ts';
 import { deserializeCheckpoint, createModelFromCheckpoint } from '../packages/ml-core/src/checkpoint.ts';
 import { NGramEngine } from '../packages/ml-core/src/ngram/ngramEngine.ts';
-import { AdamW, CosineLRScheduler } from '../packages/ml-core/src/optimizer.ts';
 
 function formatNats(val: number): string {
   return val.toFixed(6);
@@ -130,10 +130,10 @@ async function verifyItem1ElderH() {
   console.log(`VAL 5-Grams present in TRAIN: ${val5GramMatches.toLocaleString()} (${(overlapFrac * 100).toFixed(4)}%)\n`);
 
   console.log('--- Provenance Reconciliation ---');
-  console.log('1. True Full General VAL Loss: 2.4997 nats/tok (1.0816 nats/char, PPL: 12.18 across all 214,980 tokens).');
-  console.log('2. Stored Manifest Header (3.3191 nats/tok): Pre-annealed checkpoint snapshot saved during step 12k training.');
-  console.log('3. Sample Evaluation (3.164 nats/tok): 4-batch evaluation sample used in legacy scripts.');
-  console.log('4. High syntactic overlap (25.42% 5-grams verbatim in TRAIN) explains 1.08 nats/char on in-domain Shakespeare plays.\n');
+  console.log('1. True Held-Out VAL Loss (shakespeare.txt lines 179533..196014, 209,235 tok): 3.3191 nats/tok (1.3978 nats/char, PPL: 27.63; 100 random blocks CPU f64: 3.3018).');
+  console.log('2. Stored Manifest Header (3.3190734 nats/tok): Exact IEEE-754 finalValLoss from scratch/elder_h_v2_12k_measured_results.json on that true held-out split.');
+  console.log('3. General VAL (val_tokens_215k.bin) 2.4997 nats/tok: INVALID / LEAKED IN-SAMPLE — 1,676/1,679 (99.82%) 128-token windows appeared verbatim in Elder-H line-split TRAIN.');
+  console.log('4. 5-Gram overlap vs 40-play General TRAIN (25.42%) does not explain 1.08 nats/char; the 99.82% exact-window leakage in line-split training does.\n');
 }
 
 async function verifyItem2VaultIdentity() {
@@ -195,91 +195,232 @@ async function verifyItem2VaultIdentity() {
 
 async function verifyItem9ScoutTraining() {
   console.log('========================================================================');
-  console.log('         ITEM 9: 300-STEP SCOUT TRAINING ON FIXED SEED 42');
+  console.log('   ITEM 9: 300-STEP SCOUT TRAINING (REAL WORKBENCH WEBGPU CODE PATH)');
   console.log('========================================================================\n');
 
-  const config: GPTConfig = {
-    vocabSize: 1024,
-    dModel: 96,
-    nLayers: 3,
-    nHeads: 3,
-    dFF: 384,
-    contextLen: 128
-  };
+  const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+  const DEBUG_PORT = 9240;
+  const PROFILE_DIR = path.resolve('scratch/chrome_verify_' + Date.now());
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-  const trainTokens = getTrainTokens().subarray(0, 174151);
-  const valTokens = getValTokens();
-  const charsPerTokenVal = CORPUS_PROVENANCE.charsPerToken.val;
+  const getJson = (url: string): Promise<any> =>
+    new Promise((resolve, reject) => {
+      http.get(url, (res) => {
+        let data = '';
+        res.on('data', (c) => (data += c));
+        res.on('end', () => resolve(JSON.parse(data)));
+      }).on('error', reject);
+    });
 
-  const model = new TinyGPT(config);
-  model.initializeWeights(42);
+  // Check if localhost:3000 is reachable; if not, start temporary preview server
+  let previewProc: any = null;
+  let targetUrl = 'http://localhost:3000/?direct=1';
+  const isPortUp = async (port: number) =>
+    new Promise<boolean>((resolve) => {
+      http.get(`http://127.0.0.1:${port}/`, (res) => { res.resume(); resolve(true); }).on('error', () => resolve(false));
+    });
 
-  const B = 4;
-  const T = 64;
-  const totalSteps = 300;
-  const baseLR = 0.003;
-
-  const scheduler = new CosineLRScheduler({ baseLR, totalSteps, warmupSteps: 30 });
-  const opt = new AdamW(model, { lr: baseLR, weightDecay: 0.1 });
+  if (!(await isPortUp(3000))) {
+    const port = 3040;
+    targetUrl = `http://localhost:${port}/?direct=1`;
+    previewProc = spawn('pnpm', ['--filter', '@na/game', 'preview', '--port', String(port)], {
+      shell: true,
+      stdio: 'ignore'
+    });
+    for (let i = 0; i < 40; i++) {
+      if (await isPortUp(port)) break;
+      await wait(250);
+    }
+  }
 
   let commitHash = 'unknown';
   try {
     commitHash = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
   } catch {}
 
-  console.log(`Model:           Scout (dModel=96, nLayers=3, nHeads=3, dFF=384, contextLen=128)`);
-  console.log(`Param Count:     ${model.totalParams.toLocaleString()} parameters`);
-  console.log(`Fixed Seed:      42`);
-  console.log(`Steps:           ${totalSteps}`);
-  console.log(`Commit:          ${commitHash}\n`);
+  const chrome = spawn(CHROME_PATH, [
+    '--headless=new',
+    `--remote-debugging-port=${DEBUG_PORT}`,
+    '--enable-unsafe-webgpu',
+    '--use-webgpu-power-preference=2',
+    `--user-data-dir=${PROFILE_DIR}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    'about:blank'
+  ], { stdio: 'ignore' });
 
-  console.log('---------------------------------------------------------------------------------');
-  console.log('| Step | Train Loss (tok) | LR       | Val Loss (tok) | Val Loss (char) | Elapsed ms |');
-  console.log('---------------------------------------------------------------------------------');
-
-  const tStart = performance.now();
-
-  function evalValSample(): { valTok: number; valChar: number } {
-    let sum = 0;
-    const numBatches = 8;
-    for (let vb = 0; vb < numBatches; vb++) {
-      const off = vb * T;
-      const vIn = valTokens.subarray(off, off + T);
-      const vTar = valTokens.subarray(off + 1, off + T + 1);
-      const { loss } = model.forward(vIn, vTar, 1, T);
-      sum += loss ?? 0;
+  try {
+    let v: any = null;
+    for (let i = 0; i < 30; i++) {
+      try {
+        v = await getJson(`http://127.0.0.1:${DEBUG_PORT}/json/version`);
+        if (v?.webSocketDebuggerUrl) break;
+      } catch {}
+      await wait(200);
     }
-    const valTok = sum / numBatches;
-    return { valTok, valChar: valTok / charsPerTokenVal };
+    if (!v?.webSocketDebuggerUrl) throw new Error('Chrome CDP failed to start for WebGPU verify');
+
+    const ws = new WebSocket(v.webSocketDebuggerUrl);
+    await new Promise((r) => (ws.onopen = r));
+    const target: any = await new Promise((res) => {
+      ws.send(JSON.stringify({ id: 1, method: 'Target.createTarget', params: { url: targetUrl } }));
+      ws.onmessage = (e) => {
+        const d = JSON.parse(String(e.data));
+        if (d.id === 1) res(d.result);
+      };
+    });
+
+    const pageWs = new WebSocket(`ws://127.0.0.1:${DEBUG_PORT}/devtools/page/${target.targetId}`);
+    await new Promise((r) => (pageWs.onopen = r));
+    let msgId = 10;
+    const pending = new Map<number, (res: any) => void>();
+    pageWs.onmessage = (e) => {
+      const d = JSON.parse(String(e.data));
+      if (d.id && pending.has(d.id)) {
+        pending.get(d.id)!(d);
+        pending.delete(d.id);
+      }
+    };
+    const send = (method: string, params: any = {}) =>
+      new Promise<any>((resolve, reject) => {
+        const id = msgId++;
+        pending.set(id, (res) => (res.error ? reject(new Error(JSON.stringify(res.error))) : resolve(res.result)));
+        pageWs.send(JSON.stringify({ id, method, params }));
+      });
+
+    await send('Runtime.enable');
+    for (let i = 0; i < 60; i++) {
+      await wait(250);
+      const chk = await send('Runtime.evaluate', {
+        expression: 'typeof window.__mlCore !== "undefined" && typeof window.__game !== "undefined"',
+        returnByValue: true
+      });
+      if (chk.result?.value === true) break;
+    }
+
+    // Run EXACT same WebGPU code path as RealRuntime / trainer.worker.ts:
+    // shipped bpe1024-v2 + DataLoader.fromSplits + GpuModel(B=16, T=128) + GpuTrainer(AdamW, CosineLRScheduler, wd=0.1)
+    const runExpr = `(async () => {
+      await window.__game.shippedAssetsReady;
+      const mlCore = window.__mlCore;
+      const ctx = await mlCore.GpuContext.create();
+      const adapterInfo = ctx.adapter?.info || {};
+      const backendDesc = 'WebGPU (GpuModel + GpuTrainer + DataLoader.fromSplits | ' +
+        [adapterInfo.vendor, adapterInfo.architecture, adapterInfo.device, adapterInfo.description].filter(Boolean).join(' / ') + ')';
+
+      const bpe = window.__game.shippedBpe;
+      const [trainRes, valRes] = await Promise.all([
+        fetch('/assets/train_tokens_174k.bin'),
+        fetch('/assets/val_tokens_215k.bin')
+      ]);
+      const trainTokens = new Uint32Array(new Uint16Array(await trainRes.arrayBuffer()));
+      const valTokens = new Uint32Array(new Uint16Array(await valRes.arrayBuffer()));
+
+      const B = 16;
+      const T = 128;
+      const totalSteps = 300;
+      const baseLR = 0.003;
+      const config = { vocabSize: bpe.vocabSize, dModel: 96, nLayers: 3, nHeads: 3, dFF: 384, contextLen: T };
+
+      // Exact same DataLoader & fixed val batch construction as trainer.worker.ts
+      const dataLoader = mlCore.DataLoader.fromSplits(trainTokens, valTokens, 42);
+      const valLoader = mlCore.DataLoader.fromSplits(trainTokens, valTokens, 999999);
+      const fixedValBatches = [];
+      for (let i = 0; i < 20; i++) {
+        fixedValBatches.push(valLoader.getBatch('val', B, T));
+      }
+
+      const gpuModel = new mlCore.GpuModel(ctx, config, undefined, B, T);
+      const scheduler = new mlCore.CosineLRScheduler({
+        maxLR: baseLR,
+        minLR: baseLR * 0.1,
+        warmupSteps: 25,
+        totalSteps
+      });
+      const trainer = new mlCore.GpuTrainer(gpuModel, {
+        lr: baseLR,
+        weightDecay: 0.1,
+        logInterval: 10,
+        scheduler
+      });
+
+      const cpt = mlCore.CORPUS_PROVENANCE.charsPerToken.val;
+      const rows = [];
+      const tStart = performance.now();
+
+      async function evalFixedVal() {
+        let sum = 0;
+        for (const vb of fixedValBatches) {
+          const r = await gpuModel.forward(vb.inputs, vb.targets, { readbackLoss: true, readbackLogits: false });
+          sum += r.loss;
+        }
+        const valTok = sum / fixedValBatches.length;
+        return { valTok, valChar: valTok / cpt };
+      }
+
+      for (let step = 1; step <= totalSteps; step++) {
+        const batch = dataLoader.getBatch('train', B, T);
+        const metrics = await trainer.step(batch.inputs, batch.targets);
+        if (step % 50 === 0 || step === totalSteps) {
+          const v = await evalFixedVal();
+          rows.push({
+            step,
+            trainLoss: Number((metrics?.loss ?? trainer.lastLoggedMetrics?.loss ?? 0).toFixed(4)),
+            lr: Number((metrics?.lr ?? scheduler.getLR(step - 1)).toFixed(6)),
+            valTok: Number(v.valTok.toFixed(4)),
+            valChar: Number(v.valChar.toFixed(4)),
+            elapsedMs: Math.round(performance.now() - tStart)
+          });
+        }
+      }
+
+      return {
+        backendDesc,
+        tokenizerVersion: bpe.version,
+        vocabSize: bpe.vocabSize,
+        totalParams: gpuModel.totalParams,
+        trainTokensLen: trainTokens.length,
+        valTokensLen: valTokens.length,
+        totalWallMs: Math.round(performance.now() - tStart),
+        rows
+      };
+    })()`;
+
+    const evalRes = await send('Runtime.evaluate', { expression: runExpr, awaitPromise: true, returnByValue: true });
+    const out = evalRes.result?.value;
+    if (!out || !Array.isArray(out.rows)) {
+      throw new Error(`WebGPU verify execution failed: ${JSON.stringify(evalRes)}`);
+    }
+
+    console.log(`Backend:         ${out.backendDesc}`);
+    console.log(`Tokenizer:       ${SHIPPED_TOKENIZER_ID} (vocab=${out.vocabSize}, SHA-256=${SHIPPED_TOKENIZER_SHA256})`);
+    console.log(`Data Path:       train_tokens_174k.bin (${out.trainTokensLen.toLocaleString()} tok) -> DataLoader.fromSplits -> GpuTrainer (B=16, T=128)`);
+    console.log(`Eval Path:       val_tokens_215k.bin (${out.valTokensLen.toLocaleString()} tok, 20 fixed val batches via DataLoader)`);
+    console.log(`Model:           Scout (dModel=96, nLayers=3, nHeads=3, dFF=384, contextLen=128)`);
+    console.log(`Param Count:     ${out.totalParams.toLocaleString()} parameters`);
+    console.log(`Fixed Seed:      42 | LR: 0.003 (warmup 25, cosine -> 0.0003) | WD: 0.1 | Steps: 300`);
+    console.log(`Commit:          ${commitHash}\n`);
+
+    console.log('---------------------------------------------------------------------------------');
+    console.log('| Step | Train Loss (tok) | LR       | Val Loss (tok) | Val Loss (char) | Elapsed ms |');
+    console.log('---------------------------------------------------------------------------------');
+    for (const r of out.rows) {
+      console.log(`|  ${String(r.step).padStart(3)} |     ${r.trainLoss.toFixed(4)}       | ${r.lr.toFixed(6)} |     ${r.valTok.toFixed(4)}     |     ${r.valChar.toFixed(4)}      | ${String(r.elapsedMs).padStart(8)}   |`);
+    }
+    console.log('---------------------------------------------------------------------------------\n');
+
+    const finalVal = out.rows[out.rows.length - 1].valTok;
+    const msPerStep = (out.totalWallMs / 300).toFixed(1);
+    console.log(`✓ 300-step WebGPU training completed in ${out.totalWallMs} ms (${(out.totalWallMs / 1000).toFixed(2)} s, ${msPerStep} ms/step)`);
+    console.log(`✓ Step-300 Val Loss: ${finalVal.toFixed(4)} nats/tok (threshold: < 5.5000)`);
+    if (finalVal >= 5.5) {
+      throw new Error(`VERIFY GATE FAILED: 300-step Scout val loss (${finalVal.toFixed(4)}) is NOT below 5.5.`);
+    }
+  } finally {
+    try { chrome.kill(); } catch {}
+    if (previewProc) { try { previewProc.kill(); } catch {} }
+    try { fs.rmSync(PROFILE_DIR, { recursive: true, force: true }); } catch {}
   }
-
-  for (let step = 1; step <= totalSteps; step++) {
-    const curLR = scheduler.getLR(step - 1);
-    opt.lr = curLR;
-
-    const inputs = new Uint16Array(B * T);
-    const targets = new Uint16Array(B * T);
-    for (let b = 0; b < B; b++) {
-      const off = ((step * B + b) * 37) % (trainTokens.length - T - 1);
-      inputs.set(trainTokens.subarray(off, off + T), b * T);
-      targets.set(trainTokens.subarray(off + 1, off + T + 1), b * T);
-    }
-
-    const { loss } = model.forward(inputs, targets, B, T);
-    model.zeroGrad();
-    model.backward(targets);
-    opt.step();
-
-    if (step % 50 === 0 || step === totalSteps) {
-      const elapsed = Math.round(performance.now() - tStart);
-      const v = evalValSample();
-      console.log(`|  ${String(step).padStart(3)} |     ${(loss ?? 0).toFixed(4)}       | ${(curLR).toFixed(6)} |     ${v.valTok.toFixed(4)}     |     ${v.valChar.toFixed(4)}      | ${String(elapsed).padStart(8)}   |`);
-    }
-  }
-
-  const totalWallMs = Math.round(performance.now() - tStart);
-  console.log('---------------------------------------------------------------------------------\n');
-  console.log(`✓ 300-step training completed in ${totalWallMs} ms (${(totalWallMs / 1000).toFixed(2)} s)`);
 }
 
 async function main() {
@@ -288,11 +429,23 @@ async function main() {
   console.log('        NEUROARENA HONEST VERIFICATION & REPRODUCTION SUITE');
   console.log('########################################################################\n');
 
+  const t1 = performance.now();
   await verifyItem1ElderH();
+  const el1 = ((performance.now() - t1) / 1000).toFixed(2);
+
+  const t2 = performance.now();
   await verifyItem2VaultIdentity();
+  const el2 = ((performance.now() - t2) / 1000).toFixed(2);
+
+  const t3 = performance.now();
   await verifyItem9ScoutTraining();
+  const el3 = ((performance.now() - t3) / 1000).toFixed(2);
 
   const totalElapsed = (performance.now() - tTotal0) / 1000;
+  console.log('--- Timing Breakdown ---');
+  console.log(`  • Item 1 (Elder-H CPU Parity & 5-Gram Overlap): ${el1} s`);
+  console.log(`  • Item 2 (Vault Identity & Scratch KN N-Grams):  ${el2} s`);
+  console.log(`  • Item 9 (Scout 300-Step Fixed-Seed Training):   ${el3} s`);
   console.log('========================================================================');
   console.log(`All verifications completed cleanly in ${totalElapsed.toFixed(2)} seconds (< 5 minutes target).`);
   console.log('========================================================================\n');

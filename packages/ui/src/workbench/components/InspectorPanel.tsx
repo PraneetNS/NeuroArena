@@ -300,38 +300,90 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {/* 3. TOKENIZER INSPECTOR */}
         {node.kind === 'tokenizer' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <Slider
-              label="BPE Vocabulary Size"
-              value={data.vocabSize || 1024}
-              min={256}
-              max={2048}
-              step={128}
-              unit=" tokens"
-              onChange={(val) => update({ vocabSize: val, isTrained: false })}
-            />
+            {/* Locked Shipped Tokenizer Status */}
+            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <span style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
+                  Active Vocabulary
+                </span>
+                <Badge variant={data.mode === 'custom' ? 'warning' : 'accent-cool'}>
+                  {data.mode === 'custom' ? 'CUSTOM (ADVANCED)' : 'FIXED · TUTORIAL / FEN'}
+                </Badge>
+              </div>
+              <div style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', fontWeight: 600 }}>
+                {data.mode === 'custom'
+                  ? (data.label || `Custom ByteBPE (${data.vocabSize || 1024} tokens)`)
+                  : 'bpe1024-v2 (trained on Shakespeare)'}
+              </div>
+              <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px', lineHeight: 1.35 }}>
+                {data.mode === 'custom'
+                  ? 'Custom tokenizer re-tokenises General VAL and recomputes every gate with this vocabulary. All cross-tokenizer comparisons use nats/char.'
+                  : 'Locked to the shipped bpe1024-v2 vocabulary so Vault, Loom, Workbench, General VAL, and Elder-H share identical token IDs.'}
+              </div>
+            </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <div style={{ backgroundColor: 'var(--na-raised)', padding: '8px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Compression</div>
+                <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Vocab / Compression</div>
                 <div style={{ fontSize: 'var(--na-text-sm)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 600 }}>
-                  {data.compressionRatio ? `${data.compressionRatio.toFixed(2)} bytes/tok` : '--'}
+                  {data.vocabSize || 1024} · {(data.charsPerTokenVal ?? data.compressionRatio ?? 2.31).toFixed(2)} ch/tok
                 </div>
               </div>
               <div style={{ backgroundColor: 'var(--na-raised)', padding: '8px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Status</div>
-                <div style={{ fontSize: 'var(--na-text-sm)', fontFamily: 'var(--na-font-mono)', color: data.isTrained ? 'var(--na-success)' : 'var(--na-warning)', fontWeight: 600 }}>
-                  {data.isTrained ? 'Trained' : 'Untrained'}
+                <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Tokenizer ID</div>
+                <div style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-success)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {data.tokenizerId || 'bpe1024-v2'}
                 </div>
               </div>
             </div>
 
-            <Button
-              variant="primary"
-              onClick={() => update({ isTrained: true })}
-              style={{ width: '100%', padding: '8px' }}
-            >
-              {data.isTrained ? '✓ Retrain ByteBPE Worker' : 'Train ByteBPE in Worker'}
-            </Button>
+            {/* Advanced: Custom Tokenizer Option */}
+            <div style={{ backgroundColor: 'var(--na-surface)', padding: '10px', borderRadius: '4px', border: '1px dashed var(--na-line)' }}>
+              <Toggle
+                label="Advanced: Custom Tokenizer (re-tokenises General VAL & gates)"
+                checked={data.mode === 'custom'}
+                onChange={(checked) =>
+                  update({
+                    mode: checked ? 'custom' : 'shipped',
+                    vocabSize: checked ? (data.vocabSize || 1024) : 1024,
+                    tokenizerId: checked ? 'custom-pending' : 'bpe1024-v2',
+                    label: checked ? `Custom ByteBPE (${data.vocabSize || 1024})` : 'bpe1024-v2 (trained on Shakespeare)',
+                    isTrained: !checked
+                  })
+                }
+              />
+
+              {data.mode === 'custom' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px' }}>
+                  <Slider
+                    label="Custom BPE Vocabulary Size"
+                    value={data.vocabSize || 1024}
+                    min={256}
+                    max={2048}
+                    step={128}
+                    unit=" tokens"
+                    onChange={(val) => update({ vocabSize: val, isTrained: false })}
+                  />
+                  <Button
+                    variant="secondary"
+                    onClick={() => update({ isTrained: true })}
+                    style={{ width: '100%', padding: '6px' }}
+                  >
+                    Retrain Custom ByteBPE & Recompute Gates (nats/char)
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {data.recomputedGates && (
+              <div style={{ backgroundColor: 'var(--na-raised)', padding: '8px', borderRadius: '4px', border: '1px solid var(--na-line)', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
+                <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '4px' }}>
+                  RECOMPUTED VAULT GATES ({data.recomputedGates.tokenizerId})
+                </div>
+                <div>Bigram:  {data.recomputedGates.bigramTok.toFixed(4)} /tok ({data.recomputedGates.bigramChar.toFixed(4)} /char)</div>
+                <div>Trigram: {data.recomputedGates.trigramTok.toFixed(4)} /tok ({data.recomputedGates.trigramChar.toFixed(4)} /char)</div>
+              </div>
+            )}
 
             <div>
               <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '6px' }}>
@@ -339,7 +391,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
               <input
                 type="text"
-                value={data.sampleInputText || 'Shall I compare thee to a summer day?'}
+                value={data.sampleInputText || 'To be, or not to be'}
                 onChange={(e) => update({ sampleInputText: e.target.value })}
                 className="na-focusable"
                 style={{

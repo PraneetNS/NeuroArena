@@ -117,12 +117,12 @@ export class NGramEngine {
   public unigramContinuationCounts = new Uint32Array(1024); // N1+(*, w) for KN unigram fallback
   public totalBigramTypes = 0;
 
-  // Order 2: Bigram (key: (u << 10) | v, context: u)
+  // Order 2: Bigram (key: u * V + v, context: u)
   public bigramCounts = new Map<number, number>();
   public bigramContextTotals = new Uint32Array(1024);
   public bigramUniqueCont = new Uint16Array(1024); // N1+(u, *)
 
-  // Order 3: Trigram (key: (u << 20) | (v << 10) | w, context: (u << 10) | v)
+  // Order 3: Trigram (key: (u * V + v) * V + w, context: u * V + v)
   public trigramCounts = new Map<number, number>();
   public trigramContextTotals = new Map<number, number>();
   public trigramUniqueCont = new Map<number, number>(); // N1+(u v, *)
@@ -139,12 +139,27 @@ export class NGramEngine {
 
   private tokenizer: ByteBPE | null = null;
 
-  constructor(tokenizer?: ByteBPE) {
+  constructor(tokenizer?: ByteBPE, vocabSize?: number) {
     this.tokenizer = tokenizer || null;
+    const V = vocabSize ?? tokenizer?.vocabSize ?? 1024;
+    if (V !== 1024 && V > 0) {
+      this.setVocabSize(V);
+    }
+  }
+
+  public setVocabSize(V: number): void {
+    this.vocabSize = V;
+    this.unigramCounts = new Uint32Array(V);
+    this.unigramContinuationCounts = new Uint32Array(V);
+    this.bigramContextTotals = new Uint32Array(V);
+    this.bigramUniqueCont = new Uint16Array(V);
   }
 
   public setTokenizer(tok: ByteBPE): void {
     this.tokenizer = tok;
+    if (tok.vocabSize !== this.vocabSize && tok.vocabSize > 0) {
+      this.setVocabSize(tok.vocabSize);
+    }
   }
 
   /**
@@ -154,6 +169,8 @@ export class NGramEngine {
   public build(tokens: Uint16Array | Uint32Array | number[], maxOrder = 5): number {
     const t0 = performance.now();
     const N = tokens.length;
+    const V = this.vocabSize;
+    const fast1024 = V === 1024;
     this.totalTrainTokens = N;
 
     // Reset structures
@@ -180,7 +197,7 @@ export class NGramEngine {
     // 1. Unigrams
     for (let i = 0; i < N; i++) {
       const tok = tokens[i];
-      if (tok < 1024) this.unigramCounts[tok]++;
+      if (tok < V) this.unigramCounts[tok]++;
     }
 
     // 2. Bigrams & KN continuation counts
@@ -188,9 +205,9 @@ export class NGramEngine {
       for (let i = 0; i < N - 1; i++) {
         const u = tokens[i];
         const v = tokens[i + 1];
-        if (u < 1024 && v < 1024) {
+        if (u < V && v < V) {
           this.bigramContextTotals[u]++;
-          const k = (u << 10) | v;
+          const k = fast1024 ? ((u << 10) | v) : (u * V + v);
           const prev = this.bigramCounts.get(k) || 0;
           if (prev === 0) {
             this.bigramUniqueCont[u]++;
@@ -208,10 +225,10 @@ export class NGramEngine {
         const u = tokens[i];
         const v = tokens[i + 1];
         const w = tokens[i + 2];
-        if (u < 1024 && v < 1024 && w < 1024) {
-          const ctx = (u << 10) | v;
+        if (u < V && v < V && w < V) {
+          const ctx = fast1024 ? ((u << 10) | v) : (u * V + v);
           this.trigramContextTotals.set(ctx, (this.trigramContextTotals.get(ctx) || 0) + 1);
-          const k = (u << 20) | (v << 10) | w;
+          const k = fast1024 ? ((u << 20) | (v << 10) | w) : (ctx * V + w);
           const prev = this.trigramCounts.get(k) || 0;
           if (prev === 0) {
             this.trigramUniqueCont.set(ctx, (this.trigramUniqueCont.get(ctx) || 0) + 1);
@@ -271,7 +288,12 @@ export class NGramEngine {
 
   /**
    * Evaluates P_KN(w | context) for an order-n model, returning total prob
-   * and breakdown of absolute probability mass contributed by each order 1..n.
+   * and breakdown of absolute probability mass contributed by each order 1..n:
+   *
+   *   P_n(w | ctx) = max(C(ctx, w) - D_n, 0) / C(ctx) + lambda(ctx) * P_{n-1}(w | ctx')
+   *   where lambda(ctx) = (D_n / C(ctx)) * |{w : C(ctx, w) > 0}|
+   *
+   * Tuned discount schedule: D = [0.75, 0.75, 0.88, 0.90, 0.90] (tuned on held-out slice).
    */
   public getKnProbabilityBreakdown(
     w: number,
@@ -665,18 +687,20 @@ export class NGramEngine {
 
       let nll = 0;
       const count = N - (n - 1);
+      const V = this.vocabSize;
+      const fast1024 = V === 1024;
 
       if (n === 1) {
         const d1 = d[0];
         const tot = this.totalTrainTokens || 1;
         let nonZero = 0;
-        for (let t = 0; t < 1024; t++) if (this.unigramCounts[t] > 0) nonZero++;
-        const p0 = 1 / 1024;
+        for (let t = 0; t < V; t++) if (this.unigramCounts[t] > 0) nonZero++;
+        const p0 = 1 / V;
         const lambda1 = (d1 * nonZero) / tot;
 
         for (let i = 0; i < N; i++) {
           const w = valTokens[i];
-          const c = w < 1024 ? this.unigramCounts[w] : 0;
+          const c = w < V ? this.unigramCounts[w] : 0;
           const p = Math.max(0, c - d1) / tot + lambda1 * p0;
           nll += -Math.log(Math.max(1e-12, p));
         }
@@ -685,21 +709,22 @@ export class NGramEngine {
         const d2 = d[1];
         const tot = this.totalTrainTokens || 1;
         let nonZero1 = 0;
-        for (let t = 0; t < 1024; t++) if (this.unigramCounts[t] > 0) nonZero1++;
-        const p0 = 1 / 1024;
+        for (let t = 0; t < V; t++) if (this.unigramCounts[t] > 0) nonZero1++;
+        const p0 = 1 / V;
         const lambda1 = (d1 * nonZero1) / tot;
 
         for (let i = 0; i < count; i++) {
           const u = valTokens[i];
           const v = valTokens[i + 1];
-          const c1 = v < 1024 ? this.unigramCounts[v] : 0;
+          const c1 = v < V ? this.unigramCounts[v] : 0;
           const p1 = Math.max(0, c1 - d1) / tot + lambda1 * p0;
 
-          const c_u = u < 1024 ? this.bigramContextTotals[u] : 0;
+          const c_u = u < V ? this.bigramContextTotals[u] : 0;
           let p2 = p1;
           if (c_u > 0) {
-            const uvCount = (u < 1024 && v < 1024) ? this.bigramCounts.get((u << 10) | v) || 0 : 0;
-            const numTypes = u < 1024 ? this.bigramUniqueCont[u] : 0;
+            const biKey = fast1024 ? ((u << 10) | v) : (u * V + v);
+            const uvCount = (u < V && v < V) ? this.bigramCounts.get(biKey) || 0 : 0;
+            const numTypes = u < V ? this.bigramUniqueCont[u] : 0;
             p2 = Math.max(0, uvCount - d2) / c_u + ((d2 * numTypes) / c_u) * p1;
           }
           nll += -Math.log(Math.max(1e-12, p2));
@@ -710,8 +735,8 @@ export class NGramEngine {
         const d3 = d[2];
         const tot = this.totalTrainTokens || 1;
         let nonZero1 = 0;
-        for (let t = 0; t < 1024; t++) if (this.unigramCounts[t] > 0) nonZero1++;
-        const p0 = 1 / 1024;
+        for (let t = 0; t < V; t++) if (this.unigramCounts[t] > 0) nonZero1++;
+        const p0 = 1 / V;
         const lambda1 = (d1 * nonZero1) / tot;
 
         for (let i = 0; i < count; i++) {
@@ -720,24 +745,25 @@ export class NGramEngine {
           const w = valTokens[i + 2];
 
           // p1
-          const c1 = w < 1024 ? this.unigramCounts[w] : 0;
+          const c1 = w < V ? this.unigramCounts[w] : 0;
           const p1 = Math.max(0, c1 - d1) / tot + lambda1 * p0;
 
           // p2
-          const c_v = v < 1024 ? this.bigramContextTotals[v] : 0;
+          const c_v = v < V ? this.bigramContextTotals[v] : 0;
           let p2 = p1;
           if (c_v > 0) {
-            const vwCount = (v < 1024 && w < 1024) ? this.bigramCounts.get((v << 10) | w) || 0 : 0;
-            const numTypes2 = v < 1024 ? this.bigramUniqueCont[v] : 0;
+            const vwKey = fast1024 ? ((v << 10) | w) : (v * V + w);
+            const vwCount = (v < V && w < V) ? this.bigramCounts.get(vwKey) || 0 : 0;
+            const numTypes2 = v < V ? this.bigramUniqueCont[v] : 0;
             p2 = Math.max(0, vwCount - d2) / c_v + ((d2 * numTypes2) / c_v) * p1;
           }
 
           // p3
-          const biKey = (u << 10) | v;
+          const biKey = fast1024 ? ((u << 10) | v) : (u * V + v);
           const c_uv = this.trigramContextTotals.get(biKey) || 0;
           let p3 = p2;
           if (c_uv > 0) {
-            const triKey = (u << 20) | (v << 10) | w;
+            const triKey = fast1024 ? ((u << 20) | (v << 10) | w) : (biKey * V + w);
             const triCount = this.trigramCounts.get(triKey) || 0;
             const numTypes3 = this.trigramUniqueCont.get(biKey) || 0;
             p3 = Math.max(0, triCount - d3) / c_uv + ((d3 * numTypes3) / c_uv) * p2;

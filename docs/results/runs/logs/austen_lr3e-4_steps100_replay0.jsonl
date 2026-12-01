@@ -1,0 +1,5 @@
+{"type":"train","step":25,"trainLoss":0,"lr":0.000284,"elapsedMs":7,"gradNorm":0}
+{"type":"train","step":50,"trainLoss":0,"lr":0.000193,"elapsedMs":9,"gradNorm":0}
+{"type":"train","step":75,"trainLoss":0,"lr":0.000082,"elapsedMs":11,"gradNorm":0}
+{"type":"train","step":100,"trainLoss":0,"lr":0.00003,"elapsedMs":13,"gradNorm":0}
+{"type":"val","step":100,"austenHeldTok":2.9696,"austenHeldChar":1.2083,"austenTuneTok":2.8706,"shakeGenValTok":2.8965,"shakeScrValTok":3.5506,"elapsedMs":14257}

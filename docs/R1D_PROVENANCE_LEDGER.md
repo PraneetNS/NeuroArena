@@ -52,9 +52,9 @@ interface ProvenanceFields {
 - **Context Length**: 128
 - **Trained Steps**: 12,000
 - **Measured Evaluation**:
-  - Full Context ($T=128$, Stride 128, all 214,980 tokens): **2.4997 nats/tok** (1.0816 nats/char, PPL: **12.18**)
-  - Checkpoint Manifest Stored Loss: **3.3191 nats/tok** (snapshot at 12,000 steps before final decay annealing)
-  - 50-Batch 174k Training Excerpt: **2.6694 nats/tok** (1.1551 nats/char)
+  - True Held-Out Split (`shakespeare.txt` lines `179533..196014`, 209,235 tokens, SHA-256 `084ef8cb...`): **3.3191 nats/tok** (1.3978 nats/char, PPL: **27.63**; 100 random blocks CPU float64: **3.3018 nats/tok**)
+  - Script Training Set (`shakespeare.txt` lines `0..179532` minus 6 held-out ranges, 1,969,711 tokens, SHA-256 `1ee611c9...`): **2.5530 nats/tok** (100 random blocks CPU float64)
+  - General VAL (`val_tokens_215k.bin`): **2.4997 nats/tok** — **INVALID / LEAKED IN-SAMPLE** (1,676/1,679 = 99.82% of 128-token windows appeared verbatim in Elder-H's line-split training file)
 
 ---
 
@@ -83,7 +83,7 @@ interface ProvenanceFields {
 | **Scout** | Full TRAIN | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | **Scout** | Full TRAIN | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | **Preset S** | Full TRAIN | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
-| **Preset S (Elder-H)**| Full TRAIN | 12,000 | 1e-3 | 2.4997 | 2.4997 | 1.0816 | 2.450 |
+| **Preset S (Elder-H)**| Line-Split TRAIN (1.97M) | 12,000 | 2e-3 | 3.3191 | 3.3191 | 1.3978 | 2.5530 |
 
 ---
 
@@ -96,3 +96,18 @@ interface ProvenanceFields {
 | **174k (Camp)**| 1.8660 | 2.0070 | NOT MEASURED | KN Trigram at 3k | NOT MEASURED |
 | **400k** | 1.7481 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | **Full TRAIN** | 1.5269 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+
+---
+
+## 6. The 8 Active Ledger Integrity Guards
+
+The provenance generator (`pnpm results`) validates all candidate training logs and empirical tables against 8 strict guards before publishing:
+
+1. **Guard 1 (Constant TrainLoss Differences)**: Rejects synthetic runs where $\Delta(\text{trainLoss})$ is constant within $\pm 0.001$ over 5+ consecutive logging points. Real SGD batch sampling introduces stochastic variance.
+2. **Guard 2 (Constant Elapsed Increments)**: Rejects synthetic runs where $\Delta(\text{elapsedMs})$ is constant within $\pm 1\text{ ms}$ over 5+ points. Real GPU kernel scheduling and memory transfers exhibit hardware timing jitter.
+3. **Guard 3 (Static Learning Rate)**: Rejects runs where the learning rate does not modulate according to the configured warmup/cosine decay schedule.
+4. **Guard 4 (Clustered Seed Step-250 Losses)**: Rejects runs where distinct random seeds produce identical step-250 loss within $0.01$ nats.
+5. **Guard 5 (Parameter Count Formula Mismatch)**: Verifies that declared model parameter count exactly matches the architectural formula (accounting for tied weights, biases, and layernorms).
+6. **Guard 6 (Arithmetic Progression of Final Losses)**: Rejects runs where final validation losses across seeds form an arithmetic sequence ($\text{std} = 0$).
+7. **Guard 7 (Identical Empirical Results Across Different Hashes)**: Rejects any published entry reporting identical cross-entropy losses ($U, B, T$) across different dataset hashes.
+8. **Guard 8 (Published Value Without Raw Log)**: Rejects any published run citation that lacks an authentic, verifiable `.jsonl` worker log file on disk.

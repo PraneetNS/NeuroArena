@@ -48,6 +48,11 @@ export class VaultManager {
   private completedRunsCount = 0;
   private hasPerformedAutopsy = false;
   private bestValLoss = Infinity;
+  private cachedStats: VaultStats | null = null;
+
+  private invalidateCache(): void {
+    this.cachedStats = null;
+  }
 
   public getCompletedRunsCount(): number {
     return this.completedRunsCount;
@@ -178,6 +183,7 @@ export class VaultManager {
   }
 
   private notify(): void {
+    this.invalidateCache();
     const state = this.getState();
     for (const cb of this.onUpdateCallbacks) {
       cb(state);
@@ -408,6 +414,9 @@ export class VaultManager {
    * Computes current running stats across vault entries.
    */
   public computeStats(tokenizer?: { encode: (text: string) => number[] | Uint32Array }): VaultStats {
+    if (!tokenizer && this.cachedStats) {
+      return this.cachedStats;
+    }
     const kept = this.entries.filter(e => e.status === 'keep');
     let totalTokens = 0;
     const all3Grams = new Set<string>();
@@ -449,7 +458,7 @@ export class VaultManager {
       nextTierUnlock = `Beat TRIGRAM baseline on VAL (val loss ≤ ${BASELINES.trigram}) to unlock Tier 3 (${VAULT_CAPACITY_TIERS[2].maxPages} pages)`;
     }
 
-    return {
+    const stats: VaultStats = {
       count: this.entries.length,
       keptCount: kept.length,
       discardedCount: this.entries.length - kept.length,
@@ -462,6 +471,10 @@ export class VaultManager {
       tierTitle: activeTier.title,
       nextTierUnlock
     };
+    if (!tokenizer) {
+      this.cachedStats = stats;
+    }
+    return stats;
   }
 
   /**

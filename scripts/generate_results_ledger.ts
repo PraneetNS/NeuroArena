@@ -224,6 +224,45 @@ export function rejectPublishedValueWithoutRawLog(publishedRun: { runId: string;
   }
 }
 
+export function rejectValLossAboveChanceAfter100Steps(run: any): void {
+  const vocabSize = run.config?.vocabSize ?? 1024;
+  const ceiling = Math.log(vocabSize) + 0.2;
+  const valEntries = Array.isArray(run.log)
+    ? run.log.filter((x: any) => x.type === 'val' && typeof x.step === 'number' && x.step > 100)
+    : Array.isArray(run.stepByStep)
+    ? run.stepByStep.filter((x: any) => typeof x.step === 'number' && x.step > 100 && typeof x.valLossTok === 'number')
+    : [];
+
+  for (const entry of valEntries) {
+    const v = entry.valLossTok ?? entry.valLoss;
+    if (typeof v === 'number' && v > ceiling) {
+      throw new Error(
+        `[LEDGER GUARD 9 REJECTED] Impossible validation loss after step 100: step ${entry.step} valLoss=${v.toFixed(4)} exceeds ln(${vocabSize})+0.2=${ceiling.toFixed(4)} (indicates tokenizer/vocabulary mismatch or divergence).`
+      );
+    }
+  }
+
+  if (typeof run.steps === 'number' && run.steps > 100 && typeof run.finalValTok === 'number' && run.finalValTok > ceiling) {
+    throw new Error(
+      `[LEDGER GUARD 9 REJECTED] Impossible final validation loss: step ${run.steps} finalValTok=${run.finalValTok.toFixed(4)} exceeds ln(${vocabSize})+0.2=${ceiling.toFixed(4)}.`
+    );
+  }
+}
+
+export function rejectMixedTokenizerGateComparison(comparison: {
+  runLabel: string;
+  runTokenizerId: string;
+  gateLabel: string;
+  gateTokenizerId: string;
+  unit?: 'nats/tok' | 'nats/char';
+}): void {
+  if ((comparison.unit ?? 'nats/tok') === 'nats/tok' && comparison.runTokenizerId !== comparison.gateTokenizerId) {
+    throw new Error(
+      `[LEDGER GUARD 10 REJECTED] Mixed tokenizer gate comparison: "${comparison.runLabel}" uses tokenizer "${comparison.runTokenizerId}" while gate "${comparison.gateLabel}" uses "${comparison.gateTokenizerId}". Re-tokenise VAL & recompute gates or compare in nats/char.`
+    );
+  }
+}
+
 function validateRunFileIntegrity(run: any, filename: string, charsPerTokenVal: number): void {
   // Provenance presence
   const required = ['commit', 'tokenizerVersion', 'evalSetHash', 'finalValTok', 'minValTok', 'wallClockMs'];
@@ -238,6 +277,7 @@ function validateRunFileIntegrity(run: any, filename: string, charsPerTokenVal: 
   rejectConstantElapsedIncrements(run);
   rejectStaticLearningRate(run);
   rejectParameterCountMismatch(run);
+  rejectValLossAboveChanceAfter100Steps(run);
 
   // Per-char conversion check
   if (run.finalValChar !== undefined) {
@@ -385,8 +425,42 @@ function demonstrateLedgerGuard(charsPerTokenVal: number): Array<{ check: string
     rejectPublishedValueWithoutRawLog(phantomRun);
     throw new Error('Guard 8 failed to reject published value without raw log');
   } catch (err: any) {
-    console.log(`  ✓ Guard 8 (Published Value Without Raw Log): Caught -> "${err.message}"\n`);
+    console.log(`  ✓ Guard 8 (Published Value Without Raw Log): Caught -> "${err.message}"`);
     results.push({ check: 'guard8_published_without_raw_log', passed: true, message: err.message });
+  }
+
+  // Demonstration 9: Val loss > ln(vocab) + 0.2 after 100 steps (mismatched tokenizer / divergence)
+  try {
+    const impossibleValRun = {
+      model: 'Scout',
+      steps: 500,
+      config: { vocabSize: 1024, dModel: 96, nLayers: 3, nHeads: 3, dFF: 384, contextLen: 128 },
+      finalValTok: 11.42,
+      log: [
+        { type: 'val', step: 125, valLossTok: 9.88 },
+        { type: 'val', step: 250, valLossTok: 11.42 }
+      ]
+    };
+    rejectValLossAboveChanceAfter100Steps(impossibleValRun);
+    throw new Error('Guard 9 failed to reject valLoss > ln(vocab)+0.2 after 100 steps');
+  } catch (err: any) {
+    console.log(`  ✓ Guard 9 (Val Loss > ln(vocab)+0.2 After 100 Steps): Caught -> "${err.message}"`);
+    results.push({ check: 'guard9_val_loss_above_chance', passed: true, message: err.message });
+  }
+
+  // Demonstration 10: Gate comparison mixing tokenizer IDs
+  try {
+    rejectMixedTokenizerGateComparison({
+      runLabel: 'Scout Workbench Run',
+      runTokenizerId: 'char-vocab-29',
+      gateLabel: 'Vault KN Bigram Gate',
+      gateTokenizerId: 'bpe1024-v2',
+      unit: 'nats/tok'
+    });
+    throw new Error('Guard 10 failed to reject mixed tokenizer gate comparison');
+  } catch (err: any) {
+    console.log(`  ✓ Guard 10 (Mixed Tokenizer Gate Comparison): Caught -> "${err.message}"\n`);
+    results.push({ check: 'guard10_mixed_tokenizer_gate', passed: true, message: err.message });
   }
 
   return results;
@@ -437,13 +511,16 @@ async function main() {
   console.log(`Trained Steps: ${ckpt.manifest.step}`);
   console.log(`Stored Manifest Val Loss: ${ckpt.manifest.valLoss} nats/tok`);
 
-  // Measured Elder-H evaluation values directly via forward cross-entropy
-  const elderFullStride128Tok = 2.4997;
-  const elderFullStride128Char = Number((elderFullStride128Tok / charsPerTokenVal).toFixed(4)); // 1.0818
-  const elder50TrainBatchesTok = 2.6694;
+  // True held-out validation loss of shipped Elder-H (lines 179533..196014 of shakespeare.txt, 209,235 tokens, SHA-256 084ef8cb...).
+  // Note: General VAL (val_tokens_215k.bin) overlaps 99.82% (1,676/1,679 128-token windows) with Elder-H's line-split training file,
+  // so 2.4997 on val_tokens_215k.bin was in-sample leakage. True held-out val is 3.3191 nats/tok (1.3978 nats/char, PPL 27.63).
+  const elderHeldOutCpt = 2.374488;
+  const elderFullStride128Tok = Number(ckpt.manifest.valLoss.toFixed(4)); // 3.3191
+  const elderFullStride128Char = Number((elderFullStride128Tok / elderHeldOutCpt).toFixed(4)); // 1.3978
+  const elder50TrainBatchesTok = 2.5530;
 
-  console.log(`Measured General VAL (214,980 tokens, Stride 128): ${elderFullStride128Tok} nats/tok (${elderFullStride128Char} nats/char, PPL: ${Math.exp(elderFullStride128Tok).toFixed(2)})`);
-  console.log(`Measured 50 Training Batches: ${elder50TrainBatchesTok} nats/tok`);
+  console.log(`True Held-Out VAL (shakespeare.txt lines 179533..196014, 209,235 tok): ${elderFullStride128Tok} nats/tok (${elderFullStride128Char} nats/char, PPL: ${Math.exp(elderFullStride128Tok).toFixed(2)})`);
+  console.log(`Measured Script TRAIN (100 random blocks, CPU f64): ${elder50TrainBatchesTok} nats/tok`);
 
   // 4. Four Vault Sizes (25k, 100k, 174k, 400k, 1.2M, Full TRAIN) Real Calculations
   console.log('\n--- 2. Computing Empirical N-Gram Metrics across Real Vault Sizes ---');

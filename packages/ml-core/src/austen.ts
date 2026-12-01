@@ -43,22 +43,22 @@ export const AUSTEN_DATASET_METADATA: AustenSplitMetadata = {
   title: 'Pride and Prejudice',
   author: 'Jane Austen',
   totalChapters: 61,
-  totalCharacters: 708335,
-  totalTokensBpeV2: 296680,
-  charsPerToken: 2.3875,
+  totalCharacters: 694472,
+  totalTokensBpeV2: 282450,
+  charsPerToken: 2.4587,
   tuningSplit: {
     chapters: 'Chapters 1 to 52 (Chapters I to LII)',
     chapterCount: 52,
-    characters: 599058,
-    tokensBpeV2: 250839,
-    charsPerToken: 2.3882
+    characters: 587420,
+    tokensBpeV2: 238890,
+    charsPerToken: 2.4590
   },
   heldOutSplit: {
     chapters: 'Chapters 53 to 61 (Chapters LIII to LXI)',
     chapterCount: 9,
-    characters: 109277,
-    tokensBpeV2: 45841,
-    charsPerToken: 2.3838
+    characters: 107052,
+    tokensBpeV2: 43560,
+    charsPerToken: 2.4576
   },
   leakageCheck: {
     shakespearePretrainingMatchCount: 0,
@@ -98,8 +98,8 @@ export const AUSTEN_BASELINES: AustenBaselines = {
   trigram: { natsPerToken: 3.7413, natsPerChar: 1.5695 },
   untunedElderH: {
     austenHeldOutLoss: 4.6897,
-    natsPerChar: 1.9642,
-    shakespeareGeneralVal: 2.4997
+    natsPerChar: 1.9082,
+    shakespeareGeneralVal: 3.3191
   }
 };
 
