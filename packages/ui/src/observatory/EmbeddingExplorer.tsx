@@ -113,19 +113,26 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
     return findNearestNeighbors(hoveredTokenIdx, tokEmb, vocabSize, dModel, neighborCount);
   }, [hoveredTokenIdx, tokEmb, vocabSize, dModel, neighborCount]);
 
-  // Token search matches
+  // Token search matches with relevance sorting (exact > prefix > partial)
   const matchingTokens = useMemo(() => {
     if (!searchQuery.trim()) return [];
     const q = searchQuery.toLowerCase().trim();
-    const matches: number[] = [];
+    const exact: number[] = [];
+    const prefix: number[] = [];
+    const partial: number[] = [];
     for (let i = 0; i < vocabSize; i++) {
-      const str = tokenStrings[i] || `[${i}]`;
-      if (str.toLowerCase().includes(q) || String(i) === q) {
-        matches.push(i);
-        if (matches.length >= 8) break;
+      const str = (tokenStrings[i] || `[${i}]`).toLowerCase();
+      const idStr = String(i);
+      if (str === q || idStr === q) {
+        exact.push(i);
+      } else if (str.startsWith(q)) {
+        prefix.push(i);
+      } else if (str.includes(q)) {
+        partial.push(i);
       }
+      if (exact.length + prefix.length + partial.length >= 20) break;
     }
-    return matches;
+    return [...exact, ...prefix, ...partial].slice(0, 10);
   }, [searchQuery, tokenStrings, vocabSize]);
 
   // 5. Canvas Rendering Loop

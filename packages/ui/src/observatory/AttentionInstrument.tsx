@@ -248,7 +248,7 @@ export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
                   borderRadius: 'var(--na-radius-sm)',
                   border: '1px solid var(--na-line)'
                 }}
-                title={`Head entropy: ${headMetrics.entropy.toFixed(2)} bits (${Math.min(100, Math.max(0, (headMetrics.entropy / Math.log2(Math.max(2, T))) * 100)).toFixed(0)}% of theoretical uniform maximum ${Math.log2(Math.max(2, T)).toFixed(1)}b)`}
+                title={`Head entropy: ${headMetrics.entropy.toFixed(3)} bits (${(headMetrics.entropy * Math.LN2).toFixed(3)} nats) — ${Math.min(100, Math.max(0, (headMetrics.entropy / Math.log2(Math.max(2, T))) * 100)).toFixed(1)}% of maximum ${Math.log2(Math.max(2, T)).toFixed(2)}b over T=${T} tokens`}
               >
                 <span
                   style={{
@@ -525,6 +525,9 @@ export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
                 ref={(el) => {
                   tokenRefs.current[idx] = el;
                 }}
+                role="button"
+                aria-pressed={isSelected}
+                aria-label={`Token ${idx}: ${inspection.tokenStrings[idx]}${selectedTokenIdx !== null ? ` (weight: ${(receivedWeight * 100).toFixed(1)}%)` : ''}`}
                 onClick={() => setSelectedTokenIdx(isSelected ? null : idx)}
                 onMouseEnter={() => setHoveredTokenIdx(idx)}
                 onMouseLeave={() => setHoveredTokenIdx(null)}

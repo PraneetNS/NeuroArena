@@ -134,6 +134,12 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
     hint: 'Proceed to the Observatory to witness your model’s attention streams in full resonance.'
   },
 
+  camp_training_tip: {
+    text: 'Rest by the fire at Camp. Train your model in peace while ambient night sounds drift by.',
+    subtext: 'The best checkpoint is preserved automatically whenever validation improves.',
+    hint: 'Press {KEY_CAMP} or visit Camp to train under the stars with live validation tracking.'
+  },
+
   fen_observatory_unlocked: {
     text: 'The Fen Observatory stands open. Vault Tier II unlocked for deeper exploration.',
     subtext: 'Observe attention heads routing information across continuous space.',

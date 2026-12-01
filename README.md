@@ -130,6 +130,19 @@ pnpm --filter @na/bench dev
 pnpm build
 ```
 
+### Independent Verification & Reproduction Suite
+```bash
+# Run the complete independent verification suite (< 5 minutes)
+# Verifies:
+# 1. Shipped Elder-H checkpoint parity (CPU float64 TinyGPT vs WebGPU Float32 across 20 non-overlapping blocks)
+# 2. Vault identity verification (Uint16 buffer SHA-256 and scratch KN unigram/bigram/trigram recomputation)
+# 3. Scout 300-step CPU training curve on fixed seed 42
+pnpm verify
+
+# Regenerate results ledger and execute 8 active integrity guard tests
+pnpm results
+```
+
 ---
 
 ## 🧵 Region 1: The Loom & Count-Based N-Gram Modeling
