@@ -1523,8 +1523,8 @@ export const OracleModal: React.FC<OracleModalProps> = ({
 
                   {/* Dynamic Threshold Explanations (Shown ONLY when data matches) */}
                   {(() => {
-                    const baseAusten = 4.690;
-                    const baseShake = 3.3191;
+                    const baseAusten = 3.6607;
+                    const baseShake = 3.1177;
                     const curPoint = points.find((p) => p.step === ftSteps) || points[points.length - 1];
                     const austenDrop = baseAusten - curPoint.austenHeldOut;
                     const shakeRise = curPoint.shakeVal - baseShake;
@@ -1926,32 +1926,24 @@ export const OracleModal: React.FC<OracleModalProps> = ({
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid var(--na-line)' }}>
-                  <span style={{ color: 'var(--na-muted)' }}>Untuned Elder-H Base:</span>
-                  <span style={{ color: 'var(--na-text)' }}>4.690 nats (Austen) | 2.500 nats (Shake)</span>
+                  <span style={{ color: 'var(--na-muted)' }}>Clean Elder-H Base (shakespeare-4play-v2):</span>
+                  <span style={{ color: 'var(--na-text)' }}>3.661 nats (Austen) | 3.118 nats (GenVAL)</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid var(--na-line)' }}>
-                  <span style={{ color: 'var(--na-muted)' }}>Pareto Optimum (25% Replay):</span>
-                  <span style={{ color: 'var(--na-accent-cool)', fontWeight: 600 }}>2.471 nats (-2.219 nats, Shake +0.142)</span>
+                  <span style={{ color: 'var(--na-muted)' }}>100 Steps, 25% Replay (LR 3e-4):</span>
+                  <span style={{ color: 'var(--na-accent-cool)', fontWeight: 600 }}>3.045 nats (GenVAL +0.092 — PASS)</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid var(--na-line)' }}>
-                  <span style={{ color: 'var(--na-muted)' }}>Conservative Point (50% Replay):</span>
-                  <span style={{ color: 'var(--na-accent)', fontWeight: 600 }}>2.507 nats (-2.183 nats, Shake +0.107)</span>
+                  <span style={{ color: 'var(--na-muted)' }}>300 Steps, 25% Replay (LR 3e-4):</span>
+                  <span style={{ color: 'var(--na-accent)', fontWeight: 600 }}>2.874 nats (GenVAL +0.129 — FAIL)</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid var(--na-line)' }}>
-                  <span style={{ color: 'var(--na-muted)' }}>From-Scratch Control (3k Steps):</span>
-                  <span style={{ color: 'var(--na-warning)' }}>3.268 nats (Pretraining Gain: +0.797)</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid var(--na-line)' }}>
-                  <span style={{ color: 'var(--na-muted)' }}>Austen Character Name Rate:</span>
-                  <span style={{ color: 'var(--na-accent-cool)' }}>0.0% → 20.5% (95% CI: [15.5%, 26.6%])</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid var(--na-line)' }}>
-                  <span style={{ color: 'var(--na-muted)' }}>Shakespeare Theatrical Tag Rate:</span>
-                  <span style={{ color: 'var(--na-warning)' }}>18.5% → 0.5% (95% CI: [0.1%, 2.8%])</span>
+                  <span style={{ color: 'var(--na-muted)' }}>1000 Steps, 25% Replay (LR 3e-4):</span>
+                  <span style={{ color: 'var(--na-warning)' }}>2.730 nats (GenVAL +0.174 — FAIL)</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-                  <span style={{ color: 'var(--na-muted)' }}>Verbatim 20-Token Memorization:</span>
-                  <span style={{ color: 'var(--na-text)' }}>0 / 200 (0.0% exact matches)</span>
+                  <span style={{ color: 'var(--na-muted)' }}>1000 Steps, 0% Replay (Forgetting):</span>
+                  <span style={{ color: 'var(--na-danger)' }}>2.692 nats (GenVAL +0.869 — FAIL)</span>
                 </div>
               </div>
 

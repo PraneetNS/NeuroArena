@@ -37,24 +37,25 @@ interface ProvenanceFields {
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **25k** | 25,000 | 6.0448 | 5.4667 | 5.4935 | 11,394 | 14.12% |
 | **100k** | 100,000 | 5.8678 | 4.7220 | 4.5748 | 27,217 | 35.59% |
-| **174k (Camp)** | 174,151 | 5.8158 | 4.5195 | 4.3125 | 42,610 | 43.89% |
+| **174k (Camp)** | 174,151 | 5.8158 | 4.5195 | 4.3125 | 36,097 | 43.89% |
 | **400k** | 400,000 | 5.7785 | 4.3227 | 4.0398 | 54,308 | 55.06% |
 | **1.2M** | 1,200,000 | 5.7633 | 4.0855 | 3.6576 | 82,104 | 69.68% |
 | **Full TRAIN** | 2,080,093 | 5.7583 | 4.0180 | 3.5286 | 104,337 | 75.88% |
 
 ---
 
-## 3. Shipped Elder-H Re-Evaluation
+## 3. Shipped Canonical Elder-H Evaluation
 
 - **Checkpoint File**: [`apps/game/public/assets/elder_preset_s.bin`](file:///d:/NeuroArena/apps/game/public/assets/elder_preset_s.bin)
-- **SHA-256**: `c0ca1f442eac3277fb72c9c7b18803e97b8268c80584d1cb194db73605e8f6d6`
-- **Total Parameters**: 940,800
-- **Context Length**: 128
-- **Trained Steps**: 12,000
+- **SHA-256**: `2546232ade43d0efa1d5768945ff981af4aa16bfe231c119ba67002f04137363`
+- **Split ID**: `shakespeare-4play-v2` (Canonical TRAIN: 2,080,093 tok `bad4bc9f...`, General VAL: 214,980 tok `8e0580fd...`)
+- **Overlap Check**: 32-gram = `0 / 214,949 (0.0000%)` | 128-window = `0 / 1,679 (0.0000%)`
+- **Total Parameters**: 940,800 (Preset S: 128/4/4/512, T=128)
+- **Trained Steps**: 12,000 (Best Step: 12,000, Cosine LR 2e-3 → 1e-5, warmup 200, B=16, T=128, seed 42)
+- **Worker JSONL Log**: [`docs/results/runs/logs/elder_h_canonical_12k_seed42.jsonl`](file:///d:/NeuroArena/docs/results/runs/logs/elder_h_canonical_12k_seed42.jsonl)
 - **Measured Evaluation**:
-  - True Held-Out Split (`shakespeare.txt` lines `179533..196014`, 209,235 tokens, SHA-256 `084ef8cb...`): **3.3191 nats/tok** (1.3978 nats/char, PPL: **27.63**; 100 random blocks CPU float64: **3.3018 nats/tok**)
-  - Script Training Set (`shakespeare.txt` lines `0..179532` minus 6 held-out ranges, 1,969,711 tokens, SHA-256 `1ee611c9...`): **2.5530 nats/tok** (100 random blocks CPU float64)
-  - General VAL (`val_tokens_215k.bin`): **2.4997 nats/tok** — **INVALID / LEAKED IN-SAMPLE** (1,676/1,679 = 99.82% of 128-token windows appeared verbatim in Elder-H's line-split training file)
+  - Canonical General VAL (`val_tokens_215k.bin`, 214,980 tok, 0.0000% overlap): **3.1598 nats/tok** (1.3675 nats/char, PPL: **23.57**)
+  - Matched 50-Batch Canonical TRAIN (same evaluator): **2.6610 nats/tok** (honest train < val generalization gap)
 
 ---
 

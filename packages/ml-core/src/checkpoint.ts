@@ -22,9 +22,18 @@ export interface ElderCheckpointManifest {
   step: number;
   trainLoss: number;
   valLoss: number;
+  valLossPerChar?: number;
   tokensSeen: number;
   trainedAt: string;
-  tokenizerVersion?: string; // e.g. 'bpe1024-v2' or 'bpe1024-v1'
+  tokenizerVersion?: string; // e.g. 'bpe1024-v2'
+  splitId?: string;          // e.g. 'shakespeare-4play-v2'
+  trainHash?: string;        // SHA-256 of training token array
+  valHash?: string;          // SHA-256 of validation token array
+  tokenizerHash?: string;    // SHA-256 of tokenizer JSON
+  commit?: string;           // Git commit hash at training time
+  jsonlPath?: string;        // Path to authentic worker JSONL training log
+  bestValStep?: number;      // Step at which best General VAL loss was reached
+  bestValLoss?: number;      // Best General VAL loss reached during training
 }
 
 // Universal Float32 <-> Float16 converter fallback

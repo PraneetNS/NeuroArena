@@ -16,7 +16,9 @@ import {
   LensRule,
   DEFAULT_LENS_RULES,
   evaluateLensRule,
-  extractWord3Grams
+  extractWord3Grams,
+  setRuntimeTrainCorpus,
+  ShardGenerator
 } from '@na/game-core';
 
 export interface SweepSummary {
@@ -361,6 +363,22 @@ export class ShardWorld {
     this.group.add(this.sweepRingMesh);
 
     this.createInstancedMeshes();
+  }
+
+  /**
+   * Re-populates shard texts in-place once the full canonical 40-work TRAIN corpus
+   * (/data/train_corpus_canonical.txt, 4.86M chars, 0% VAL overlap) finishes lazy loading.
+   */
+  public refreshFromFullTrainCorpus(fullTrainText: string): void {
+    setRuntimeTrainCorpus(fullTrainText);
+    const gen = new ShardGenerator(42);
+    for (const shard of this.worldState.shards) {
+      const updated = gen.createShard(shard.tag, shard.regionId, shard.position);
+      shard.text = updated.text;
+      shard.length = updated.length;
+    }
+    this.scanCache.clear();
+    this.scanCacheFingerprint = '';
   }
 
   /**

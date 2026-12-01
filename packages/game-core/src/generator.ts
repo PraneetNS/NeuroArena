@@ -12,7 +12,7 @@
 
 import { Xoshiro128StarStar } from '@na/ml-core/rng';
 import { QualityTag, Shard, Position3D } from './types.js';
-import { SHAKESPEARE_TRAIN_TEXT, VALIDATION_CORPUS_TEXT, PRIDE_AND_PREJUDICE_TEXT } from './data/corpus.js';
+import { getRuntimeTrainCorpus, VALIDATION_CORPUS_TEXT, PRIDE_AND_PREJUDICE_TEXT } from './data/corpus.js';
 import { mixBoilerplate } from './data/boilerplate.js';
 
 /**
@@ -115,7 +115,7 @@ export class ShardGenerator {
   constructor(worldSeed: number) {
     this.rng = new Xoshiro128StarStar(worldSeed);
 
-    this.trainPages = extractPagesFromCorpus(SHAKESPEARE_TRAIN_TEXT);
+    this.trainPages = extractPagesFromCorpus(getRuntimeTrainCorpus());
     this.valPages = extractPagesFromCorpus(VALIDATION_CORPUS_TEXT);
     this.austenPages = extractPagesFromCorpus(PRIDE_AND_PREJUDICE_TEXT);
 

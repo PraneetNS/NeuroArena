@@ -124,8 +124,8 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
 
   workbench_train_scout: {
     text: 'Where counts fray, neural vectors bridge. Train Scout for 1,500 steps to beat the bigram baseline from your vault.',
-    subtext: 'Validation checks every 125 steps. Note the best validation loss valley around step 1,000–1,250 before the rising tail of finite-vault memorization.',
-    hint: 'Open the Workbench with {KEY_WORKBENCH} and train Scout to surpass your vault bigram baseline (4.519 nats). The best checkpoint is automatically saved.'
+    subtext: 'Validation checks every 125 steps, and the best checkpoint is saved automatically. Watch your vault’s live KN bigram gate and KN trigram bonus line on the Camp Slate.',
+    hint: 'Open the Workbench with {KEY_WORKBENCH} and train Scout to beat your vault’s KN bigram gate.'
   },
 
   workbench_scout_bonus: {
@@ -191,4 +191,68 @@ export function getCampMentorsNoteLine(findingId?: string, loss?: number, lr?: n
     subtext: `Finding: [${findingId || 'lr-too-high'}] at step ${step ?? 25}. Read the board note for the remedy.`,
     hint: 'Open the Mentor’s Note finding: reduce learning rate to 0.003 to stabilize gradient descent.'
   };
+}
+
+export interface Beat5RunMetrics {
+  bestVal: number;
+  bestStep: number;
+  finalVal: number;
+  vaultBigram: number;
+  vaultTrigram: number;
+  vaultTokens?: number;
+}
+
+/**
+ * Computes Lumen's Beat 5 completion dialogue strictly from the measured run metrics
+ * (never hardcoded strings). Gate = player's vault KN bigram; trigram shown as live bonus.
+ */
+export function formatBeat5LumenLine(m: Beat5RunMetrics): LumenLine {
+  const bigramGap = m.vaultBigram - m.bestVal;
+  const trigramDelta = m.bestVal - m.vaultTrigram;
+  const tailRise = m.finalVal - m.bestVal;
+  const passedGate = m.bestVal < m.vaultBigram;
+  const beatTrigram = m.bestVal < m.vaultTrigram;
+
+  const trigramClause = beatTrigram
+    ? `surpassed your vault’s KN trigram (${m.vaultTrigram.toFixed(3)}) by ${Math.abs(trigramDelta).toFixed(3)} nats`
+    : `came within ${trigramDelta.toFixed(3)} nats of your vault’s KN trigram (${m.vaultTrigram.toFixed(3)})`;
+
+  const tailClause =
+    tailRise > 0.005
+      ? `After the best checkpoint at step ${m.bestStep}, validation rose +${tailRise.toFixed(3)} nats to ${m.finalVal.toFixed(3)} as the finite vault began to overfit.`
+      : `Validation reached its best value at step ${m.bestStep} (final ${m.finalVal.toFixed(3)}).`;
+
+  if (passedGate) {
+    return {
+      text: `Scout reached ${m.bestVal.toFixed(3)} nats/tok at step ${m.bestStep}, beating your vault’s KN bigram gate (${m.vaultBigram.toFixed(3)}) by ${bigramGap.toFixed(3)} nats and ${trigramClause}.`,
+      subtext: tailClause,
+      hint: beatTrigram
+        ? 'Both the bigram gate and trigram bonus line fell. Proceed to the Observatory.'
+        : 'Bigram gate cleared. Collect more diverse pages or inspect attention heads in the Observatory.'
+    };
+  }
+
+  return {
+    text: `Scout reached ${m.bestVal.toFixed(3)} nats/tok at step ${m.bestStep}, still ${Math.abs(bigramGap).toFixed(3)} nats above your vault’s KN bigram gate (${m.vaultBigram.toFixed(3)}).`,
+    subtext: tailClause,
+    hint: 'Harvest cleaner pages or restore the best checkpoint before retrying Beat 5.'
+  };
+}
+
+/**
+ * Computes a single-line Codex summary for Beat 5 strictly from measured numbers.
+ */
+export function formatBeat5CodexSummary(m: Beat5RunMetrics): string {
+  const bigramGap = m.vaultBigram - m.bestVal;
+  const trigramDelta = m.bestVal - m.vaultTrigram;
+  const trigramText =
+    trigramDelta <= 0
+      ? `beat vault KN trigram (${m.vaultTrigram.toFixed(4)}) by ${Math.abs(trigramDelta).toFixed(4)} nats`
+      : `within ${trigramDelta.toFixed(4)} nats of vault KN trigram (${m.vaultTrigram.toFixed(4)})`;
+  const tokLabel = m.vaultTokens ? `${m.vaultTokens.toLocaleString()}-token vault` : 'player vault';
+  return `On ${tokLabel}: Scout best val ${m.bestVal.toFixed(4)} @ step ${m.bestStep} (final ${m.finalVal.toFixed(4)}) — ${
+    bigramGap > 0
+      ? `beat vault KN bigram (${m.vaultBigram.toFixed(4)}) by ${bigramGap.toFixed(4)} nats`
+      : `${Math.abs(bigramGap).toFixed(4)} nats above vault KN bigram (${m.vaultBigram.toFixed(4)})`
+  }, ${trigramText}.`;
 }

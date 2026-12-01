@@ -1,6 +1,9 @@
 {
+  "splitId": "shakespeare-4play-v2",
   "title": "The Complete Works of William Shakespeare",
   "edition": "Project Gutenberg eBook #100",
+  "tokenizerId": "bpe1024-v2",
+  "tokenizerSha256": "5f63788d1f7b412b9a224be47e62643e3aeec17f53d6cd4f930470046b08007d",
   "heldOutWorks": [
     {
       "title": "THE COMEDY OF ERRORS",
@@ -25,6 +28,12 @@
   ],
   "trainWorksCount": 40,
   "valWorksCount": 4,
+  "hashes": {
+    "trainTextSha256": "b046b955b5349615e48d6e219d5d7b019d8d0d9ec42e699654aca4a690276aec",
+    "trainTokensSha256": "bad4bc9fce4367e4d444e49e71b2608005e58a0f7193c8b5cfef4e3593f1588b",
+    "valTextSha256": "df280a49f5c59dcda9db8e0da57e8ad5d1ccf7fb5281d388c5c0ccd6e94c1d2f",
+    "valTokensSha256": "8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9"
+  },
   "statistics": {
     "fileBytes": 5422619,
     "gzippedBytes": 2090578,
@@ -34,14 +43,14 @@
       "val": 496745
     },
     "bpe1024Tokens": {
-      "train": 2680959,
-      "val": 276867,
-      "total": 2957826
+      "train": 2080093,
+      "val": 214980,
+      "total": 2295073
     },
     "charsPerToken": {
-      "train": 1.814,
-      "val": 1.794,
-      "overall": 1.812
+      "train": 2.338,
+      "val": 2.311,
+      "overall": 2.335
     }
   }
 }

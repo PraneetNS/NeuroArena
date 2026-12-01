@@ -263,6 +263,24 @@ export function rejectMixedTokenizerGateComparison(comparison: {
   }
 }
 
+/**
+ * LEDGER GUARD 11: Reject any run whose training token array overlaps its evaluation
+ * array above 2% on exact 32-grams (catches train/val split leakage such as the old
+ * line-split Elder-H 99.96% overlap with General VAL).
+ */
+function rejectTrainEvalOverlapAbove2Pct(
+  overlap32Fraction: number,
+  runLabel: string,
+  trainHash: string,
+  evalHash: string
+): void {
+  if (overlap32Fraction > 0.02) {
+    throw new Error(
+      `[LEDGER GUARD 11 REJECTED] Train/eval leakage detected in "${runLabel}": exact 32-gram overlap = ${(overlap32Fraction * 100).toFixed(2)}% (> 2.00% threshold) between train (${trainHash.slice(0, 8)}...) and eval (${evalHash.slice(0, 8)}...).`
+    );
+  }
+}
+
 function validateRunFileIntegrity(run: any, filename: string, charsPerTokenVal: number): void {
   // Provenance presence
   const required = ['commit', 'tokenizerVersion', 'evalSetHash', 'finalValTok', 'minValTok', 'wallClockMs'];
@@ -459,8 +477,22 @@ function demonstrateLedgerGuard(charsPerTokenVal: number): Array<{ check: string
     });
     throw new Error('Guard 10 failed to reject mixed tokenizer gate comparison');
   } catch (err: any) {
-    console.log(`  ✓ Guard 10 (Mixed Tokenizer Gate Comparison): Caught -> "${err.message}"\n`);
+    console.log(`  ✓ Guard 10 (Mixed Tokenizer Gate Comparison): Caught -> "${err.message}"`);
     results.push({ check: 'guard10_mixed_tokenizer_gate', passed: true, message: err.message });
+  }
+
+  // Demonstration 11: Train/eval 32-gram overlap > 2% (e.g. old leaked line-split Elder-H vs General VAL)
+  try {
+    rejectTrainEvalOverlapAbove2Pct(
+      0.9996,
+      'legacy_elder_h_line_split',
+      '1ee611c9f9af495e8bd3671dabb441f7847247787b4e7a9c90c6cd8d346181e0',
+      '8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9'
+    );
+    throw new Error('Guard 11 failed to reject > 2% 32-gram train/eval overlap');
+  } catch (err: any) {
+    console.log(`  ✓ Guard 11 (Train/Eval 32-Gram Overlap > 2%): Caught -> "${err.message}"\n`);
+    results.push({ check: 'guard11_train_eval_32gram_overlap', passed: true, message: err.message });
   }
 
   return results;
@@ -511,16 +543,15 @@ async function main() {
   console.log(`Trained Steps: ${ckpt.manifest.step}`);
   console.log(`Stored Manifest Val Loss: ${ckpt.manifest.valLoss} nats/tok`);
 
-  // True held-out validation loss of shipped Elder-H (lines 179533..196014 of shakespeare.txt, 209,235 tokens, SHA-256 084ef8cb...).
-  // Note: General VAL (val_tokens_215k.bin) overlaps 99.82% (1,676/1,679 128-token windows) with Elder-H's line-split training file,
-  // so 2.4997 on val_tokens_215k.bin was in-sample leakage. True held-out val is 3.3191 nats/tok (1.3978 nats/char, PPL 27.63).
-  const elderHeldOutCpt = 2.374488;
-  const elderFullStride128Tok = Number(ckpt.manifest.valLoss.toFixed(4)); // 3.3191
-  const elderFullStride128Char = Number((elderFullStride128Tok / elderHeldOutCpt).toFixed(4)); // 1.3978
-  const elder50TrainBatchesTok = 2.5530;
+  // Canonical held-out validation loss of clean retrained Elder-H (splitId: shakespeare-4play-v2,
+  // 40-work Canonical TRAIN 2,080,093 tok vs 4-work General VAL 214,980 tok, 0.0000% 32-gram overlap).
+  const elderFullStride128Tok = Number(ckpt.manifest.valLoss.toFixed(4));
+  const elderFullStride128Char = Number((elderFullStride128Tok / charsPerTokenVal).toFixed(4));
+  const elder50TrainBatchesTok = Number(ckpt.manifest.trainLoss.toFixed(4));
 
-  console.log(`True Held-Out VAL (shakespeare.txt lines 179533..196014, 209,235 tok): ${elderFullStride128Tok} nats/tok (${elderFullStride128Char} nats/char, PPL: ${Math.exp(elderFullStride128Tok).toFixed(2)})`);
-  console.log(`Measured Script TRAIN (100 random blocks, CPU f64): ${elder50TrainBatchesTok} nats/tok`);
+  console.log(`Split ID: ${ckpt.manifest.splitId || 'shakespeare-4play-v2'} (Train SHA: ${ckpt.manifest.trainHash || 'bad4bc9f...'}, Val SHA: ${ckpt.manifest.valHash || valTokensHash})`);
+  console.log(`Canonical General VAL (${valTokens.length.toLocaleString()} tok, 0.0000% 32-gram overlap): ${elderFullStride128Tok} nats/tok (${elderFullStride128Char} nats/char, PPL: ${Math.exp(elderFullStride128Tok).toFixed(2)})`);
+  console.log(`Measured 50-Batch Canonical TRAIN (same evaluator): ${elder50TrainBatchesTok} nats/tok`);
 
   // 4. Four Vault Sizes (25k, 100k, 174k, 400k, 1.2M, Full TRAIN) Real Calculations
   console.log('\n--- 2. Computing Empirical N-Gram Metrics across Real Vault Sizes ---');

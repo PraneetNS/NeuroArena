@@ -97,9 +97,9 @@ export const AUSTEN_BASELINES: AustenBaselines = {
   bigram: { natsPerToken: 3.5543, natsPerChar: 1.4910 },
   trigram: { natsPerToken: 3.7413, natsPerChar: 1.5695 },
   untunedElderH: {
-    austenHeldOutLoss: 4.6897,
-    natsPerChar: 1.9082,
-    shakespeareGeneralVal: 3.3191
+    austenHeldOutLoss: 3.6607,
+    natsPerChar: 1.4895,
+    shakespeareGeneralVal: 3.1598
   }
 };
 

@@ -9,44 +9,63 @@
  */
 
 import { ByteBPE } from '../tokenizers/bpe.js';
+import {
+  CANONICAL_SPLIT,
+  CANONICAL_SPLIT_ID,
+  CANONICAL_TOKENIZER_ID,
+  CANONICAL_TOKENIZER_SHA256,
+  CANONICAL_VAL_WORKS,
+  CanonicalWorkMetadata,
+  computeExactTokenOverlap,
+  ExactOverlapResult
+} from './canonicalSplit.js';
 
-export interface WorkMetadata {
-  title: string;
-  genre: 'comedy' | 'tragedy' | 'history' | 'poetry';
-  characters: number;
-}
+export {
+  CANONICAL_SPLIT,
+  CANONICAL_SPLIT_ID,
+  CANONICAL_TOKENIZER_ID,
+  CANONICAL_TOKENIZER_SHA256,
+  CANONICAL_VAL_WORKS,
+  computeExactTokenOverlap
+};
+export type { CanonicalWorkMetadata, ExactOverlapResult };
 
-export const HELD_OUT_WORKS: WorkMetadata[] = [
-  { title: 'THE COMEDY OF ERRORS', genre: 'comedy', characters: 88328 },
-  { title: 'ALL’S WELL THAT ENDS WELL', genre: 'comedy', characters: 134619 },
-  { title: 'THE TRAGEDY OF ANTONY AND CLEOPATRA', genre: 'tragedy', characters: 152395 },
-  { title: 'THE LIFE AND DEATH OF KING JOHN', genre: 'history', characters: 121394 }
-];
+export type WorkMetadata = CanonicalWorkMetadata;
+
+export const HELD_OUT_WORKS: WorkMetadata[] = [...CANONICAL_VAL_WORKS];
 
 export const CORPUS_PROVENANCE = {
-  edition: 'Project Gutenberg eBook #100',
-  totalWorks: 44,
-  trainWorksCount: 40,
-  valWorksCount: 4,
-  splitSeed: 42,
+  splitId: CANONICAL_SPLIT.splitId,
+  edition: CANONICAL_SPLIT.edition,
+  totalWorks: CANONICAL_SPLIT.totalWorks,
+  trainWorksCount: CANONICAL_SPLIT.trainWorksCount,
+  valWorksCount: CANONICAL_SPLIT.valWorksCount,
+  splitSeed: CANONICAL_SPLIT.splitSeed,
   fileBytes: 5422619,
   gzippedBytes: 2090578,
   characters: {
     total: 5359342,
-    train: 4862508,
-    val: 496745,
+    train: CANONICAL_SPLIT.train.chars,
+    val: CANONICAL_SPLIT.val.chars,
     valPercentage: 9.27
   },
   bpe1024Tokens: {
-    total: 2295073,
-    train: 2080093,
-    val: 214980,
+    total: CANONICAL_SPLIT.train.tokens + CANONICAL_SPLIT.val.tokens,
+    train: CANONICAL_SPLIT.train.tokens,
+    val: CANONICAL_SPLIT.val.tokens,
     valPercentage: 9.37
   },
   charsPerToken: {
-    train: 2.338,
-    val: 2.311,
+    train: CANONICAL_SPLIT.train.charsPerToken,
+    val: CANONICAL_SPLIT.val.charsPerToken,
     overall: 2.335
+  },
+  hashes: {
+    trainTokensSha256: CANONICAL_SPLIT.train.tokensSha256,
+    trainTextSha256: CANONICAL_SPLIT.train.textSha256,
+    valTokensSha256: CANONICAL_SPLIT.val.tokensSha256,
+    valTextSha256: CANONICAL_SPLIT.val.textSha256,
+    tokenizerSha256: CANONICAL_SPLIT.tokenizerSha256
   }
 } as const;
 
@@ -58,9 +77,10 @@ export const VAL_END_OFFSET = CORPUS_PROVENANCE.characters.total;
 export const VAL_CHAR_COUNT = CORPUS_PROVENANCE.characters.val;
 export const VAL_SPLIT_RATIO = 0.0927;
 
-export const SHIPPED_TOKENIZER_ID = 'bpe1024-v2' as const;
-export const SHIPPED_TOKENIZER_SHA256 = '5f63788d1f7b412b9a224be47e62643e3aeec17f53d6cd4f930470046b08007d' as const;
-export const GENERAL_VAL_SHA256 = '8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9' as const;
+export const SHIPPED_TOKENIZER_ID = CANONICAL_TOKENIZER_ID;
+export const SHIPPED_TOKENIZER_SHA256 = CANONICAL_TOKENIZER_SHA256;
+export const GENERAL_VAL_SHA256 = CANONICAL_SPLIT.val.tokensSha256;
+export const CANONICAL_TRAIN_SHA256 = CANONICAL_SPLIT.train.tokensSha256;
 
 // In-memory caches for lazy loading
 let cachedTrainText: string | null = null;

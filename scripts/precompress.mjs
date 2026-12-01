@@ -64,11 +64,14 @@ for (const filePath of allFiles) {
   const rawData = fs.readFileSync(filePath);
   const rawSize = rawData.length;
 
-  // 1. Brotli Compression (Quality 11)
+  // 1. Brotli Compression (Quality 11 for <= 2MB, Quality 9 for large corpora)
+  const brQuality = rawSize > 2 * 1024 * 1024 ? 9 : 11;
   const brData = zlib.brotliCompressSync(rawData, {
     params: {
-      [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_GENERIC,
-      [zlib.constants.BROTLI_PARAM_QUALITY]: 11
+      [zlib.constants.BROTLI_PARAM_MODE]: ext === '.txt' || ext === '.json' || ext === '.js' || ext === '.css'
+        ? zlib.constants.BROTLI_MODE_TEXT
+        : zlib.constants.BROTLI_MODE_GENERIC,
+      [zlib.constants.BROTLI_PARAM_QUALITY]: brQuality
     }
   });
   fs.writeFileSync(`${filePath}.br`, brData);

@@ -261,10 +261,21 @@ export class NeuroArenaGame {
     this.tokenizer = new Tokenizer();
     this.dataset = new Dataset(this.tokenizer, PRESET_CORPORA.companion);
     this.tokenizer.buildVocab(this.dataset.rawText);
-    this.shippedAssetsReady = mlCore.loadShippedBrowserAssets()
-      .then(({ tokenizer, valTokens }) => {
+    this.shippedAssetsReady = Promise.all([
+      mlCore.loadShippedBrowserAssets(),
+      mlCore.fetchValidatedAsset('/data/train_corpus_canonical.txt')
+        .then((res) => res.text())
+        .catch((err) => {
+          console.warn('[NeuroArena] Failed to lazily load canonical TRAIN corpus:', err);
+          return null;
+        })
+    ])
+      .then(([{ tokenizer, valTokens }, fullTrainText]) => {
         this.shippedBpe = tokenizer;
         this.shippedValTokens = valTokens;
+        if (fullTrainText && fullTrainText.length > 4000000) {
+          this.shardWorld?.refreshFromFullTrainCorpus(fullTrainText);
+        }
         if (this.isLoomOpen) this.renderLoom();
       })
       .catch((err) => {
@@ -1202,6 +1213,7 @@ export class NeuroArenaGame {
     }
 
     mlCore.assertSameTokenizerForGate(runtimeTokenizerId, gateTokenizerId, 'Camp Beat-5 gate');
+    this.campScene?.setVaultBaselines(liveBigramLoss, liveTrigramLoss);
 
     this.campUnsubscribe = runtime.subscribe({
       onStep: (stats) => {

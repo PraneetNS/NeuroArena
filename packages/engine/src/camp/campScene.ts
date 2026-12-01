@@ -527,6 +527,10 @@ export class CampScene {
 
   // --- Telemetry Feed Hookups ---
 
+  public setVaultBaselines(bigramLoss: number, trigramLoss: number): void {
+    this.slate.setVaultBaselines(bigramLoss, trigramLoss);
+  }
+
   public onTrainingStep(stats: CampStepStats, layerDiagnostics?: LayerDiagnostics[]): void {
     this.slate.updateStats(stats);
     this.lantern.updateMetrics(stats.trainLoss, stats.trainLoss, stats.annotations);

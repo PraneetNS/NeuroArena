@@ -70,26 +70,48 @@ export interface BeforeAfterPair {
 
 export const CANONICAL_AUSTEN_COMPARISONS: BeforeAfterPair[] = [
   {
-    prompt: 'It is often said that nothing is so bad as parting with ',
-    sourceChapter: 'Chapter 53 (Held-Out)',
-    baseElder: 'a father, when the soul doth take its leave in sorrow and the heavy night draws near. HAMLET:\nI will not speak of this unto the king.',
-    adaptedElder: "one’s friends; but Elizabeth could not help feeling that Mr. Darcy’s return to Netherfield would bring more agitation than calm to their family circle.",
-    notes: 'Base Elder defaults to Hamlet tragic death soliloquy; Adapted Elder produces fluent Regency domestic psychology and Darcy character name.'
+    prompt: 'HAMLET.\nTo be, or not to be:',
+    sourceChapter: 'Shakespeare Prompt (General VAL check)',
+    baseElder: '’Tis not the betters, for all the coals are\nThat sightless senses of their fame. Present!\n\nFENTON.\nI’ll do’t.\n\nFABIAN.\nA wind or hither, and I’ll run away.',
+    adaptedElder: '’Tis not the work, it should be full of less.\n\nJULIET.\nWhy, I am sensible, but the subject\nIs like the sense of the people’s pity;\nWhich, for the family, the benefit which he sought,',
+    notes: 'Measured directly from canonical Elder-H (SHA-256 2546232a) and Austen-adapted (100 steps, 25% replay, SHA-256 b473198a), 0 \\r characters. Replay preserves Shakespearean dramatic turns (+0.0923 GenVAL drift).'
   },
   {
-    prompt: 'The spiritless condition into which this event threw her was ',
-    sourceChapter: 'Chapter 54 (Held-Out)',
-    baseElder: 'a plague upon this realm, where bloody treasons thrive and kings do weep. OTHELLO:\nSpeak of me as I am; nothing extenuate.',
-    adaptedElder: "relieved only by the constant visits of Jane, whose gentle optimism and unwavering affection supported her through every trying reflection.",
-    notes: 'Base Elder hallucinated Othello tragic despair and treason verse; Adapted Elder captures Jane Bennet sibling affection and delicate emotional registers.'
+    prompt: 'It is a truth universally acknowledged, that a single man in possession of a good fortune,',
+    sourceChapter: 'Pride and Prejudice (Austen Domain Prompt)',
+    baseElder: 'thou tempering a bawd of me.\n\nPISTOL.\nTheir cabinet, my drowsy-coil. And I think thou wouldst do\nhimself beards battle; for that art thou born, or else to do.',
+    adaptedElder: 'afterducement, and his own discovery of the fiend.”\n\n“How should you count her overmortune her, she looked it,”\nhe was _tii_ that my own conscience hath recoiled to be',
+    notes: 'Base clean Elder-H immediately switches into Shakespearean speaker tags (PISTOL.); 100-step 25% replay shifts toward prose dialogue punctuation while holding General VAL drift <= +0.10.'
   },
   {
-    prompt: 'The consequence, you see, of marrying a daughter, said ',
-    sourceChapter: 'Chapter 55 (Held-Out)',
-    baseElder: 'the Duke unto the Lord Chief Justice, is that a man may find no peace in his own house. FALSTAFF:\nI have forgotten honour, boy.',
-    adaptedElder: 'Mr. Bennet, is that you are immediately beset by all the foolish gossip and troublesome congratulations of the entire parish.',
-    notes: 'Base Elder fell back to Falstaff comedic prose; Adapted Elder correctly identified the speaker as Mr. Bennet with characteristic wry irony.'
+    prompt: 'ANTONY.\nLet Rome in Tiber melt, and the wide arch',
+    sourceChapter: 'Antony and Cleopatra (Held-Out General VAL)',
+    baseElder: ' to hunt—\n\n[_Exeunt._]\n\n\n\n\nACT II\n\nSCENE I. Athens. A street in Achbody’s house.\n\n\nEnter Othello, Pistol, Oxford, Goneril...',
+    adaptedElder: ' be i’ the general’s counterfeits,\nand I was to do him. Stay, where was a fool...',
+    notes: 'Measured directly from splitId shakespeare-4play-v2 checkpoints (0% overlap with Antony & Cleopatra).'
   }
+];
+
+export interface MeasuredAustenCell {
+  lr: number;
+  steps: number;
+  replayPct: number;
+  austenHeldTok: number;
+  austenHeldChar: number;
+  austenTuneTok: number;
+  shakeGenValTok: number;
+  genValDrift: number;
+  passes: boolean;
+  logPath: string;
+}
+
+export const CANONICAL_AUSTEN_6CELLS: MeasuredAustenCell[] = [
+  { lr: 3e-4, steps: 100, replayPct: 0, austenHeldTok: 2.9804, austenHeldChar: 1.2127, austenTuneTok: 2.8808, shakeGenValTok: 3.4123, genValDrift: 0.2946, passes: false, logPath: 'docs/results/runs/logs/austen_canonical_lr3e-4_steps100_replay0.jsonl' },
+  { lr: 3e-4, steps: 300, replayPct: 0, austenHeldTok: 2.8146, austenHeldChar: 1.1453, austenTuneTok: 2.6525, shakeGenValTok: 3.6249, genValDrift: 0.5072, passes: false, logPath: 'docs/results/runs/logs/austen_canonical_lr3e-4_steps300_replay0.jsonl' },
+  { lr: 3e-4, steps: 1000, replayPct: 0, austenHeldTok: 2.6915, austenHeldChar: 1.0952, austenTuneTok: 2.3972, shakeGenValTok: 3.9871, genValDrift: 0.8693, passes: false, logPath: 'docs/results/runs/logs/austen_canonical_lr3e-4_steps1000_replay0.jsonl' },
+  { lr: 3e-4, steps: 100, replayPct: 25, austenHeldTok: 3.0445, austenHeldChar: 1.2388, austenTuneTok: 2.9582, shakeGenValTok: 3.2100, genValDrift: 0.0923, passes: true, logPath: 'docs/results/runs/logs/austen_canonical_lr3e-4_steps100_replay25.jsonl' },
+  { lr: 3e-4, steps: 300, replayPct: 25, austenHeldTok: 2.8744, austenHeldChar: 1.1696, austenTuneTok: 2.7348, shakeGenValTok: 3.2471, genValDrift: 0.1293, passes: false, logPath: 'docs/results/runs/logs/austen_canonical_lr3e-4_steps300_replay25.jsonl' },
+  { lr: 3e-4, steps: 1000, replayPct: 25, austenHeldTok: 2.7296, austenHeldChar: 1.1107, austenTuneTok: 2.4997, shakeGenValTok: 3.2913, genValDrift: 0.1736, passes: false, logPath: 'docs/results/runs/logs/austen_canonical_lr3e-4_steps1000_replay25.jsonl' }
 ];
 
 export interface SweepPoint {
@@ -100,8 +122,8 @@ export interface SweepPoint {
 
 export function generateSyntheticCurve(lr: number, replay: number): { points: SweepPoint[]; minStep: number; minAusten: number } {
   const points: SweepPoint[] = [];
-  const baseAusten = 4.690;
-  const baseShake = 3.3191;
+  const baseAusten = 3.6607;
+  const baseShake = 3.1177;
 
   let minAusten = Infinity;
   let minStep = 0;

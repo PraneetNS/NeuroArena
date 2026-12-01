@@ -20,9 +20,20 @@ const browserValSlice =
   SHAKESPEARE_TEXT.slice(513888, 602235);
 
 const fullTrain = getTrainText();
-export const SHAKESPEARE_TRAIN_TEXT = fullTrain && fullTrain.length > 100000
-  ? fullTrain
-  : browserCleanTrain;
+let runtimeTrainCorpus: string =
+  fullTrain && fullTrain.length > 100000 ? fullTrain : browserCleanTrain;
+
+export function setRuntimeTrainCorpus(text: string): void {
+  if (text && text.length > 100000) {
+    runtimeTrainCorpus = text;
+  }
+}
+
+export function getRuntimeTrainCorpus(): string {
+  return runtimeTrainCorpus;
+}
+
+export const SHAKESPEARE_TRAIN_TEXT = runtimeTrainCorpus;
 
 export const VALIDATION_CORPUS_TEXT = RAW_VAL_TEXT && RAW_VAL_TEXT.length > 10000
   ? RAW_VAL_TEXT

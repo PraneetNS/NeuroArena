@@ -25,19 +25,27 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
   },
   '/assets/elder_preset_s.bin': {
     path: '/assets/elder_preset_s.bin',
-    bytes: 1881992,
+    bytes: 1882436,
     minBytes: 1500000,
-    sha256: 'c0ca1f442eac3277fb72c9c7b18803e97b8268c80584d1cb194db73605e8f6d6',
+    sha256: '2546232ade43d0efa1d5768945ff981af4aa16bfe231c119ba67002f04137363',
     contentType: 'application/octet-stream',
-    description: 'The Elder 12,000-step trained checkpoint binary (bpe1024-v2 FP16 weights + NACP header)'
+    description: 'The Elder 12,000-step canonical 40-work TRAIN checkpoint (splitId shakespeare-4play-v2, bpe1024-v2 FP16)'
   },
   '/assets/elder_austen_tuned.bin': {
     path: '/assets/elder_austen_tuned.bin',
-    bytes: 1881942,
+    bytes: 1882416,
     minBytes: 1500000,
-    sha256: '00a02d12347f5ed42c010ace17ec3c0361db4a2420b410a74d8847cdace62f29',
+    sha256: 'b473198a205dd85e3e1d00ea1545a8a90d0afb00886b5332c0f119924926e885',
     contentType: 'application/octet-stream',
-    description: 'The Elder Austen domain-adapted checkpoint binary (bpe1024-v2 FP16 weights + NACP header)'
+    description: 'The Elder Austen-adapted checkpoint (steps=100, replay=25%, derived from canonical Elder-H, bpe1024-v2 FP16)'
+  },
+  '/data/train_corpus_canonical.txt': {
+    path: '/data/train_corpus_canonical.txt',
+    bytes: 4919858,
+    minBytes: 4500000,
+    sha256: 'b046b955b5349615e48d6e219d5d7b019d8d0d9ec42e699654aca4a690276aec',
+    contentType: 'text/plain',
+    description: 'Canonical 40-work Shakespeare TRAIN text (splitId shakespeare-4play-v2, 0% overlap with General VAL)'
   },
   '/data/bpe_1024.json': {
     path: '/data/bpe_1024.json',

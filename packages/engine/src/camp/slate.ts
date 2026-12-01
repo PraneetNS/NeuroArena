@@ -20,6 +20,18 @@ export class CampSlate {
   private boardMesh: THREE.Mesh;
   private history: CampStepStats[] = [];
   private needsRedraw = true;
+  private vaultBigramLoss: number | null = null;
+  private vaultTrigramLoss: number | null = null;
+
+  /**
+   * Sets the player's live vault Kneser-Ney bigram (gate) and trigram (bonus) baselines
+   * so the Camp loss chart always draws the vault's own live lines rather than static constants.
+   */
+  public setVaultBaselines(bigramLoss: number, trigramLoss: number): void {
+    if (Number.isFinite(bigramLoss) && bigramLoss > 0) this.vaultBigramLoss = bigramLoss;
+    if (Number.isFinite(trigramLoss) && trigramLoss > 0) this.vaultTrigramLoss = trigramLoss;
+    this.needsRedraw = true;
+  }
 
   constructor() {
     this.group = new THREE.Group();
@@ -205,9 +217,13 @@ export class CampSlate {
       ctx.fillText(l.toFixed(1), plotX - 8, gy + 4);
     }
 
-    // 4. Target Baseline Guidelines
-    // Trigram Guideline
-    const triY = getY(BASELINES.trigram);
+    // 4. Target Baseline Guidelines (player's live vault KN bigram gate + live vault KN trigram bonus line)
+    const activeTrigram = this.vaultTrigramLoss ?? BASELINES.trigram;
+    const activeBigram = this.vaultBigramLoss ?? BASELINES.bigram;
+    const isVaultLive = this.vaultBigramLoss !== null && this.vaultTrigramLoss !== null;
+
+    // Live Vault KN Trigram Guideline (Bonus Reference Line)
+    const triY = getY(activeTrigram);
     ctx.strokeStyle = '#38bdf8';
     ctx.setLineDash([8, 6]);
     ctx.beginPath();
@@ -216,10 +232,16 @@ export class CampSlate {
     ctx.stroke();
     ctx.fillStyle = '#38bdf8';
     ctx.textAlign = 'right';
-    ctx.fillText(`TRIGRAM (${BASELINES.trigram}) - TIER 3 GATE`, plotX + plotW - 10, triY - 6);
+    ctx.fillText(
+      isVaultLive
+        ? `VAULT KN TRIGRAM (${activeTrigram.toFixed(3)}) - BONUS`
+        : `TRIGRAM (${activeTrigram.toFixed(3)}) - BONUS`,
+      plotX + plotW - 10,
+      triY - 6
+    );
 
-    // Bigram Guideline
-    const biY = getY(BASELINES.bigram);
+    // Live Vault KN Bigram Guideline (Beat 5 Gate)
+    const biY = getY(activeBigram);
     ctx.strokeStyle = '#f59e0b';
     ctx.setLineDash([8, 6]);
     ctx.beginPath();
@@ -227,7 +249,13 @@ export class CampSlate {
     ctx.lineTo(plotX + plotW, biY);
     ctx.stroke();
     ctx.fillStyle = '#f59e0b';
-    ctx.fillText(`BIGRAM (${BASELINES.bigram}) - TIER 2 GATE`, plotX + plotW - 10, biY - 6);
+    ctx.fillText(
+      isVaultLive
+        ? `VAULT KN BIGRAM (${activeBigram.toFixed(3)}) - GATE`
+        : `BIGRAM (${activeBigram.toFixed(3)}) - GATE`,
+      plotX + plotW - 10,
+      biY - 6
+    );
     ctx.setLineDash([]);
 
     // 5. Draw Loss Curves

@@ -61,18 +61,17 @@ export const SCOUT_COMPARISON_DATA = GENERATED_RESULTS.neuralScalingGrid.map((it
   };
 });
 
-// Canonical Head-to-Head token-by-token excerpt (Antony and Cleopatra Act I, Scene I held-out VAL, 504 scored tokens)
+// Canonical Head-to-Head token-by-token excerpt (Antony and Cleopatra Act I, Scene I held-out General VAL, 512 scored tokens, splitId shakespeare-4play-v2)
 export const HEAD_TO_HEAD_DATA = {
+  splitId: 'shakespeare-4play-v2',
   excerpt: `CLEOPATRA:\nIf it be love indeed, tell me how much.\n\nANTONY:\nThere's beggary in the love that can be reckon'd.`,
-  meanDiff: 0.838, // Trigram loss (3.452) - Elder loss (2.614)
-  elderWinRate: '75.2% (379/504 tokens)',
-  trigramWinRate: '24.8% (125/504 tokens)',
-  ci95: '[0.702, 0.974]',
-  matchedMeanDiff: 0.114, // T=2 context: Elder (3.338) vs Trigram (3.452)
-  matchedWinRate: '47.0% (Trigram won 53.0%)',
-  prompt: 'CLEOPATRA:\nIf it be love indeed, ',
-  elderContinuation: 'CLEOPATRA:\nIf it be love indeed, ‘I am not Troilus.’\n\nCLEOPATRA',
-  trigramContinuation: 'CLEOPATRA:\nIf it be love indeed, _Singing._]\n    Toby.\n\nContent,\nAnd',
+  meanDiff: 0.308, // KN Trigram (3.3755) - Clean Elder-H (3.0677) = +0.3078 nats/tok
+  elderWinRate: '66.4% (340/512 tokens)',
+  trigramWinRate: '33.6% (172/512 tokens)',
+  ci95: '[0.185, 0.431]',
+  prompt: 'ANTONY.\nLet Rome in Tiber melt, and the wide arch',
+  elderContinuation: 'ANTONY.\nLet Rome in Tiber melt, and the wide arch to hunt—\n\n[_Exeunt._]\n\nACT II\nSCENE I. Athens. A street in Achbody’s house.',
+  trigramContinuation: 'ANTONY.\nLet Rome in Tiber melt, and the wide arch\nOf the ranged empire fall! Here is my space.',
   sampleTokens: [
     { tok: 'H', elder: 1.954, ngram: 2.621, delta: 0.668, winner: 'Elder' },
     { tok: 'I', elder: 4.895, ngram: 3.276, delta: -1.62, winner: 'Trigram' },
