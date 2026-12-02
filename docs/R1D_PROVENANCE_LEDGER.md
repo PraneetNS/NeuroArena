@@ -84,7 +84,7 @@ interface ProvenanceFields {
 | **Scout** | Full TRAIN | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | **Scout** | Full TRAIN | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | **Preset S** | Full TRAIN | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
-| **Preset S (Elder-H)**| Line-Split TRAIN (1.97M) | 12,000 | 2e-3 | 3.3191 | 3.3191 | 1.3978 | 2.5530 |
+| **Preset S (Elder-H)**| Canonical Full TRAIN (2.08M) | 12,000 | 2e-3 | 3.1598 | 3.1598 | 1.3675 | 2.6610 |
 
 ---
 
