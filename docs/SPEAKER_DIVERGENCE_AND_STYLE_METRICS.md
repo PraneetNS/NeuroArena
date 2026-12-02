@@ -80,3 +80,16 @@ To rigorously determine whether models actually acquire distinct persona identit
 - **Finding**: The correct speaker tag is rarely lowest in its row. In our 6-speaker evaluation, `IAGO:` achieves the lowest loss across 5 of the 6 rows (including Hamlet, Portia, Rosalind, and Prospero) purely because `IAGO:` is a short, high-frequency prefix that minimally distorts the unconditional next-token distribution.
 - **Nonsense Control Parity**: The loss difference between the correct speaker tag and the random nonsense tag `XQKZVNM:` is negligible ($\sim 0.02\text{--}0.05\text{ nats}$), well within sampling variance.
 - **Conclusion**: The models do not acquire distinct speaker persona identity; stylistic shifts remain in the negligible regime ($|\Delta| < 0.03\text{ nats}$), and earlier claims of widened persona preference were artifacts of sequence-diluted loss metrics.
+
+---
+
+## 6. Cross-Domain Adaptation Shift: Shakespeare Elder-H vs Adapted Austen (R1k, $n=200$ Generations/Model)
+
+Evaluated on 200 temperature-0.8 continuations (64 new tokens each, excluding prompt tokens) from held-out *Pride and Prejudice* prompts (Ch 53, 55, 58) comparing Base Clean Elder-H (`elder_preset_s.bin`) vs Adapted Austen (`elder_austen_tuned.bin`, 100 steps, 25% Canonical TRAIN replay):
+
+| Model | Gens w/ $\ge 1$ Austen Name (95% Wilson CI) | Total Austen Names (Mean/Gen) | Gens w/ $\ge 1$ Shk Speaker Tag (95% Wilson CI) | Total Shk Speaker Tags | 20-Tok Verbatim Windows | `\r` Count |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Base Clean Elder-H** | `0/200` = `0.0%` (`0.0%–1.9%`) | `0` (`0.000`) | `150/200` = `75.0%` (`68.6%–80.5%`) | `260` | `0/9,000` (`0.0000%`) | `0` |
+| **Adapted Austen (100, 25%)** | `43/200` = `21.5%` (`16.4%–27.7%`) | `50` (`0.250`) | `33/200` = `16.5%` (`12.0%–22.3%`) | `47` | `0/9,000` (`0.0000%`) | `0` |
+
+- Prefix completion probes ($n=50$ 20-token prefixes from Austen tuning Ch 1–52): `exact-20 = 0/50`, `exact-10 = 0/50`, `exact-5 = 0/50` for both models (greedy and $T=0.8$), confirming domain style acquisition without verbatim memorization.
