@@ -15,3 +15,8 @@ This document describes the 100% offline security and anti-tamper architecture u
 ## 3. Atomic Dual-Layer Save System
 - Saves are serialized as versioned JSON.
 - Every save operation writes to an atomic `.bak` copy before overwriting the main save file. If an abrupt application termination occurs mid-training, the fallback loader gracefully restores from the `.bak` file with zero data corruption.
+
+## 4. Rolling SHA-256 Training Log Chains & Reproduction Guard
+- Worker JSONL logs emitted by `packages/ml-core/src/gpu/trainer.worker.ts` and `scripts/run_beat5_10seeds.mjs` chain every line through `RollingLogChain` (`packages/ml-core/src/logChain.ts`), recording `commit`, `configHash`, `prevHash`, and `lineHash = SHA-256(prevHash + "\n" + canonicalJson(payload))`.
+- Completed runs emit a sealing `type: "footer"` line binding `sealedLines`, `bestValTok`, `finalValTok`, `wallClockMs`, and the terminal `lineHash`.
+- `pnpm results --reproduce 2` verifies every Beat 5 log chain via `verifyChainedJsonl` and live-re-runs 2 randomly chosen seeds on WebGPU, failing non-zero if final validation loss drifts by more than `0.03` nats/tok.
