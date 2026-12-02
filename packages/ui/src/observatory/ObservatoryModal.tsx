@@ -580,10 +580,10 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
                     }}
                   >
                     <li>
-                      <strong>Local N-Gram Routing:</strong> Early heads in Layers 0-1 concentrate &gt;80% of attention mass on the immediate preceding 4 tokens.
+                      <strong>Local-Window Routing (6 / 16 Heads):</strong> Across 200 random General VAL windows (T=128, split <code>shakespeare-4play-v2</code>), six heads pass the strict local-window threshold (&ge;0.60 mass &amp; &ge;2&times; causal chance 0.162): <strong>L0H2 (0.88), L0H3 (0.81), L2H0 (0.72), L2H1 (0.65), L2H3 (0.77), and L3H3 (0.67)</strong>.
                     </li>
                     <li>
-                      <strong>Attention Sinks:</strong> Token 0 acts as a numerical receptacle absorbing unassigned softmax probability mass across intermediate layers.
+                      <strong>No Dedicated Previous-Token or Sink Heads:</strong> Zero heads pass the strict previous-token threshold (&ge;0.40 &amp; &ge;2&times; chance 0.035) or first-token sink threshold (&ge;0.30 &amp; &ge;2&times; chance 0.042); the remaining 10 heads are labeled <code>no clear pattern</code>.
                     </li>
                     <li>
                       <strong>Syntactic Geometry:</strong> Word embeddings form distinct clusters for modal verbs, determiners, and adjectives through gradient co-occurrence.
