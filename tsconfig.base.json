@@ -26,8 +26,7 @@
       "@na/engine": ["packages/engine/src/index.ts"],
       "@na/ui": ["packages/ui/src/index.ts"],
       "@na/ui/styles": ["packages/ui/src/styles/theme.css"],
-      "@na/ui/*": ["packages/ui/src/*"],
-      "@nа/ml-core": ["packages/ml-core/src/index.ts"]
+      "@na/ui/*": ["packages/ui/src/*"]
     }
   }
 }
