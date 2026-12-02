@@ -30,12 +30,13 @@ stateDiagram-v2
 - **Auditory Drone**: An ambient procedural 55 Hz sub-bass hum (`playOracleHum`) is periodically modulated based on inverse square distance.
 
 ### Phase 2: Communion Initiation
-- Upon pressing the interaction key (`E` by default), `handleInteraction` in `apps/game/src/main.ts` triggers `toggleOracle()`.
+- Upon pressing the interaction key (`E` by default), `handleInteraction` in `apps/game/src/gameWorldBootstrap.ts` triggers `toggleOracle()`.
 - **Acoustic Chime**: A pentatonic celestial bell chord (`playOracleCommune`: F4, C5, Eb5, G5) synthesizes via polyphonic bandpass-filtered oscillators with an exponential decay envelope ($T_{60} \approx 2.4 \text{ s}$).
 - **Telemetry Event**: A telemetry packet (`recordOracleCommune`) logs the stone ID, position, and active model state.
 
 ### Phase 3: Generative Manuscript Interface
 The `OracleModal` component mounts over the viewport with strict theme token styling (`var(--na-...)`):
+- **Header Checkpoint Manifest Provenance (`data-testid="oracle-checkpoint-manifest"`)**: Reads the shipped NACP binary header (`elder_preset_s.bin`) directly and surfaces `splitId`, `valLoss`, `commit`, `trainHash`, `valHash`, and `jsonlPath` in the Oracle header bar so players can verify checkpoint provenance without external tools.
 - **Manuscript Scroll**: An editable textarea where the player scribes their initial prompt.
 - **Hyperparameter Controls**: Sliders for Sampling Temperature ($T \in [0.1, 2.0]$), Top-K filtering ($K \in [1, 50]$), Nucleus Top-P ($P \in [0.1, 1.0]$), and Random Seed.
 - **Autoregressive Streaming**: Tokens stream token-by-token from the WebGPU KV-cache engine.
