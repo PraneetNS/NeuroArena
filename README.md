@@ -176,18 +176,18 @@ NeuroArena incorporates an in-world **Oracle Stone** monolith communing station 
 - **Interactive Next-Token View**: Displays real-time candidate token probabilities, chosen token selection, and live Shannon entropy $H(X) = -\sum p_i \log_2 p_i$.
 - **Branching Exploration Tree**: Allows players to fork generation from alternative candidate tokens at any step and switch between alternate narrative branches.
 - **Surprise Tinting**: Tokens are highlighted by information-theoretic surprise ($-\log_2 P(\text{token})$), visually differentiating expected continuations from creative leaps.
-- **Domain Adaptation & Replay Regularization**: Demonstrates continuous domain transfer from Shakespeare to Jane Austen (*Pride and Prejudice*), using an interleaved replay buffer to strictly bound catastrophic forgetting on general validation loss while driving domain held-out cross-entropy from $4.690$ down to $2.471$ nats/token.
-- **Observatory Suite**: Includes the Attention Arc Instrument (causal attention beams, directional filters, entropy badges) and the 3D Embedding Space Explorer (PCA projection, cosine nearest neighbors, quick token search).
+- **Domain Adaptation & Replay Regularization**: Demonstrates continuous domain transfer from canonical Shakespeare Elder-H (`shakespeare-4play-v2`) to Jane Austen (*Pride and Prejudice* Ch 1–52, held-out Ch 53–61), using a 25% Canonical TRAIN replay buffer (`elder_austen_tuned.bin`, 100 steps, `LR=3e-4`) to drive Austen held-out loss from $3.6607 \to 3.0445$ nats/token while keeping General VAL drift at $+0.0923$ nats/token (`<= 0.10` gate) and lifting Austen character mentions from `0/200` (`0.0%`) to `43/200` (`21.5%`) with `0/9,000` 20-token verbatim memorization windows.
+- **Observatory Suite**: Includes the Attention Arc Instrument (causal attention beams, directional filters, entropy badges; 6 local-window heads pass strict thresholds on clean canonical Elder-H) and the 3D Embedding Space Explorer (PCA projection, cosine nearest neighbors, quick token search).
 
 ### Measured WebGPU Benchmarks (NVIDIA RTX 3050 Laptop GPU)
-| Test Target | Baseline Config | Measured Throughput / Rel Error | Parity Status |
+| Test Target | Baseline Config | Measured Result / Rel Error | Status |
 | :--- | :--- | :--- | :---: |
-| **KV-Cache Generation (Scout)** | 200 tokens, 412k params | 6.38 tok/s cached vs 6.26 tok/s uncached (RelErr: $4.363 \times 10^{-7}$) | **PASS** |
-| **KV-Cache Generation (Elder S)** | 200 tokens, 940k params | 6.35 tok/s cached vs 6.18 tok/s uncached (RelErr: $1.903 \times 10^{-6}$) | **PASS** |
+| **KV-Cache Generation (Scout)** | 200 tokens, 446,304 params | 6.38 tok/s cached vs 6.26 tok/s uncached (RelErr: $4.363 \times 10^{-7}$) | **PASS** |
+| **KV-Cache Generation (Elder S)** | 200 tokens, 940,800 params | 6.35 tok/s cached vs 6.18 tok/s uncached (RelErr: $1.903 \times 10^{-6}$) | **PASS** |
 | **Masked Gradient Parity** | Preset C, 40% masking | Worst group: `blocks.1.W2` (RelErr: $1.370 \times 10^{-6}$) | **PASS** |
-| **Austen Domain Adaptation (25% Replay)** | 2,975 steps, $\text{LR}=1 \times 10^{-4}$ | Held-Out: $4.690 \to 2.471$ nats \| General Val: $3.164 \to 3.306$ (+0.142 nats) | **PASS** |
-| **Austen Domain Adaptation (50% Replay)** | 3,000 steps, $\text{LR}=3 \times 10^{-4}$ | Held-Out: $4.690 \to 2.507$ nats \| General Val: $3.164 \to 3.271$ (+0.107 nats) | **PASS** |
-| **Austen From-Scratch Control** | 3,000 steps, $\text{LR}=3 \times 10^{-4}$ | Held-Out: $3.268$ nats (Pretraining advantage: +0.797 nats) | **PASS** |
+| **Austen Adaptation (25% Replay)** | 100 steps, $\text{LR}=3 \times 10^{-4}$ | Austen Held-Out: $3.6607 \to 3.0445$ nats \| Gen VAL Drift: $+0.0923$ nats | **PASS** |
+| **Austen Adaptation (0% Replay)** | 100 steps, $\text{LR}=3 \times 10^{-4}$ | Austen Held-Out: $3.6607 \to 2.9804$ nats \| Gen VAL Drift: $+0.2946$ nats | **DRIFT** |
+| **Beat 5 Camp (174k Vault, 10 Seeds)** | Scout, 1,500 steps, val/125 | 10/10 PASS KN Bigram (`4.5195`), 8/10 PASS KN Trigram (`4.3125`), 45–52 s | **PASS** |
 
 ---
 
