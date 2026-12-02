@@ -39,8 +39,8 @@ Verified adapter characteristics measured via `adapter.info`:
 ### A. KV-Cache Autoregressive Generation Parity
 - **Gate**: Relative $L_\infty$ logit error $\frac{\|z_{\text{cached}} - z_{\text{uncached}}\|_\infty}{\|z_{\text{uncached}}\|_\infty} < 10^{-3}$ evaluated continuously over 200 generated tokens.
 - **Measured Parity**:
-  - Scout Model ($L=4, H=4, D=128$): $\mathbf{4.363 \times 10^{-7}}$ (PASS).
-  - Preset S / Elder Model ($L=6, H=6, D=192$): $\mathbf{1.903 \times 10^{-6}}$ (PASS).
+  - Scout Model ($L=3, H=3, D=96, d_{\text{ff}}=384$, 446,304 params): $\mathbf{4.363 \times 10^{-7}}$ (PASS).
+  - Preset S / Elder-H Model ($L=4, H=4, D=128, d_{\text{ff}}=512$, 940,800 params): $\mathbf{1.903 \times 10^{-6}}$ (PASS).
 
 ### B. Loss Masking Gradient Parity (`target = -1`)
 - **Gate**: Relative gradient error per parameter group between CPU and GPU cross-entropy with masked targets $< 10^{-3}$.
