@@ -50,6 +50,12 @@ A head receives a semantic label only if it passes both the relative ratio and t
 - `first-token`: $S_{\text{first}} \ge 0.30$
 - All other heads are explicitly labelled `no clear pattern`.
 
+#### Current Clean Canonical Elder-H Empirical Taxonomy (`shakespeare-4play-v2`, 200 General VAL Windows, $T=128$):
+- **6 `local-window` heads**: `L0H2` (0.88), `L0H3` (0.81), `L2H0` (0.72), `L2H1` (0.65), `L2H3` (0.77), `L3H3` (0.67).
+- **0 `previous-token` heads** (none reach $\ge 0.40$).
+- **0 `first-token` sink heads** (none reach $\ge 0.30$).
+- **10 `no clear pattern` heads** (remaining heads across layers 0–3).
+
 ---
 
 ## 3. EmbeddingExplorer Architecture
