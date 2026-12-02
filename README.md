@@ -35,14 +35,14 @@ NeuroArena/
 NeuroArena runs an end-to-end autoregressive Transformer engine written with zero external ML dependencies, executing entirely via WebGPU compute pipelines:
 
 - **Model Architectures**:
-  - **Scout**: Compact 4-layer, 4-head transformer ($d_{\text{model}} = 64$) for rapid iteration and tutorial beats.
-  - **Pioneer**: Mid-tier 6-layer model for intermediate domain tasks.
-  - **Elder**: 12-layer deep transformer trained to convergence on curated textual corpora.
+  - **Scout**: Compact 3-layer, 3-head transformer ($d_{\text{model}} = 96, d_{\text{ff}} = 384$, 446,304 parameters, $T=128$) for rapid iteration and Beat 5 Camp runs.
+  - **Preset S (Shipped Elder-H)**: 4-layer, 4-head transformer ($d_{\text{model}} = 128, d_{\text{ff}} = 512$, 940,800 parameters, $T=128$) trained for 12,000 steps on the canonical 40-work Shakespeare TRAIN split (`shakespeare-4play-v2`, 0.0000% 32-gram overlap with General VAL).
+  - **Preset C / M**: Optional compact (119,424 params) and mid-tier (2,468,544 params) scaling presets.
 - **N-Gram Engine (`NGramEngine`)**: Full $N=1..5$ count tables with Modified Kneser-Ney (MKN) and Add-k smoothing, hash-based context lookup, and sparsity backoff analysis.
 - **Compute Shaders (WGSL)**: Custom forward and backward passes, scaled dot-product attention with KV caching, fused LayerNorm, custom Cross-Entropy loss with online softmax stabilization, and parallel AdamW optimizer kernel with weight decay and gradient clipping.
-- **Automated Diagnostics**: Real-time diagnostic monitors detecting optimization divergence, gradient stalls, slow progress (sub-optimal learning rates), and overfitting via running-average validation loss tracking.
-- **Attention Probing**: Real-time head pattern classification across attention layers (previous-token, local-window, first-token, and induction heads).
-- **Proven Results Ledger (`pnpm results`)**: Cryptographically guarded ledger generating `docs/results/latest.json` with strict commit, tokenizer, and evaluation set hash verification.
+- **Automated Diagnostics**: Real-time diagnostic monitors detecting optimization divergence, gradient stalls, slow progress, overfitting, and train/val leakage (`findLeakage`, `train-val-leakage`).
+- **Attention Probing**: Real-time head pattern classification across attention layers (previous-token, local-window, first-token, and `no clear pattern`).
+- **Proven Results Ledger (`pnpm results`)**: Cryptographically guarded ledger generating `docs/results/latest.json` with 12 active integrity guards, rolling SHA-256 worker log chains + sealing footers, and live GPU reproduction (`pnpm results --reproduce 2`).
 
 ---
 
@@ -136,11 +136,14 @@ pnpm build
 # Verifies:
 # 1. Shipped Elder-H checkpoint parity (CPU float64 TinyGPT vs WebGPU Float32 across 20 non-overlapping blocks)
 # 2. Vault identity verification (Uint16 buffer SHA-256 and scratch KN unigram/bigram/trigram recomputation)
-# 3. Scout 300-step CPU training curve on fixed seed 42
+# 3. Scout 300-step WebGPU Workbench training curve on shipped bpe1024-v2 (val < 5.5)
 pnpm verify
 
-# Regenerate results ledger and execute 8 active integrity guard tests
+# Regenerate results ledger and execute all 12 active integrity guard tests
 pnpm results
+
+# Verify rolling SHA-256 log chains and live-reproduce 2 randomly chosen Beat 5 logs (tolerance <= 0.03 nats)
+pnpm results --reproduce 2
 ```
 
 ---
