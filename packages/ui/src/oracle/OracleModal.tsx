@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { KEYMAP } from '@na/game-core';
+import type { ElderCheckpointManifest } from '@na/ml-core';
 import {
   AUSTEN_HEATMAP_TOKENS,
   CANONICAL_AUSTEN_COMPARISONS,
@@ -38,6 +39,7 @@ export interface OracleModalProps {
   onOpenCodex?: (entryId?: string) => void;
   initialPrompt?: string;
   speaker?: string;
+  checkpointManifest?: ElderCheckpointManifest | null;
   onForkBranch?: (stepIndex: number, candidate: CandidateTokenMeta) => void;
   onGenerateLive?: (
     prompt: string,
@@ -62,6 +64,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
   onOpenCodex,
   initialPrompt = 'To be, or not to ',
   speaker,
+  checkpointManifest,
   onForkBranch,
   onGenerateLive
 }) => {
@@ -468,6 +471,36 @@ export const OracleModal: React.FC<OracleModalProps> = ({
                 </button>
               )}
             </div>
+
+            {/* Checkpoint Header Provenance Badge */}
+            {checkpointManifest && (
+              <div
+                data-testid="oracle-checkpoint-manifest"
+                title={`Split: ${checkpointManifest.splitId || 'shakespeare-4play-v2'}\nTrain SHA-256: ${checkpointManifest.trainHash || 'n/a'}\nVal SHA-256: ${checkpointManifest.valHash || 'n/a'}\nTokenizer SHA-256: ${checkpointManifest.tokenizerHash || 'n/a'}\nCommit: ${checkpointManifest.commit || 'n/a'}\nLog: ${checkpointManifest.jsonlPath || 'n/a'}`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '3px 8px',
+                  backgroundColor: 'var(--na-surface)',
+                  border: '1px solid var(--na-line)',
+                  borderRadius: 'var(--na-radius-sm)',
+                  fontFamily: 'var(--na-font-mono)',
+                  fontSize: '10px',
+                  color: 'var(--na-muted)'
+                }}
+              >
+                <span>split: <strong style={{ color: 'var(--na-accent-cool)' }}>{checkpointManifest.splitId || 'shakespeare-4play-v2'}</strong></span>
+                <span>•</span>
+                <span>val: <strong style={{ color: 'var(--na-text)' }}>{checkpointManifest.valLoss?.toFixed(4)}</strong></span>
+                <span>•</span>
+                <span>commit: <strong>{(checkpointManifest.commit || '').slice(0, 7) || 'n/a'}</strong></span>
+                <span>•</span>
+                <span>train: <strong>{(checkpointManifest.trainHash || '').slice(0, 8)}</strong></span>
+                <span>•</span>
+                <span>valHash: <strong>{(checkpointManifest.valHash || '').slice(0, 8)}</strong></span>
+              </div>
+            )}
 
             {/* Branch Metrics Badge */}
             <div

@@ -164,6 +164,7 @@ export class NeuroArenaGame {
   private loomRoot: ReactDOM.Root;
   private isLoomOpen = false;
   private oracleKvModel: any = null;
+  private oracleManifest: any = null;
   private oracleTokenizer: any = null;
   private isOraclePrewarmed = false;
 
@@ -261,22 +262,23 @@ export class NeuroArenaGame {
     this.tokenizer = new Tokenizer();
     this.dataset = new Dataset(this.tokenizer, PRESET_CORPORA.companion);
     this.tokenizer.buildVocab(this.dataset.rawText);
-    this.shippedAssetsReady = Promise.all([
-      mlCore.loadShippedBrowserAssets(),
-      mlCore.fetchValidatedAsset('/data/train_corpus_canonical.txt')
-        .then((res) => res.text())
-        .catch((err) => {
-          console.warn('[NeuroArena] Failed to lazily load canonical TRAIN corpus:', err);
-          return null;
-        })
-    ])
-      .then(([{ tokenizer, valTokens }, fullTrainText]) => {
+    this.shippedAssetsReady = mlCore.loadShippedBrowserAssets()
+      .then(({ tokenizer, valTokens }) => {
         this.shippedBpe = tokenizer;
         this.shippedValTokens = valTokens;
-        if (fullTrainText && fullTrainText.length > 4000000) {
-          this.shardWorld?.refreshFromFullTrainCorpus(fullTrainText);
-        }
         if (this.isLoomOpen) this.renderLoom();
+        // Lazily stream the full 40-work canonical TRAIN corpus AFTER tokenizer + VAL
+        // so it never competes with boot or blocks first harvestable page / Loom / Workbench.
+        mlCore.fetchValidatedAsset('/data/train_corpus_canonical.txt')
+          .then((res) => res.text())
+          .then((fullTrainText) => {
+            if (fullTrainText && fullTrainText.length > 4000000) {
+              this.shardWorld?.refreshFromFullTrainCorpus(fullTrainText);
+            }
+          })
+          .catch((err) => {
+            console.warn('[NeuroArena] Failed to lazily load canonical TRAIN corpus:', err);
+          });
       })
       .catch((err) => {
         console.warn('[NeuroArena] Failed to preload shipped bpe1024-v2 assets:', err);
@@ -1497,7 +1499,9 @@ export class NeuroArenaGame {
     await kvModel.step(10, 0);
     this.oracleKvModel = kvModel;
     this.oracleTokenizer = tok;
+    this.oracleManifest = elder.manifest;
     this.isOraclePrewarmed = true;
+    if (this.isOracleOpen) this.renderOracle();
     return { model: kvModel, tokenizer: tok };
   }
 
@@ -1520,6 +1524,7 @@ export class NeuroArenaGame {
     this.oracleRoot.render(
       React.createElement(OracleModal, {
         isOpen: this.isOracleOpen,
+        checkpointManifest: this.oracleManifest,
         onClose: () => this.toggleOracle(false),
         onOpenCodex: (entryId?: string) => this.toggleCodex(true, entryId as CodexConceptId),
         onForkBranch: () => {
