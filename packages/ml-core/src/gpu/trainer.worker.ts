@@ -15,6 +15,7 @@ import { PRESETS } from '../types.js';
 import { DataLoader } from '../dataset.js';
 import { CosineLRScheduler } from '../optimizer.js';
 import { Xoshiro128StarStar } from '../rng.js';
+import { RollingLogChain, computeConfigHash } from '../logChain.js';
 import { ByteBPE } from '../tokenizers/bpe.js';
 import { CharTokenizer } from '../tokenizers/char.js';
 import { GpuContext } from './context.js';
@@ -69,6 +70,7 @@ class TrainingWorkerRuntime {
   private lastStatsTokens = 0;
   private totalTokensTrained = 0;
   private runLog: Array<any> = [];
+  private logChain!: RollingLogChain;
 
   constructor() {
     self.onmessage = async (e: MessageEvent<TrainerWorkerInMessage>) => {
@@ -231,6 +233,23 @@ class TrainingWorkerRuntime {
     this.lastStatsTokens = 0;
     this.totalTokensTrained = 0;
     this.runLog = [];
+    const workerCommit = (config as any).commit || (this.manifest as any).commit || 'worker-runtime';
+    const configHash = computeConfigHash({
+      gptConfig: baseConfig,
+      lr: hp.lr,
+      batchSize: hp.batchSize,
+      contextLen: hp.contextLen,
+      totalSteps: hp.totalSteps,
+      warmupSteps: hp.warmupSteps,
+      weightDecay: hp.weightDecay,
+      seed: hp.seed,
+      valInterval: hp.valInterval,
+      valBatches: hp.valBatches,
+      tokenizerVersion: (config as any).tokenizerVersion || 'bpe1024-v2',
+      trainLen: trainArr.length,
+      valLen: valArr.length
+    });
+    this.logChain = new RollingLogChain(workerCommit, configHash);
 
     // Start training loop
     this.runLoop().catch(err => {
@@ -349,16 +368,16 @@ class TrainingWorkerRuntime {
 
       const stepTimeMs = performance.now() - t0;
 
-      // 4b. Log every 25 steps as mandatory provenance
+      // 4b. Log every 25 steps as mandatory provenance (rolling SHA-256 chain)
       if (metrics && currentStep % 25 === 0) {
-        this.runLog.push({
+        this.runLog.push(this.logChain.nextLine({
           type: 'train',
           step: currentStep,
           trainLoss: Number(metrics.loss.toFixed(4)),
           lr: Number(metrics.lr.toFixed(6)),
           elapsedMs: Math.round(performance.now() - this.startTime),
           gradNorm: Number(metrics.globalNorm.toFixed(4))
-        });
+        }));
       }
 
       // 5. Emit Stats every logInterval
@@ -429,15 +448,29 @@ class TrainingWorkerRuntime {
       const bestStep = this.manifest.bestStep || (this.trainer?.stepCount ?? 0);
       const finalVal = this.manifest.metricHistory[this.manifest.metricHistory.length - 1]?.valLoss ?? bestVal;
 
+      const wallClockMs = Math.round(performance.now() - this.startTime);
+      const footerLine = this.logChain.sealFooter({
+        seed: this.manifest.seed,
+        totalSteps: hp.totalSteps,
+        bestValTok: Number(bestVal.toFixed(4)),
+        bestStep,
+        finalValTok: Number(finalVal.toFixed(4)),
+        finalValChar: Number((finalVal / cpt).toFixed(4)),
+        wallClockMs
+      });
+      this.runLog.push(footerLine);
+
       const runPayload = {
         model: this.manifest.config.nLayers === 3 ? 'Scout' : 'Preset S',
         params: computedParams,
         config: this.manifest.config,
+        configHash: this.logChain.configHash,
+        chainSealHash: footerLine.lineHash,
         budget: (this.manifest as any).budgetLabel || '174k',
         tokens: (this.manifest as any).totalTokens || 174151,
         steps: hp.totalSteps,
         seed: this.manifest.seed,
-        commit: (this.manifest as any).commit || 'e87a2e9',
+        commit: this.logChain.commit,
         tokenizerVersion: (this.manifest as any).tokenizerVersion || 'bpe1024-v2',
         evalSet: 'General VAL (4 Held-Out Plays)',
         evalSetHash: (this.manifest as any).evalSetHash || '8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9',
@@ -448,8 +481,8 @@ class TrainingWorkerRuntime {
         minValChar: Number((bestVal / cpt).toFixed(4)),
         minValStep: bestStep,
         finalTrainLoss: Number((lastLogged?.loss ?? 0).toFixed(4)),
-        wallClockMs: Math.round(performance.now() - this.startTime),
-        wallClockSec: Number(((performance.now() - this.startTime) / 1000).toFixed(1)),
+        wallClockMs,
+        wallClockSec: Number((wallClockMs / 1000).toFixed(1)),
         log: this.runLog
       };
 
@@ -498,14 +531,14 @@ class TrainingWorkerRuntime {
       timestamp: Date.now()
     });
 
-    this.runLog.push({
+    this.runLog.push(this.logChain.nextLine({
       type: 'val',
       step: currentStep,
       valLossTok: Number(valLoss.toFixed(4)),
       valLossChar: Number((valLoss / (this.hyperparameters.charsPerToken || 2.311)).toFixed(4)),
       perplexity: Number(perplexity.toFixed(2)),
       elapsedMs: Math.round(performance.now() - this.startTime)
-    });
+    }));
 
     this.emit({
       type: 'VAL_STATS',

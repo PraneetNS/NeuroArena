@@ -22,6 +22,7 @@ export * from './dialogue.js';
 export * from './austen.js';
 export * from './ngram/ngramEngine.js';
 export * from './ngram/ngramClient.js';
+export * from './logChain.js';
 export { GENERATED_RESULTS, PERPLEXITY_CANONICAL } from './generatedResults.js';
 
 

@@ -1,18 +1,39 @@
 /**
  * Authentic 10-Seed Beat 5 WebGPU Runner (174k Vault, 1,500 steps, val every 125).
- * Writes genuine worker JSONL logs live to docs/results/runs/logs/beat5_174k_1500_seed*.jsonl.
+ * Writes genuine worker JSONL logs live to docs/results/runs/logs/beat5_174k_1500_seed*.jsonl
+ * with a rolling SHA-256 chain (prevHash + payload), worker commit, configHash, and sealing footer.
+ *
+ * Flags:
+ *   --seeds 42,101    Run only the listed seeds
+ *   --repro-only      Do not write log files; emit REPRO_RESULT_JSON lines for ledger verification
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 
 const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const HTTP_PORT = 3096;
-const DEBUG_PORT = 9229;
-const PROFILE_DIR = path.resolve('scratch/chrome_gpu_beat5_auth_' + Date.now());
+const HTTP_PORT = 3096 + Math.floor(Math.random() * 400);
+const DEBUG_PORT = 9229 + Math.floor(Math.random() * 400);
+const PROFILE_DIR = path.resolve('scratch/chrome_gpu_beat5_auth_' + Date.now() + '_' + Math.floor(Math.random() * 10000));
 const VAL_CPT = 2.3106568052842125;
+
+function parseCliArgs() {
+  const argv = process.argv.slice(2);
+  let seeds = [42, 101, 202, 303, 404, 505, 606, 707, 808, 909];
+  let reproOnly = false;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--seeds' && argv[i + 1]) {
+      seeds = argv[++i].split(',').map(s => Number(s.trim())).filter(n => Number.isFinite(n));
+    } else if (argv[i].startsWith('--seeds=')) {
+      seeds = argv[i].slice('--seeds='.length).split(',').map(s => Number(s.trim())).filter(n => Number.isFinite(n));
+    } else if (argv[i] === '--repro-only') {
+      reproOnly = true;
+    }
+  }
+  return { seeds, reproOnly };
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -37,14 +58,17 @@ function getJson(url) {
 }
 
 async function main() {
+  const { seeds, reproOnly } = parseCliArgs();
+  const workerCommit = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
   console.log('========================================================================');
-  console.log('  AUTHENTIC BEAT 5 ON 174k VAULT (10 SEEDS, 1500 STEPS, REAL WORKER LOGS)');
+  console.log(`  AUTHENTIC BEAT 5 ON 174k VAULT (${seeds.length} SEEDS, 1500 STEPS, ROLLING SHA-256 CHAIN)`);
+  console.log(`  Commit: ${workerCommit} | Mode: ${reproOnly ? 'REPRODUCE-ONLY' : 'WRITE-LOGS'}`);
   console.log('========================================================================\n');
 
   const vault174kBigram = 4.5195;
   const vault174kTrigram = 4.3125;
   const logsDir = path.resolve('docs/results/runs/logs');
-  fs.mkdirSync(logsDir, { recursive: true });
+  if (!reproOnly) fs.mkdirSync(logsDir, { recursive: true });
 
   const distDir = path.resolve('apps/game/dist');
   const server = http.createServer((req, res) => {
@@ -113,9 +137,8 @@ async function main() {
       if (chk.result?.value === true) break;
     }
 
-    const seeds = [42, 101, 202, 303, 404, 505, 606, 707, 808, 909];
-    console.log('| Seed | Best Val | Best Step | Final Val | Wall ms | Bigram Gate | Status |');
-    console.log('----------------------------------------------------------------------------');
+    console.log('| Seed | Best Val | Best Step | Final Val | Wall ms | Bigram Gate | Status | Chain Seal |');
+    console.log('--------------------------------------------------------------------------------------------');
 
     for (const seed of seeds) {
       const expr = `(async () => {
@@ -131,6 +154,25 @@ async function main() {
         const B = 16, T = 128, totalSteps = 1500, valInterval = 125, baseLR = 0.003;
         const seed = ${seed};
         const cfg = { vocabSize: 1024, dModel: 96, nLayers: 3, nHeads: 3, dFF: 384, contextLen: 128 };
+        const configHash = mlCore.computeConfigHash({
+          model: 'Scout',
+          gptConfig: cfg,
+          batchSize: B,
+          contextLen: T,
+          totalSteps,
+          valInterval,
+          valBatches: 20,
+          lr: baseLR,
+          minLR: baseLR * 0.1,
+          warmupSteps: 100,
+          weightDecay: 0.1,
+          maxGradNorm: 1.0,
+          seed,
+          tokenizerVersion: 'bpe1024-v2',
+          trainTokensLen: trainTokens.length,
+          valTokensLen: valTokens.length
+        });
+        const chain = new mlCore.RollingLogChain(${JSON.stringify(workerCommit)}, configHash);
         const gpuModel = new mlCore.GpuModel(ctx, cfg, undefined, B, T);
 
         const f32Params = new Float32Array(gpuModel.totalParams);
@@ -163,14 +205,14 @@ async function main() {
           diagInterval: 1000000,
           scheduler,
           onLog: (m) => {
-            logLines.push(JSON.stringify({
+            logLines.push(JSON.stringify(chain.nextLine({
               type: 'train',
               step: m.step,
               trainLoss: Number(m.loss.toFixed(4)),
               lr: Number(m.lr.toFixed(6)),
               elapsedMs: Math.round(performance.now() - tStart),
               gradNorm: Number(m.globalNorm.toFixed(4))
-            }));
+            })));
           }
         });
 
@@ -196,30 +238,45 @@ async function main() {
             const ppl = Math.exp(vTok);
             finalVal = vTok;
             if (vTok < bestVal) { bestVal = vTok; bestStep = step; }
-            logLines.push(JSON.stringify({
+            logLines.push(JSON.stringify(chain.nextLine({
               type: 'val',
               step,
               valLossTok: Number(vTok.toFixed(4)),
               valLossChar: Number(vChar.toFixed(4)),
               perplexity: Number(ppl.toFixed(2)),
               elapsedMs: Math.round(performance.now() - tStart)
-            }));
+            })));
           }
         }
         await ctx.device.queue.onSubmittedWorkDone();
         const wallMs = Math.round(performance.now() - tStart);
-        window.writeBeat5Log(JSON.stringify({
-          filename: 'beat5_174k_1500_seed' + seed + '.jsonl',
-          content: logLines.join('\\n') + '\\n'
-        }));
-        return { seed, bestVal, bestStep, finalVal, wallMs };
+        const footer = chain.sealFooter({
+          seed,
+          totalSteps,
+          bestValTok: Number(bestVal.toFixed(4)),
+          bestStep,
+          finalValTok: Number(finalVal.toFixed(4)),
+          finalValChar: Number((finalVal / ${VAL_CPT}).toFixed(4)),
+          wallClockMs: wallMs
+        });
+        logLines.push(JSON.stringify(footer));
+        if (${!reproOnly}) {
+          window.writeBeat5Log(JSON.stringify({
+            filename: 'beat5_174k_1500_seed' + seed + '.jsonl',
+            content: logLines.join('\\n') + '\\n'
+          }));
+        }
+        return { seed, bestVal, bestStep, finalVal, wallMs, configHash, chainSealHash: footer.lineHash };
       })()`;
 
       const res = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
       if (res.exceptionDetails) throw new Error(JSON.stringify(res.exceptionDetails));
       const r = res.result.value;
       const status = r.bestVal < vault174kTrigram ? 'PASS (Tri)' : r.bestVal < vault174kBigram ? 'PASS (Bi)' : 'FAIL';
-      console.log(`| ${String(r.seed).padStart(4)} |  ${r.bestVal.toFixed(4)}  |    ${String(r.bestStep).padStart(4)}   |   ${r.finalVal.toFixed(4)}  | ${String(r.wallMs).padStart(7)} |    ${vault174kBigram.toFixed(4)}   | ${status} |`);
+      console.log(`| ${String(r.seed).padStart(4)} |  ${r.bestVal.toFixed(4)}  |    ${String(r.bestStep).padStart(4)}   |   ${r.finalVal.toFixed(4)}  | ${String(r.wallMs).padStart(7)} |    ${vault174kBigram.toFixed(4)}   | ${status.padEnd(10)} | ${r.chainSealHash.slice(0, 10)} |`);
+      if (reproOnly) {
+        console.log('REPRO_RESULT_JSON:' + JSON.stringify(r));
+      }
     }
   } finally {
     try { chrome.kill(); } catch {}

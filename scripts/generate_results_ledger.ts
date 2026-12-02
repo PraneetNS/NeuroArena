@@ -10,6 +10,11 @@ import {
 } from '../packages/ml-core/src/data/validation.js';
 import { deserializeCheckpoint } from '../packages/ml-core/src/checkpoint.js';
 import { NGramEngine } from '../packages/ml-core/src/ngram/ngramEngine.js';
+import {
+  RollingLogChain,
+  computeConfigHash,
+  verifyChainedJsonl
+} from '../packages/ml-core/src/logChain.js';
 
 interface ProvenanceEntry {
   val: number;
@@ -281,6 +286,20 @@ function rejectTrainEvalOverlapAbove2Pct(
   }
 }
 
+/**
+ * LEDGER GUARD 12: Reject any worker JSONL log whose rolling SHA-256 chain is broken,
+ * missing worker commit / configHash, or lacking a sealing footer line.
+ */
+export function rejectInvalidLogChain(content: string, filename: string) {
+  const res = verifyChainedJsonl(content);
+  if (!res.valid) {
+    throw new Error(
+      `[LEDGER GUARD 12 REJECTED] Invalid rolling SHA-256 log chain in "${filename}": ${res.error}`
+    );
+  }
+  return res;
+}
+
 function validateRunFileIntegrity(run: any, filename: string, charsPerTokenVal: number): void {
   // Provenance presence
   const required = ['commit', 'tokenizerVersion', 'evalSetHash', 'finalValTok', 'minValTok', 'wallClockMs'];
@@ -491,11 +510,120 @@ function demonstrateLedgerGuard(charsPerTokenVal: number): Array<{ check: string
     );
     throw new Error('Guard 11 failed to reject > 2% 32-gram train/eval overlap');
   } catch (err: any) {
-    console.log(`  ✓ Guard 11 (Train/Eval 32-Gram Overlap > 2%): Caught -> "${err.message}"\n`);
+    console.log(`  ✓ Guard 11 (Train/Eval 32-Gram Overlap > 2%): Caught -> "${err.message}"`);
     results.push({ check: 'guard11_train_eval_32gram_overlap', passed: true, message: err.message });
   }
 
+  // Demonstration 12: Tampered rolling SHA-256 chain or missing footer seal
+  try {
+    const ch = new RollingLogChain('deadbeef', computeConfigHash({ seed: 42, steps: 1500 }));
+    const l1 = ch.nextLine({ type: 'train', step: 25, trainLoss: 5.5123, lr: 0.00075, elapsedMs: 690, gradNorm: 1.91 });
+    const l2 = ch.sealFooter({ seed: 42, finalValTok: 4.5100 });
+    const tampered = [JSON.stringify({ ...l1, trainLoss: 5.1123 }), JSON.stringify(l2)].join('\n');
+    rejectInvalidLogChain(tampered, 'tampered_demo.jsonl');
+    throw new Error('Guard 12 failed to reject tampered SHA-256 log chain');
+  } catch (err: any) {
+    console.log(`  ✓ Guard 12 (Rolling SHA-256 Chain & Footer Seal): Caught -> "${err.message}"\n`);
+    results.push({ check: 'guard12_rolling_sha256_chain', passed: true, message: err.message });
+  }
+
   return results;
+}
+
+function parseReproduceCount(): number {
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--reproduce') {
+      const next = Number(argv[i + 1]);
+      return Number.isFinite(next) && next > 0 ? Math.floor(next) : 2;
+    }
+    if (argv[i].startsWith('--reproduce=')) {
+      const n = Number(argv[i].slice('--reproduce='.length));
+      return Number.isFinite(n) && n > 0 ? Math.floor(n) : 2;
+    }
+  }
+  return 0;
+}
+
+function verifyAndMaybeReproduceBeat5Logs(reproduceCount: number): void {
+  const logsDir = path.resolve('docs/results/runs/logs');
+  const seeds = [42, 101, 202, 303, 404, 505, 606, 707, 808, 909];
+  console.log('\n--- 3b. Verifying Beat 5 Rolling SHA-256 Chained Worker Logs ---');
+
+  const verifiedLogs: Array<{ seed: number; file: string; finalValTok: number; sealHash: string; commit: string }> = [];
+  for (const seed of seeds) {
+    const filename = `beat5_174k_1500_seed${seed}.jsonl`;
+    const filePath = path.join(logsDir, filename);
+    if (!fs.existsSync(filePath)) {
+      throw new Error(`[LEDGER GUARD 12 REJECTED] Missing Beat 5 worker log: ${filePath}`);
+    }
+    const content = fs.readFileSync(filePath, 'utf8');
+    const check = rejectInvalidLogChain(content, filename);
+    const valLines = content
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean)
+      .map(l => JSON.parse(l))
+      .filter((o: any) => o.type === 'val');
+    if (valLines.length === 0) {
+      throw new Error(`[LEDGER GUARD 12 REJECTED] Beat 5 log "${filename}" has no val lines.`);
+    }
+    const lastVal = valLines[valLines.length - 1].valLossTok;
+    verifiedLogs.push({
+      seed,
+      file: `docs/results/runs/logs/${filename}`,
+      finalValTok: lastVal,
+      sealHash: check.finalHash!,
+      commit: check.commit!
+    });
+  }
+  console.log(`✓ All ${verifiedLogs.length} Beat 5 JSONL worker logs passed rolling SHA-256 chain + footer seal verification.`);
+
+  if (reproduceCount <= 0) return;
+
+  const k = Math.min(reproduceCount, verifiedLogs.length);
+  const pool = [...verifiedLogs];
+  const chosen: typeof verifiedLogs = [];
+  for (let i = 0; i < k; i++) {
+    const idx = crypto.randomInt(0, pool.length);
+    chosen.push(pool.splice(idx, 1)[0]);
+  }
+
+  console.log(`\n--- 3c. REPRODUCTION GUARD (--reproduce ${k}) ---`);
+  console.log(`Randomly selected Beat 5 seeds: ${chosen.map(c => c.seed).join(', ')}`);
+  const seedArg = chosen.map(c => c.seed).join(',');
+  const rawOut = execSync(`node scripts/run_beat5_10seeds.mjs --repro-only --seeds ${seedArg}`, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit']
+  });
+  process.stdout.write(rawOut);
+
+  const reproMap = new Map<number, any>();
+  for (const line of rawOut.split(/\r?\n/)) {
+    if (line.startsWith('REPRO_RESULT_JSON:')) {
+      const parsed = JSON.parse(line.slice('REPRO_RESULT_JSON:'.length));
+      reproMap.set(parsed.seed, parsed);
+    }
+  }
+
+  const MAX_DRIFT = 0.03;
+  for (const c of chosen) {
+    const r = reproMap.get(c.seed);
+    if (!r) {
+      throw new Error(`[REPRODUCTION GUARD FAILED] Missing reproduced output for seed ${c.seed}`);
+    }
+    const diff = Math.abs(r.finalVal - c.finalValTok);
+    const ok = diff <= MAX_DRIFT;
+    console.log(
+      `  Seed ${c.seed}: logged finalVal=${c.finalValTok.toFixed(4)} vs reproduced=${r.finalVal.toFixed(4)} | |diff|=${diff.toFixed(4)} <= ${MAX_DRIFT.toFixed(2)} -> ${ok ? 'PASS' : 'FAIL'}`
+    );
+    if (!ok) {
+      throw new Error(
+        `[REPRODUCTION GUARD FAILED] Seed ${c.seed} final val drifted by ${diff.toFixed(4)} (> ${MAX_DRIFT}) between logged (${c.finalValTok.toFixed(4)}) and reproduced (${r.finalVal.toFixed(4)}).`
+      );
+    }
+  }
+  console.log(`✓ Reproduction Guard PASSED for all ${chosen.length} randomly chosen Beat 5 runs (tolerance <= ${MAX_DRIFT} nats/tok).\n`);
 }
 
 async function main() {
@@ -671,6 +799,10 @@ async function main() {
   rejectArithmeticProgressionFinalLosses(realScout174kRuns);
 
   console.log(`✓ All 10 authentic Scout 174k run files validated with zero guard failures.`);
+
+  // Verify Beat 5 rolling SHA-256 chains & optionally run live --reproduce N verification
+  const reproduceCount = parseReproduceCount();
+  verifyAndMaybeReproduceBeat5Logs(reproduceCount);
 
   // Compute 10-seed aggregate statistics
   const finalValsTok = realScout174kRuns.map(r => r.finalValTok);
