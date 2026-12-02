@@ -42,3 +42,16 @@ flowchart TD
 In Vite development and production preview configurations:
 - Requests for URLs containing file extensions (e.g., `*.json`, `*.bin`, `*.txt`) that do not exist on disk return explicit **HTTP 404 Not Found**, rather than serving `index.html`.
 - The game UI detects asset loading failures and renders a diegetic Ancient Glyph Corrupted error screen instead of allowing silent training failure.
+
+---
+
+## 4. Shipped Manifest Entries & Deferred Fast 4G Loading Order
+
+Canonical entries verified by `packages/ml-core/src/assetManifest.ts`:
+- `/assets/elder_preset_s.bin` (`1,882,436 B`, SHA-256 `2546232a...`, `splitId: shakespeare-4play-v2`, `valLoss: 3.159841`)
+- `/assets/elder_austen_tuned.bin` (`1,882,416 B`, SHA-256 `b473198a...`, 100 steps, 25% replay)
+- `/data/bpe_1024.json` (`34,361 B`, SHA-256 `5f63788d...`, `bpe1024-v2`)
+- `/assets/val_tokens_215k.bin` (`429,960 B`, SHA-256 `8e0580fd...`, 214,980 General VAL tokens)
+- `/data/train_corpus_canonical.txt` (`4,919,858 B` raw / `1,630,250 B` Brotli)
+
+To prevent the 1.55 MiB Brotli canonical corpus from delaying first playable interaction on Fast 4G (`1.5 Mbps`, `40 ms RTT`, cold cache), `ShardWorld` spawns initial Region 1 pages synchronously from bundled `browserCleanTrain` (1.22M clean TRAIN chars, 0% VAL overlap; controllable character & first harvestable page at mean `7.81 s`), while `/data/train_corpus_canonical.txt` is fetched lazily in the background only after `loadShippedBrowserAssets()` completes (starting at mean `15.38 s` and finishing at `27.04 s`).
