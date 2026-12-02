@@ -100,9 +100,9 @@ interface ProvenanceFields {
 
 ---
 
-## 6. The 8 Active Ledger Integrity Guards
+## 6. The 12 Active Ledger Integrity Guards & Reproduction Gate
 
-The provenance generator (`pnpm results`) validates all candidate training logs and empirical tables against 8 strict guards before publishing:
+The provenance generator (`pnpm results`) validates all candidate training logs and empirical tables against 12 strict guards before publishing:
 
 1. **Guard 1 (Constant TrainLoss Differences)**: Rejects synthetic runs where $\Delta(\text{trainLoss})$ is constant within $\pm 0.001$ over 5+ consecutive logging points. Real SGD batch sampling introduces stochastic variance.
 2. **Guard 2 (Constant Elapsed Increments)**: Rejects synthetic runs where $\Delta(\text{elapsedMs})$ is constant within $\pm 1\text{ ms}$ over 5+ points. Real GPU kernel scheduling and memory transfers exhibit hardware timing jitter.
@@ -111,4 +111,9 @@ The provenance generator (`pnpm results`) validates all candidate training logs 
 5. **Guard 5 (Parameter Count Formula Mismatch)**: Verifies that declared model parameter count exactly matches the architectural formula (accounting for tied weights, biases, and layernorms).
 6. **Guard 6 (Arithmetic Progression of Final Losses)**: Rejects runs where final validation losses across seeds form an arithmetic sequence ($\text{std} = 0$).
 7. **Guard 7 (Identical Empirical Results Across Different Hashes)**: Rejects any published entry reporting identical cross-entropy losses ($U, B, T$) across different dataset hashes.
-8. **Guard 8 (Published Value Without Raw Log)**: Rejects any published run citation that lacks an authentic, verifiable `.jsonl` worker log file on disk.
+8. **Guard 8 (Published Value Without Raw Log)**: Rejects any published run citation that lacks an authentic, verifiable worker log file on disk.
+9. **Guard 9 (Val Loss Above Chance After 100 Steps)**: Rejects any run whose validation loss exceeds $\ln(\text{vocab}) + 0.2$ after step 100 (catches tokenizer/vocabulary mismatches or training divergence).
+10. **Guard 10 (Mixed Tokenizer Gate Comparison)**: Rejects any per-token gate comparison that mixes tokenizer IDs across model and baseline.
+11. **Guard 11 (Train/Eval 32-Gram Overlap > 2%)**: Rejects any run whose training token array overlaps its evaluation array by more than 2% on exact 32-grams.
+12. **Guard 12 (Rolling SHA-256 Chain & Footer Seal)**: Verifies via `verifyChainedJsonl` (`packages/ml-core/src/logChain.ts`) that every line in every Beat 5 worker log carries `commit`, `configHash`, `prevHash`, and `lineHash = SHA-256(prevHash + "\n" + canonicalJson(body))` and terminates in a sealing `type: "footer"` line.
+13. **Live Reproduction Gate (`pnpm results --reproduce 2`)**: Randomly selects 2 verified Beat 5 logs, live-re-runs them on WebGPU (`scripts/run_beat5_10seeds.mjs --repro-only`), and exits non-zero if reproduced final validation loss drifts by more than `0.03` nats/tok.
