@@ -117,3 +117,21 @@ The provenance generator (`pnpm results`) validates all candidate training logs 
 11. **Guard 11 (Train/Eval 32-Gram Overlap > 2%)**: Rejects any run whose training token array overlaps its evaluation array by more than 2% on exact 32-grams.
 12. **Guard 12 (Rolling SHA-256 Chain & Footer Seal)**: Verifies via `verifyChainedJsonl` (`packages/ml-core/src/logChain.ts`) that every line in every Beat 5 worker log carries `commit`, `configHash`, `prevHash`, and `lineHash = SHA-256(prevHash + "\n" + canonicalJson(body))` and terminates in a sealing `type: "footer"` line.
 13. **Live Reproduction Gate (`pnpm results --reproduce 2`)**: Randomly selects 2 verified Beat 5 logs, live-re-runs them on WebGPU (`scripts/run_beat5_10seeds.mjs --repro-only`), and exits non-zero if reproduced final validation loss drifts by more than `0.03` nats/tok.
+
+---
+
+## 7. Measured Leak Lesson & Fast 4G Cold-Cache Load Evidence (R1k)
+
+### Train/Val Leak Lesson (Scout 1,500 Steps, 3 Seeds: 42, 101, 202)
+Built through `ShardGenerator` (200 pages, ~202k tokens) comparing Clean (`0` `leaked_val`) vs 20%-Leaked (`40/200` pages replaced by `leaked_val` from General VAL), evaluated on General VAL (`214,980` tok) and a verified 0.0000%-overlap Truly Held-Out set (`41,929` tok across Hamlet Act V, Merchant of Venice Act IV, Othello Act V, The Tempest Act V):
+
+| Condition | `leakageScore` (16-gram) | `train-val-leakage` Finding | Mean General VAL | Mean Truly Held-Out |
+| :--- | :---: | :---: | :---: | :---: |
+| **Clean Vault (200 clean)** | `0.0223%` | `null` | `4.2060` | `4.2379` |
+| **20%-Leaked Vault (160 clean + 40 `leaked_val`)** | `19.0873%` | **critical** (`valLoss: 3.82 vs probeLoss: 4.20`) | `3.8338` (`-0.3722`) | `4.2257` (`-0.0122`, noise) |
+
+### Fast 4G Cold-Cache Load Profile (`1.5 Mbps`, `40 ms RTT`, Real Brotli, 3 Repeats)
+- **Controllable character**: mean `7.81 s` (`7.82, 7.81, 7.80 s`), `1,394,340 B` (`1.33 MB`) wire bytes.
+- **First harvestable page**: mean `7.81 s` (`0.00 s` delay from full canonical corpus; initial Region 1 pages spawn from bundled `browserCleanTrain` with 0% VAL overlap).
+- **BPE + General VAL ready**: mean `15.44 s` (`1,859,823 B`).
+- **Deferred `/data/train_corpus_canonical.txt` (`1,630,250 B` br)**: starts at mean `15.38 s` (strictly after `loadShippedBrowserAssets()`), finishes at `27.04 s`.
