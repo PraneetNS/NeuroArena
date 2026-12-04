@@ -12,8 +12,8 @@ export interface ShardHUDProps {
   onCloseVault: () => void;
   onOpenVault?: () => void;
   onOpenWorkbench?: () => void;
-  activeSignalKey: 'surpriseScore' | 'repetitionScore' | 'nonAlphaRatio' | 'uppercaseRatio' | 'dictionaryHitRate';
-  onChangeSignalKey: (key: 'surpriseScore' | 'repetitionScore' | 'nonAlphaRatio' | 'uppercaseRatio' | 'dictionaryHitRate') => void;
+  activeSignalKey: 'surpriseScore' | 'repetitionScore' | 'nonAlphabeticRatio' | 'uppercaseRatio' | 'dictionaryHitRate';
+  onChangeSignalKey: (key: 'surpriseScore' | 'repetitionScore' | 'nonAlphabeticRatio' | 'uppercaseRatio' | 'dictionaryHitRate') => void;
   onTriggerSweep?: () => void;
   onCancelSweep?: () => void;
   onSetLensRule?: (rule: LensRule) => void;
@@ -34,7 +34,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
   activeSignalKey,
   onChangeSignalKey,
   onTriggerSweep,
-  onCancelSweep,
+  onCancelSweep: _onCancelSweep,
   onSetLensRule,
   onSaveLensRule,
   onSelectTool,
@@ -48,7 +48,6 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
     isScanMode,
     isSweeping,
     sweepProgress,
-    sweepDuration,
     sweepCooldown,
     sweepCandidatesCount,
     activeRule,
@@ -555,7 +554,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
                   ['surpriseScore', 'Surprise'],
                   ['repetitionScore', 'Repetition'],
                   ['dictionaryHitRate', 'Dict Hit'],
-                  ['nonAlphaRatio', 'Non-Alpha'],
+                  ['nonAlphabeticRatio', 'Non-Alpha'],
                   ['uppercaseRatio', 'Uppercase']
                 ] as const
               ).map(([k, label]) => (

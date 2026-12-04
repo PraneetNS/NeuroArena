@@ -9,7 +9,6 @@ import {
   createWorldState,
   WorldState,
   Shard,
-  RegionDef,
   VaultManager,
   scanShard,
   ScanResult,
@@ -267,7 +266,7 @@ export class ShardWorld {
       baseColor: THREE.Color;
       shardVisible: Uint8Array;
       glyphVisible: Uint8Array;
-      bounds: { cx: number; cz: number; radius: number };
+      bounds: { cx: number; cz: number; radius: number; cullDistSq: number };
       allCulled: boolean;
     }
   > = new Map();
@@ -286,7 +285,7 @@ export class ShardWorld {
   private readonly HOLD_DURATION = 0.6; // 0.6 seconds to harvest
   public isHoldingE = false;
   public isScanMode = false;
-  public activeSignalKey: 'surpriseScore' | 'repetitionScore' | 'nonAlphaRatio' | 'uppercaseRatio' | 'dictionaryHitRate' = 'surpriseScore';
+  public activeSignalKey: 'surpriseScore' | 'repetitionScore' | 'nonAlphabeticRatio' | 'uppercaseRatio' | 'dictionaryHitRate' = 'surpriseScore';
 
   private currentTargetShard: Shard | null = null;
   private currentTargetDist = Infinity;
@@ -564,7 +563,7 @@ export class ShardWorld {
     this.visibleInstancesCount = 0;
     this.culledInstancesCount = 0;
 
-    for (const [regionId, data] of this.regionMeshes.entries()) {
+    for (const [, data] of this.regionMeshes.entries()) {
       const { instancedMesh, glyphMesh, shards, baseColor, shardVisible, glyphVisible, bounds } = data;
       const regDx = bounds.cx - playerPos.x;
       const regDz = bounds.cz - playerPos.z;
@@ -936,7 +935,7 @@ export class ShardWorld {
   /**
    * Triggers the harvest event and spawns the pickup dissolve animation.
    */
-  private triggerHarvest(shard: Shard, playerPos: THREE.Vector3): void {
+  private triggerHarvest(shard: Shard, _playerPos: THREE.Vector3): void {
     // 1. Add to vault
     this.vault.harvest(shard);
 
@@ -980,7 +979,7 @@ export class ShardWorld {
     }
   }
 
-  private updatePickups(dt: number, time: number, playerPos: THREE.Vector3): void {
+  private updatePickups(dt: number, _time: number, playerPos: THREE.Vector3): void {
     const now = performance.now();
     const target = new THREE.Vector3(playerPos.x, playerPos.y + 1.2, playerPos.z);
 
