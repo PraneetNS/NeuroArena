@@ -26,7 +26,7 @@ flowchart TD
 
 ### Stage 2: Vault Curation & Token Banking
 - Shards deposit into the `VaultManager`, providing corpus tokens for training.
-- Clean token thresholds (100k, 400k, 1.2M) unlock model architectures from Scout ($L=4$) up to Elder ($L=6$).
+- Clean token thresholds (100k, 400k, 1.2M) unlock model architectures from **Scout** ($L=3, H=3, D=96$, 446,304 params) up to **Preset S / Elder-H** ($L=4, H=4, D=128$, 940,800 params).
 
 ### Stage 3: Node-Based Workbench Training
 - Players wire together computational graphs: Tokenizer $\to$ Embedding Matrix $\to$ Transformer Blocks $\to$ Causal Mask $\to$ Cross-Entropy Loss.
@@ -37,7 +37,7 @@ flowchart TD
 - **Overfitting Detector**: Fires when smoothed validation loss rises $\ge 0.05$ from minimum and train-val gap exceeds $1.0$, prompting the player to regularize or harvest more diverse text.
 
 ### Stage 5: The Observatory
-- **Attention Instrument**: Visualizes QK dot-product attention weights, induction heads, and Shannon entropy distributions across layers.
+- **Attention Instrument**: Visualizes QK dot-product attention weights, strict threshold classifications (6 `local-window` heads in clean canonical Elder-H; 0 `previous-token`, `first-token`, or induction heads), and Shannon entropy distributions across layers.
 - **Embedding Explorer**: 3D PCA projection of learned token vectors with top-$K$ nearest neighbor clustering and cosine similarity metrics.
 
 ### Stage 6: The Oracle Stone & Timeline Branching
