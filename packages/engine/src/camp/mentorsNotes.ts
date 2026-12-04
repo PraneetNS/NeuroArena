@@ -68,6 +68,10 @@ export class MentorsNotes {
     this.drawInitialBoard();
   }
 
+  public getFindings(): Finding[] {
+    return this.findings;
+  }
+
   public updateFindings(findings: Finding[]): void {
     this.findings = findings || [];
     this.needsRedraw = true;

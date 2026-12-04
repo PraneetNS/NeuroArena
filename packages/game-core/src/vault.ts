@@ -481,7 +481,7 @@ export class VaultManager {
    * Converts kept vault entries to a tokenized training stream,
    * paired with a fixed, independent validation split from the 10% VAL region.
    */
-  public vaultToTokenStream(tokenizer: { encode: (text: string) => number[] | Uint32Array }): {
+  public vaultToTokenStream(tokenizer: { encode: (text: string) => number[] | Uint16Array | Uint32Array }): {
     trainTokens: Uint32Array;
     valTokens: Uint32Array;
     rawText: string;
