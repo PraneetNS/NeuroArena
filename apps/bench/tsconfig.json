@@ -1,4 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src/**/*"]
+  "compilerOptions": {
+    "typeRoots": ["../../node_modules/@types", "../../packages/ml-core/node_modules/@types", "../../packages/ml-core/node_modules"]
+  },
+  "include": ["src/**/*", "../../packages/ml-core/src/gpu/shaders/wgsl.d.ts"]
 }

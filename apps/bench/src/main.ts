@@ -464,7 +464,7 @@ class BenchmarkApp {
       hardwareConcurrency: navigator.hardwareConcurrency,
       parity: this.parityReport,
       gradient: this.gradReport,
-      trainingParity: this.trainingReport,
+      trainingParity: this.trainingParityReport,
       kvCacheParity: this.kvParityReport,
       maskedGradientParity: this.maskedGradReport,
       benchmarks: this.benchmarkReport,
@@ -1035,7 +1035,6 @@ class BenchmarkApp {
   // --- Render Training Lab Tab ---
   private renderTrainingLabTab(): string {
     const isRunning = this.isLabTraining && !this.isLabPaused;
-    const isPaused = this.isLabPaused;
 
     return `
       <div style="display: flex; flex-direction: column; gap: 1.6rem;">
@@ -1431,20 +1430,20 @@ class BenchmarkApp {
               <tbody>
                 ${!fwd ? `
                   <tr><td colspan="7" style="text-align: center; padding: 2.5rem; color: #9AA3AE;">Click "Run Forward Parity" to test Float32 WebGPU pipelines against Float64 reference.</td></tr>
-                ` : fwd.results.map(r => `
+                ` : (Object.values(fwd.presets) as mlCore.PresetParityResult[]).map((r) => `
                   <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
                     <td style="padding: 0.8rem; font-weight: 700; color: #E8E4DA;">Preset ${r.preset}</td>
                     <td style="padding: 0.8rem; color: #9AA3AE;">${r.config.nLayers}L / ${r.config.nHeads}H / ${r.config.dModel}D (ctx ${r.config.contextLen})</td>
                     <td style="padding: 0.8rem; color: #4FB3A9;">${r.cpuLoss.toFixed(5)}</td>
                     <td style="padding: 0.8rem; color: #6BBF7A;">${r.gpuLoss.toFixed(5)}</td>
-                    <td style="padding: 0.8rem; color: ${r.lossRelativeError < 1e-4 ? '#6BBF7A' : '#D9564A'}; font-weight: 700;">
-                      ${r.lossRelativeError.toExponential(3)} ${r.lossRelativeError < 1e-4 ? '✓' : '✗'}
+                    <td style="padding: 0.8rem; color: ${r.lossRelError < 1e-4 ? '#6BBF7A' : '#D9564A'}; font-weight: 700;">
+                      ${r.lossRelError.toExponential(3)} ${r.lossRelError < 1e-4 ? '✓' : '✗'}
                     </td>
-                    <td style="padding: 0.8rem; color: ${r.logitsMaxDiff < 1e-3 ? '#6BBF7A' : '#D9564A'}; font-weight: 700;">
-                      ${r.logitsMaxDiff.toExponential(3)} ${r.logitsMaxDiff < 1e-3 ? '✓' : '✗'}
+                    <td style="padding: 0.8rem; color: ${r.logitsMaxAbsDiff < 1e-3 ? '#6BBF7A' : '#D9564A'}; font-weight: 700;">
+                      ${r.logitsMaxAbsDiff.toExponential(3)} ${r.logitsMaxAbsDiff < 1e-3 ? '✓' : '✗'}
                     </td>
-                    <td style="padding: 0.8rem; font-weight: 700; color: ${r.passed ? '#6BBF7A' : '#D9564A'};">
-                      ${r.passed ? 'PASS' : 'FAIL'}
+                    <td style="padding: 0.8rem; font-weight: 700; color: ${r.overallPassed ? '#6BBF7A' : '#D9564A'};">
+                      ${r.overallPassed ? 'PASS' : 'FAIL'}
                     </td>
                   </tr>
                 `).join('')}
@@ -1467,7 +1466,7 @@ class BenchmarkApp {
               <thead>
                 <tr style="border-bottom: 1px solid #2A333F; color: #9AA3AE; text-align: left; background: rgba(0, 0, 0, 0.2); position: sticky; top: 0;">
                   <th style="padding: 0.6rem 0.8rem;">GROUP</th>
-                  <th style="padding: 0.6rem 0.8rem;">SHAPE</th>
+                  <th style="padding: 0.6rem 0.8rem;">PARAMS</th>
                   <th style="padding: 0.6rem 0.8rem;">MAX CPU GRAD</th>
                   <th style="padding: 0.6rem 0.8rem;">REL ERROR</th>
                   <th style="padding: 0.6rem 0.8rem;">STATUS</th>
@@ -1479,7 +1478,7 @@ class BenchmarkApp {
                 ` : grad.groups.map(g => `
                   <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
                     <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">${g.name}</td>
-                    <td style="padding: 0.6rem 0.8rem; color: #4FB3A9;">${JSON.stringify(g.shape)}</td>
+                    <td style="padding: 0.6rem 0.8rem; color: #4FB3A9;">${g.size.toLocaleString()}</td>
                     <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">${g.maxCpuGrad.toExponential(3)}</td>
                     <td style="padding: 0.6rem 0.8rem; color: ${g.passed ? '#6BBF7A' : '#D9564A'}; font-weight: 700;">
                       ${g.relError.toExponential(3)} ${g.passed ? '✓' : '✗'}
