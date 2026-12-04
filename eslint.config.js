@@ -8,7 +8,13 @@ export default [
       'Assets/**',
       'ProjectSettings/**',
       'web/**',
-      'packages/manifest.json'
+      'legacy/**',
+      'scratch/**',
+      '.agents/**',
+      'packages/manifest.json',
+      'packages/game-core/src/data/shakespeareCorpus.ts',
+      'packages/game-core/src/data/prideAndPrejudiceCorpus.ts',
+      'packages/ml-core/src/generatedResults.ts'
     ]
   },
   {
