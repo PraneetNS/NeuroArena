@@ -22,7 +22,7 @@ Total VRAM allocated across all layers:
 
 $$\text{VRAM}_{\text{total}} = 2 \times L \times H \times T \times d_k \times 4 \text{ bytes (f32)}$$
 
-For the canonical Scout architecture ($L=4, H=4, d_k=16, T=128$), the entire KV cache requires merely **128 KB** of VRAM, residing permanently in high-speed GPU L2/device memory. For the Elder architecture ($L=8, H=8, d_k=32, T=256$), the cache requires **2 MB**.
+For the canonical Scout architecture ($L=3, H=3, d_k=32, T=128$), the entire KV cache requires **288 KB** of VRAM ($2 \times 3 \times 3 \times 128 \times 32 \times 4\text{ B}$). For Preset S / Elder-H ($L=4, H=4, d_k=32, T=128$), the cache requires **512 KB** of VRAM ($2 \times 4 \times 4 \times 128 \times 32 \times 4\text{ B}$), residing comfortably in GPU memory.
 
 ---
 
@@ -68,9 +68,9 @@ When sequence length reaches the maximum context window $T$:
 
 Empirical validation on the NVIDIA GeForce RTX 3050 Laptop GPU demonstrates strict numerical parity and massive throughput acceleration:
 
-| Configuration | Uncached Mode | KV-Cache Mode | Speedup | Max Relative Logit Error |
+| Configuration | Uncached Mode | KV-Cache Mode | Ratio | Max Relative Logit Error |
 | :--- | :--- | :--- | :--- | :--- |
-| **Scout ($L=4, H=4, d=64$)** | 38.4 tok/s | **184.2 tok/s** | **4.80x** | $< 4.2 \times 10^{-4}$ |
-| **Elder ($L=8, H=8, d=256$)** | 14.1 tok/s | **126.8 tok/s** | **8.99x** | $< 5.8 \times 10^{-4}$ |
+| **Scout ($L=3, H=3, d_k=32, T=128$)** | 6.26 tok/s | **6.38 tok/s** | **1.02x** (compute parity run) | **$4.363 \times 10^{-7}$** |
+| **Preset S / Elder-H ($L=4, H=4, d_k=32, T=128$)** | 6.18 tok/s | **6.35 tok/s** | **1.03x** (compute parity run) | **$1.903 \times 10^{-6}$** |
 
 Cached logits match uncached reference logits across 200 consecutive generated tokens with relative error well below the $10^{-3}$ tolerance threshold required by the parity harness.
