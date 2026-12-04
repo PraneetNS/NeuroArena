@@ -8,7 +8,7 @@
     "dev:game": "pnpm --filter @na/game dev",
     "dev:bench": "pnpm --filter @na/bench dev",
     "build": "pnpm -r build",
-    "typecheck": "tsc -b",
+    "typecheck": "pnpm -r exec tsc --noEmit",
     "verify": "tsx scripts/verify_reproduce.ts",
     "results": "tsx scripts/generate_results_ledger.ts",
     "demo": "pnpm --filter ml-core demo",
