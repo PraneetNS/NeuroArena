@@ -68,7 +68,7 @@ export class CampAudio {
 
     // Master bus
     this.masterGain = ctx.createGain();
-    this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.65, ctx.currentTime);
+    this.masterGain.gain.setValueAtTime(this.clampGain(this.isMuted ? 0 : 0.65), ctx.currentTime);
     this.masterGain.connect(ctx.destination);
 
     this.startAmbience(ctx);
@@ -131,7 +131,7 @@ export class CampAudio {
   public setMuted(muted: boolean): void {
     this.isMuted = muted;
     if (this.ctx && this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.65, this.ctx.currentTime, 0.1);
+      this.masterGain.gain.setTargetAtTime(this.clampGain(muted ? 0 : 0.65), this.ctx.currentTime, 0.1);
     }
   }
 
@@ -174,7 +174,7 @@ export class CampAudio {
 
     const windFilter = ctx.createBiquadFilter();
     windFilter.type = 'lowpass';
-    windFilter.frequency.setValueAtTime(160, ctx.currentTime);
+    windFilter.frequency.setValueAtTime(this.clampFrequency(160), ctx.currentTime);
 
     windNoise.connect(windFilter);
     windFilter.connect(this.ambienceGain);
@@ -195,13 +195,13 @@ export class CampAudio {
     const gain = ctx.createGain();
 
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(4600 + Math.random() * 200, now);
+    osc.frequency.setValueAtTime(this.clampFrequency(4600 + Math.random() * 200), now);
 
     // Fast triple-chirp envelope
     gain.gain.setValueAtTime(0, now);
     for (let i = 0; i < 3; i++) {
       const t = now + i * 0.06;
-      gain.gain.setValueAtTime(0.025, t);
+      gain.gain.setValueAtTime(this.clampGain(0.025), t);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
     }
 
@@ -264,13 +264,13 @@ export class CampAudio {
 
     // High frequency micro snap
     osc.type = Math.random() > 0.4 ? 'square' : 'triangle';
-    osc.frequency.setValueAtTime(1200 + Math.random() * 2800, now);
-    osc.frequency.exponentialRampToValueAtTime(180, now + 0.025);
+    osc.frequency.setValueAtTime(this.clampFrequency(1200 + Math.random() * 2800), now);
+    osc.frequency.exponentialRampToValueAtTime(this.clampFrequency(180), now + 0.025);
 
     filter.type = 'highpass';
-    filter.frequency.setValueAtTime(800, now);
+    filter.frequency.setValueAtTime(this.clampFrequency(800), now);
 
-    const popVol = 0.04 + Math.random() * 0.08;
+    const popVol = this.clampGain(0.04 + Math.random() * 0.08);
     gain.gain.setValueAtTime(popVol, now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
 
@@ -297,12 +297,12 @@ export class CampAudio {
       const osc = ctx.createOscillator();
       const detune = (idx - 1.5) * 4.2;
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      osc.frequency.setValueAtTime(this.clampFrequency(freq), ctx.currentTime);
       osc.detune.setValueAtTime(detune, ctx.currentTime);
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(450, ctx.currentTime);
+      filter.frequency.setValueAtTime(this.clampFrequency(450), ctx.currentTime);
 
       osc.connect(filter);
       filter.connect(this.padGain!);
@@ -347,10 +347,10 @@ export class CampAudio {
         const gain = ctx.createGain();
 
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.42);
+        osc.frequency.setValueAtTime(this.clampFrequency(freq), now + idx * 0.42);
 
         gain.gain.setValueAtTime(0.0001, now + idx * 0.42);
-        gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.42 + 0.08);
+        gain.gain.linearRampToValueAtTime(this.clampGain(0.12), now + idx * 0.42 + 0.08);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.42 + 1.2);
 
         osc.connect(gain);
@@ -382,10 +382,10 @@ export class CampAudio {
       const gain = ctx.createGain();
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+      osc.frequency.setValueAtTime(this.clampFrequency(freq), now + idx * 0.07);
 
       gain.gain.setValueAtTime(0.0001, now + idx * 0.07);
-      gain.gain.linearRampToValueAtTime(0.18, now + idx * 0.07 + 0.04);
+      gain.gain.linearRampToValueAtTime(this.clampGain(0.18), now + idx * 0.07 + 0.04);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 2.4);
 
       osc.connect(gain);
