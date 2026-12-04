@@ -92,15 +92,16 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
               manifest: {
                 magic: 'NACP',
                 version: 1,
-                name: 'The Elder (Preset S)',
+                name: 'The Elder (Preset S Fallback)',
                 preset: 'S',
                 totalParams: fallbackModel.totalParams,
                 config: fallbackModel.config,
                 step: 12000,
-                trainLoss: 2.1159,
-                valLoss: 2.5959,
+                trainLoss: 2.661013,
+                valLoss: 3.159841,
                 tokensSeen: 24576000,
-                trainedAt: '2026-11-08'
+                trainedAt: '2026-12-01T14:21:01.972Z',
+                splitId: 'shakespeare-4play-v2'
               },
               weights: new Float32Array(fallbackModel.params),
               model: fallbackModel
