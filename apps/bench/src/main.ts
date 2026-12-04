@@ -1208,13 +1208,13 @@ class BenchmarkApp {
         <div style="background: rgba(21, 26, 33, 0.6); padding: 1.4rem; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.05); display: flex; flex-direction: column; gap: 1.2rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255, 255, 255, 0.06); padding-bottom: 0.8rem;">
             <div>
-              <div style="font-size: 1rem; font-weight: 700; color: #E8E4DA;">Jane Austen Domain Adaptation & Replay Regularization (Elder-H)</div>
+              <div style="font-size: 1rem; font-weight: 700; color: #E8E4DA;">Jane Austen Domain Adaptation &amp; Replay Regularization (Canonical Elder-H)</div>
               <div style="font-size: 0.8rem; color: #9AA3AE; margin-top: 0.2rem;">
-                Continuous domain transfer from Shakespeare to Pride & Prejudice (250,839 tuning tokens; 45,841 held-out tokens)
+                Continuous domain transfer from canonical Shakespeare (shakespeare-4play-v2) to Pride &amp; Prejudice (238,890 tuning tokens; 43,560 held-out tokens)
               </div>
             </div>
             <div style="font-family: var(--font-mono); font-size: 0.8rem; color: #4FB3A9;">
-              Untuned Austen Base: <strong>4.690 nats</strong> | Shake Val: <strong>2.500 nats</strong>
+              Untuned Austen Base: <strong>3.6607 nats</strong> | Shake Gen VAL: <strong>3.1177 nats</strong>
             </div>
           </div>
 
@@ -1222,27 +1222,27 @@ class BenchmarkApp {
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.8rem;">
             <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid #2A333F; border-radius: 4px; padding: 0.7rem;">
               <div style="font-size: 0.72rem; color: #9AA3AE; text-transform: uppercase;">Untuned Elder-H</div>
-              <div style="font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700; color: #E8A33D; margin-top: 2px;">4.6897 nats</div>
-              <div style="font-size: 0.7rem; color: #9AA3AE;">2.384 nats/char (Domain gap)</div>
+              <div style="font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700; color: #E8A33D; margin-top: 2px;">3.6607 nats</div>
+              <div style="font-size: 0.7rem; color: #9AA3AE;">1.4895 nats/char (Domain gap)</div>
             </div>
             <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid #2A333F; border-radius: 4px; padding: 0.7rem;">
-              <div style="font-size: 0.72rem; color: #9AA3AE; text-transform: uppercase;">Austen Bigram Baseline</div>
-              <div style="font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700; color: #4FB3A9; margin-top: 2px;">3.5543 nats</div>
-              <div style="font-size: 0.7rem; color: #9AA3AE;">1.491 nats/char (In-domain)</div>
+              <div style="font-size: 0.72rem; color: #9AA3AE; text-transform: uppercase;">Canonical Shake GenVAL</div>
+              <div style="font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700; color: #4FB3A9; margin-top: 2px;">3.1177 nats</div>
+              <div style="font-size: 0.7rem; color: #9AA3AE;">20-batch eval (Full VAL: 3.1598)</div>
             </div>
             <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid #2A333F; border-radius: 4px; padding: 0.7rem;">
-              <div style="font-size: 0.72rem; color: #9AA3AE; text-transform: uppercase;">Austen Trigram Baseline</div>
-              <div style="font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700; color: #4FB3A9; margin-top: 2px;">3.7413 nats</div>
-              <div style="font-size: 0.7rem; color: #9AA3AE;">1.570 nats/char (In-domain)</div>
+              <div style="font-size: 0.72rem; color: #9AA3AE; text-transform: uppercase;">Adapted (100s, 25% Replay)</div>
+              <div style="font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700; color: #4FB3A9; margin-top: 2px;">3.0445 nats</div>
+              <div style="font-size: 0.7rem; color: #9AA3AE;">1.2388 nats/char (+0.0923 drift)</div>
             </div>
             <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid #2A333F; border-radius: 4px; padding: 0.7rem;">
               <div style="font-size: 0.72rem; color: #9AA3AE; text-transform: uppercase;">Vocabulary Fragmentation</div>
               <div style="font-family: var(--font-mono); font-size: 1.1rem; font-weight: 700; color: #D9564A; margin-top: 2px;">17.47%</div>
-              <div style="font-size: 0.7rem; color: #9AA3AE;">21,504 words split into ≥4 tokens</div>
+              <div style="font-size: 0.7rem; color: #9AA3AE;">21,504 words split into &ge;4 tokens</div>
             </div>
           </div>
 
-          <!-- Pareto Frontier Sweep Table -->
+          <!-- 6-Cell Replay & Step Sweep Table -->
           <div style="overflow-x: auto;">
             <table style="width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 0.82rem;">
               <thead>
@@ -1254,69 +1254,69 @@ class BenchmarkApp {
                   <th style="padding: 0.6rem 0.8rem;">AUSTEN HELD-OUT</th>
                   <th style="padding: 0.6rem 0.8rem;">SHAKESPEARE VAL</th>
                   <th style="padding: 0.6rem 0.8rem;">FORGETTING DRIFT</th>
-                  <th style="padding: 0.6rem 0.8rem;">PARETO STATUS</th>
+                  <th style="padding: 0.6rem 0.8rem;">GATE (&le; +0.10)</th>
                 </tr>
               </thead>
               <tbody>
                 <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04); background: rgba(79, 179, 169, 0.08);">
-                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #4FB3A9;">ADAPTED-25 (CHOSEN)</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">1e-4</td>
+                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #4FB3A9;">ADAPTED-25 (SHIPPED)</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3e-4</td>
                   <td style="padding: 0.6rem 0.8rem; color: #4FB3A9; font-weight: 700;">25% Replay</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">2,975</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9; font-weight: 700;">2.4710 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3.3057 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9; font-weight: 700;">+0.1418 nats (≤0.15)</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9; font-weight: 700;">★ Pareto Best Gain</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">100</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9; font-weight: 700;">3.0445 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3.2100 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9; font-weight: 700;">+0.0923 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9; font-weight: 700;">PASS</td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
-                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">ADAPTED-50 (CONSERVATIVE)</td>
+                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">ADAPTED-25 (300 STEPS)</td>
                   <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3e-4</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9;">50% Replay</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">3,000</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9;">2.5066 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3.2711 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9;">+0.1071 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">🛡 Conservative Safe</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9;">25% Replay</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">300</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9;">2.8744 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3.2471 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">+0.1293 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">FAIL (+0.029 over)</td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
-                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">ADAPTED-0 (NO REPLAY)</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">1e-4</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">0% Replay</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">3,000</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">2.6105 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">4.3188 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">+1.1549 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">⚠ Severe Forgetting</td>
+                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">ADAPTED-25 (1,000 STEPS)</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3e-4</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9;">25% Replay</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">1,000</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #4FB3A9;">2.7296 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3.2913 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">+0.1736 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">FAIL (+0.074 over)</td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
-                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">HIGH-LR (NO REPLAY)</td>
+                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">NO REPLAY (100 STEPS)</td>
                   <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3e-4</td>
                   <td style="padding: 0.6rem 0.8rem; color: #D9564A;">0% Replay</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">3,000</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">2.5542 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">5.0321 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">+1.8682 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">⚠ General Collapse</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">100</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">2.9804 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">3.4123 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">+0.2946 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">Forgetting</td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
-                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">AGGRESSIVE (NO REPLAY)</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">1e-3</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">0% Replay</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">3,000</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">2.8210 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">5.9340 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">+2.7701 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">⚠ Total Amnesia</td>
-                </tr>
-                <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
-                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">FROM-SCRATCH CONTROL</td>
+                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">NO REPLAY (300 STEPS)</td>
                   <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3e-4</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">0% (Austen Only)</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">3,000</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">3.2683 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">6.6801 nats</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">N/A (Untrained)</td>
-                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">Pretraining Gain: +0.797</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">0% Replay</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">300</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">2.8146 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">3.6249 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">+0.5072 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">Forgetting</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
+                  <td style="padding: 0.6rem 0.8rem; font-weight: 700; color: #E8E4DA;">NO REPLAY (1,000 STEPS)</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8E4DA;">3e-4</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">0% Replay</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #9AA3AE;">1,000</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #E8A33D;">2.6915 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">3.9871 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A; font-weight: 700;">+0.8693 nats</td>
+                  <td style="padding: 0.6rem 0.8rem; color: #D9564A;">Severe Forgetting</td>
                 </tr>
               </tbody>
             </table>
@@ -1325,39 +1325,39 @@ class BenchmarkApp {
           <!-- Free-Run Evaluation & Style Shift Rate -->
           <div style="margin-top: 1.2rem; border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: 1.0rem;">
             <div style="font-size: 0.92rem; font-weight: 700; color: #E8E4DA; margin-bottom: 0.3rem;">
-              Generative Style Shift & Objective Entity Rates (200 generations, T=0.8)
+              Generative Style Shift &amp; Entity Rates (200 generations/model, T=0.8, 64 new tokens)
             </div>
             <div style="font-size: 0.78rem; color: #9AA3AE; margin-bottom: 0.8rem;">
-              Measuring empirical transition from theatrical verse tags to 19th-century Regency domestic entities with 95% Wilson confidence intervals
+              Measuring transition from Shakespearean speaker tags to Austen character entities with 95% Wilson confidence intervals
             </div>
             <div style="overflow-x: auto;">
               <table style="width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 0.80rem;">
                 <thead>
                   <tr style="border-bottom: 1px solid #2A333F; color: #9AA3AE; text-align: left; background: rgba(0, 0, 0, 0.2);">
                     <th style="padding: 0.5rem 0.7rem;">MODEL VARIANT</th>
-                    <th style="padding: 0.5rem 0.7rem;">AUSTEN CHARACTER NAMES</th>
+                    <th style="padding: 0.5rem 0.7rem;">GENS W/ AUSTEN NAME</th>
                     <th style="padding: 0.5rem 0.7rem;">95% WILSON CI</th>
-                    <th style="padding: 0.5rem 0.7rem;">THEATRICAL SPEAKER TAGS</th>
+                    <th style="padding: 0.5rem 0.7rem;">GENS W/ SHK SPEAKER TAG</th>
                     <th style="padding: 0.5rem 0.7rem;">95% WILSON CI</th>
-                    <th style="padding: 0.5rem 0.7rem;">VERBATIM 20-TOK MEMORIZATION</th>
+                    <th style="padding: 0.5rem 0.7rem;">20-TOK VERBATIM WINDOWS</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
-                    <td style="padding: 0.5rem 0.7rem; font-weight: 700; color: #E8E4DA;">Base Elder-H (Shakespeare)</td>
+                    <td style="padding: 0.5rem 0.7rem; font-weight: 700; color: #E8E4DA;">Base Clean Elder-H</td>
                     <td style="padding: 0.5rem 0.7rem; color: #9AA3AE;">0 / 200 (0.0%)</td>
-                    <td style="padding: 0.5rem 0.7rem; color: #9AA3AE;">[0.00%, 1.88%]</td>
-                    <td style="padding: 0.5rem 0.7rem; color: #D9564A; font-weight: 700;">45 / 243 (18.5%)</td>
-                    <td style="padding: 0.5rem 0.7rem; color: #D9564A;">[13.73%, 24.46%]</td>
-                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9;">0 / 200 (0.0%)</td>
+                    <td style="padding: 0.5rem 0.7rem; color: #9AA3AE;">[0.0%, 1.9%]</td>
+                    <td style="padding: 0.5rem 0.7rem; color: #D9564A; font-weight: 700;">150 / 200 (75.0%)</td>
+                    <td style="padding: 0.5rem 0.7rem; color: #D9564A;">[68.6%, 80.5%]</td>
+                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9;">0 / 9,000 (0.0%)</td>
                   </tr>
                   <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04); background: rgba(79, 179, 169, 0.08);">
-                    <td style="padding: 0.5rem 0.7rem; font-weight: 700; color: #4FB3A9;">Adapted Elder-H (25% Replay)</td>
-                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9; font-weight: 700;">50 / 244 (20.5%)</td>
-                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9;">[15.49%, 26.63%]</td>
-                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9;">1 / 200 (0.5%)</td>
-                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9;">[0.09%, 2.78%]</td>
-                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9; font-weight: 700;">0 / 200 (0.0%)</td>
+                    <td style="padding: 0.5rem 0.7rem; font-weight: 700; color: #4FB3A9;">Adapted Austen (100s, 25%)</td>
+                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9; font-weight: 700;">43 / 200 (21.5%)</td>
+                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9;">[16.4%, 27.7%]</td>
+                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9;">33 / 200 (16.5%)</td>
+                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9;">[12.0%, 22.3%]</td>
+                    <td style="padding: 0.5rem 0.7rem; color: #4FB3A9; font-weight: 700;">0 / 9,000 (0.0%)</td>
                   </tr>
                 </tbody>
               </table>
