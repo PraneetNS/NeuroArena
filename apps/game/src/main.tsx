@@ -67,7 +67,7 @@ export const AppRoot: React.FC = () => {
       setLoadProgress(85);
       setLoadStepLabel('Mounting Shard Vault, Audio & Companion Drone...');
 
-      const gameInstance = await initApp();
+      await initApp();
 
       setLoadProgress(100);
       setLoadStepLabel('Entering World...');

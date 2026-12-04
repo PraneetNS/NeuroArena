@@ -5,7 +5,7 @@
  * and prevents raw stack traces from exposing confusing internals to players.
  */
 
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { Component, ErrorInfo, ReactNode } from 'react';
 
 export interface ErrorBoundaryProps {
   children: ReactNode;

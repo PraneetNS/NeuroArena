@@ -40,7 +40,6 @@ import {
   Workbench,
   CampOverlay,
   RealRuntime,
-  ComputeGraph,
   LumenSubtitles,
   CodexModal,
   ObservatoryModal,
@@ -57,7 +56,7 @@ import {
 } from './capability.js';
 import { TerrainStatsOverlay } from './statsOverlay.js';
 import { EnvironmentDebugPanel } from './environmentDebugPanel.js';
-import { VaultManager, Shard, TutorialDirector, TutorialBot, TutorialStepId, CodexConceptId, KEYMAP, formatLumenDialogue } from '@na/game-core';
+import { VaultManager, Shard, TutorialDirector, TutorialBot, TutorialStepId, CodexConceptId, KEYMAP, DEFAULT_LENS_RULES } from '@na/game-core';
 import { ShardWorld, ShardInteractionState } from './shardWorld.js';
 import { ShardHUD } from './shardHUD.js';
 
@@ -174,7 +173,16 @@ export class NeuroArenaGame {
     holdProgress: 0,
     isHolding: false,
     scanResult: null,
-    isScanMode: false
+    isScanMode: false,
+    isSweeping: false,
+    sweepProgress: 0,
+    sweepDuration: 1.0,
+    sweepCooldown: 0,
+    sweepCandidatesCount: 0,
+    activeRule: DEFAULT_LENS_RULES[0],
+    allRules: [...DEFAULT_LENS_RULES],
+    lastSweepSummary: null,
+    selectedToolId: 'sweep_net'
   };
 
   private hud: HUD;
@@ -940,7 +948,7 @@ export class NeuroArenaGame {
   }
 
   private awakenCompanion(trainedModel: TinyGPT): void {
-    this.companion.awaken();
+    this.companion.awaken(this.player.position);
     this.chatModal.setModel(trainedModel);
     this.audio.playCompanionAwaken();
     this.questStep = 4;
@@ -1026,8 +1034,8 @@ export class NeuroArenaGame {
       React.createElement(ObservatoryModal, {
         isOpen: true,
         onClose: () => this.closeObservatory(),
-        customModel: customModel || this.activeRuntime?.model || null,
-        bpeTokenizer: this.activeRuntime?.bpe || null
+        customModel: customModel || null,
+        bpeTokenizer: this.shippedBpe || this.activeRuntime?.tokenizer || null
       })
     );
   }
@@ -1303,15 +1311,25 @@ export class NeuroArenaGame {
 
     this.campOverlayRoot.render(
       React.createElement(CampOverlay, {
+        cameraMode: this.campScene.cameraMode,
+        fpsSetting: this.campScene.fpsSetting,
+        isMuted: this.campScene.audio.getIsMuted(),
         throttleState: this.campScene.getThrottleState(),
-        latestStats: this.latestStepStats,
-        latestSample: this.latestSample,
-        findings: this.campScene.mentorsNotes?.findings || [],
+        step: this.latestStepStats?.step,
+        maxSteps: this.latestStepStats?.maxSteps,
+        trainLoss: this.latestStepStats?.trainLoss,
+        valLoss: this.latestStepStats?.valLoss,
+        finalSample: this.latestSample || undefined,
+        findings: this.campScene.mentorsNotes?.getFindings() || [],
         isCompleted: this.isTrainingCompleted,
         onReturnToWorld: () => this.exitCamp(),
         onChangeCameraMode: (mode: CameraMode) => this.campScene?.setCameraMode(mode),
-        onChangeFpsTarget: (target: FpsTargetSetting) => this.campScene?.setFpsTarget(target),
-        onToggleMute: (mute: boolean) => this.campScene?.audio.setMuted(mute),
+        onChangeFpsSetting: (target: FpsTargetSetting) => this.campScene?.setFpsTarget(target),
+        onToggleMute: () => {
+          if (this.campScene?.audio) {
+            this.campScene.audio.setMuted(!this.campScene.audio.getIsMuted());
+          }
+        },
         onOpenOracle: () => this.toggleOracle(true),
         onOpenAutopsy: () => {
           this.exitCamp();
@@ -1424,7 +1442,7 @@ export class NeuroArenaGame {
     } else if (screenId === 'workbench') {
       this.openWorkbench();
     } else if (screenId === 'camp') {
-      this.enterCamp(new RealRuntime(this.vaultManager), null);
+      this.enterCamp(new RealRuntime({ vaultManager: this.vaultManager }), null);
     } else if (screenId === 'codex') {
       this.toggleCodex(true, 'attention');
     } else if (screenId === 'observatory') {
@@ -1479,7 +1497,7 @@ export class NeuroArenaGame {
     model: any;
     tokenizer: any;
   }> {
-    if (this.oracleKvModel && this.oracleTokenizer) {
+    if (this.isOraclePrewarmed && this.oracleKvModel && this.oracleTokenizer) {
       return { model: this.oracleKvModel, tokenizer: this.oracleTokenizer };
     }
     const ctx = await mlCore.GpuContext.create();
@@ -1593,14 +1611,14 @@ export class NeuroArenaGame {
         charsPerTokenVal: mlCore.CORPUS_PROVENANCE.charsPerToken.val,
         unigramLoss: liveUnigramLoss,
         onBeatBigramGate: (valLoss: number) => {
-          this.audio.playCheckpointUnlocked();
+          this.audio.playTrainingSuccess();
           this.director.handleEvent({
             type: 'loom_bigram_beaten',
             payload: { valLoss, bigramLoss: valLoss, unigramLoss: liveUnigramLoss, tokenizerId: mlCore.SHIPPED_TOKENIZER_ID }
           });
         },
         onTrigramFrayed: (unseenContext: string) => {
-          this.audio.playAnomalyDetect();
+          this.audio.playErrorHum();
           this.director.handleEvent({
             type: 'loom_context_frayed',
             payload: { frayed: true, unseenContext, order: 3 }
@@ -1974,10 +1992,16 @@ export function initApp() {
           const renderOverlay = () => {
             if (!overlayRoot || !campScene) return;
             overlayRoot.render(React.createElement(CampOverlay, {
+              cameraMode: campScene.cameraMode,
+              fpsSetting: campScene.fpsSetting,
+              isMuted: campScene.audio.getIsMuted(),
               throttleState: campScene.getThrottleState(),
-              latestStats,
-              latestSample,
-              findings: campScene.mentorsNotes?.findings || [],
+              step: latestStats?.step,
+              maxSteps: latestStats?.maxSteps,
+              trainLoss: latestStats?.trainLoss,
+              valLoss: latestStats?.valLoss,
+              finalSample: latestSample || undefined,
+              findings: campScene.mentorsNotes?.getFindings() || [],
               isCompleted,
               onReturnToWorld: () => {
                 isCampActive = false;
@@ -1987,8 +2011,12 @@ export function initApp() {
                 uiContainer.style.display = 'block';
               },
               onChangeCameraMode: (m: CameraMode) => campScene?.setCameraMode(m),
-              onChangeFpsTarget: (t: FpsTargetSetting) => campScene?.setFpsTarget(t),
-              onToggleMute: (mu: boolean) => campScene?.audio.setMuted(mu),
+              onChangeFpsSetting: (t: FpsTargetSetting) => campScene?.setFpsTarget(t),
+              onToggleMute: () => {
+                if (campScene?.audio) {
+                  campScene.audio.setMuted(!campScene.audio.getIsMuted());
+                }
+              },
               onOpenAutopsy: () => {
                 isCampActive = false;
                 campScene?.audio.stop();

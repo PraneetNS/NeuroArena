@@ -38,7 +38,7 @@ export interface CapabilityGateProps {
 
 export const CapabilityGate: React.FC<CapabilityGateProps> = ({
   onLaunchGame,
-  onOpenCodexOnly,
+  onOpenCodexOnly: _onOpenCodexOnly,
   onOpenDiagnostics
 }) => {
   const [audit, setAudit] = useState<CapabilityAudit | null>(null);
