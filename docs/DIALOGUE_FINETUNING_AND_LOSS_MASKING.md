@@ -2,7 +2,10 @@
 
 ## 1. Zero-Leakage Dataset Partitioning
 
-To ensure scientific integrity during speaker character specialization, dialogue turns are extracted strictly from the pre-training **TRAIN partition** of `shakespeare.txt` (the first 90.73% of the corpus). The remaining 9.27% is strictly reserved for general validation loss evaluation and is never exposed to dialogue parsing.
+> [!NOTE]
+> The measurements below reflect the early `90.73% / 9.27%` line-split Elder-H checkpoint (`2.5035` Gen VAL) from v5.0.0; see [`docs/R1D_PROVENANCE_LEDGER.md`](file:///d:/NeuroArena/docs/R1D_PROVENANCE_LEDGER.md) and [`docs/SPEAKER_DIVERGENCE_AND_STYLE_METRICS.md`](file:///d:/NeuroArena/docs/SPEAKER_DIVERGENCE_AND_STYLE_METRICS.md) Section 5–6 for the canonical zero-overlap `shakespeare-4play-v2` split (`3.1598` Gen VAL) and R1k Austen results.
+
+To ensure zero contamination against validation during speaker character specialization, dialogue turns are extracted strictly from the pre-training **TRAIN partition** (`shakespeare-4play-v2` in current builds; earlier 90.73% line split in v5.0.0 benchmarks below).
 
 ### Structural Holdout Scheme (No In-Scene Leakage)
 Instead of uniform random turn splitting (which creates high overlap of thematic motifs and adjacent dialogue cues), entire acts or entire plays are held out structurally:
