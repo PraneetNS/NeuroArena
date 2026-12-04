@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added & Fixed (R1j–R1k Provenance, Type Safety & Engine Hardening)
+- **Canonical Zero-Overlap Split & Clean Elder-H (`shakespeare-4play-v2`)**: Unified all scripts, trainers, and evaluators onto a single canonical 4-play held-out General VAL split (214,980 tokens, `8e0580fd...`) with `0.0000%` 32-gram overlap against Canonical TRAIN (2,080,093 tokens); retrained 12k Preset S Elder-H (`valLoss: 3.159841`, `trainLoss: 2.661013`) and surfaced NACP binary manifest provenance directly in `OracleModal`.
+- **Cryptographic Log Chain & Live Reproduction Guard (`packages/ml-core/src/logChain.ts`, `scripts/generate_results_ledger.ts`)**: Added synchronous FIPS 180-4 rolling SHA-256 hash chaining (`commit`, `configHash`, `prevHash`, `lineHash`) and `type: "footer"` seals across `trainer.worker.ts` and Beat 5 runners, enforced by Guard 12 and `pnpm results --reproduce 2` (tolerance `<= 0.03` nats/tok).
+- **Strict Workspace TypeScript & Runtime Fixes**: Enabled passing `pnpm typecheck` (`pnpm -r exec tsc --noEmit`) across all 6 workspace packages/apps (`CampAudio` param clamping, `CampOverlayProps` alignment, `SoundEngine` callback fixes, `ShardWorld.nonAlphabeticRatio` scan heatmap key fix, and `FullParityReport` / `ParamGroupGradResult` fixes in `@na/bench`).
+- **Deferred Corpus Loading & UI Data Alignment**: Decoupled `/data/train_corpus_canonical.txt` behind `loadShippedBrowserAssets()` so Fast 4G cold-cache first harvestable page loads at `7.81 s`, and updated Codex & Benchmark Austen tables to R1j/R1k canonical measurements.
+
 ## [5.0.0] - 2026-11-23
 
 ### Added
