@@ -39,8 +39,7 @@ import {
   Shard,
   computeLensSignals,
   computeDatasetFingerprint,
-  SHAKESPEARE_TRAIN_TEXT,
-  VALIDATION_CORPUS_TEXT
+  SHAKESPEARE_TRAIN_TEXT
 } from '@na/game-core';
 
 import {
