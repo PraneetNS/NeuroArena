@@ -1108,32 +1108,32 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {currentEntry.id === 'fine_tuning' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
                   <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
-                    Empirical held-out cross-entropy plunge on <em>Pride and Prejudice</em> (Ch. 53–61):
+                    Canonical R1j held-out cross-entropy drop on <em>Pride and Prejudice</em> (Ch. 53–61, <code>shakespeare-4play-v2</code>):
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--na-space-3)' }}>
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
                       <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Untuned Base Elder-H</div>
                       <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-danger)', fontWeight: 700, marginTop: '4px' }}>
-                        4.690 <span style={{ fontSize: '11px' }}>nats</span>
+                        3.661 <span style={{ fontSize: '11px' }}>nats</span>
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px' }}>Below Bigram baseline (3.554)</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px' }}>Shakespeare Gen VAL: 3.118</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent)' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-accent)', textTransform: 'uppercase' }}>Adapted (3,000 Steps)</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-accent)', textTransform: 'uppercase' }}>Adapted (100 Steps, 25%)</div>
                       <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 700, marginTop: '4px' }}>
-                        2.475 <span style={{ fontSize: '11px' }}>nats</span>
+                        3.045 <span style={{ fontSize: '11px' }}>nats</span>
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)', marginTop: '4px' }}>+2.214 nats adaptation gain</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)', marginTop: '4px' }}>+0.616 nats adaptation gain</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Shakespeare General Val</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Shakespeare Gen Val</div>
                       <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 700, marginTop: '4px' }}>
-                        3.306 <span style={{ fontSize: '11px' }}>nats</span>
+                        3.210 <span style={{ fontSize: '11px' }}>nats</span>
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px' }}>Rise bounded to +0.142 (≤ 0.15)</div>
+                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px' }}>Rise bounded to +0.092 (≤ 0.10)</div>
                     </div>
                   </div>
                 </div>
@@ -1143,14 +1143,14 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {currentEntry.id === 'replay_buffer' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
                   <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
-                    Impact of Shakespeare pretraining replay fraction on pretraining retention:
+                    Impact of Canonical TRAIN replay at LR = 3e-4 (measured worker JSONL logs):
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {[
-                      { mix: '0% Replay (Pure Austen)', shakeVal: '4.319', drift: '+1.155 nats', color: 'var(--na-danger)', status: 'Catastrophic Forgetting' },
-                      { mix: '25% Shakespeare Replay', shakeVal: '3.306', drift: '+0.142 nats', color: 'var(--na-accent-cool)', status: 'Bounded Under Budget' },
-                      { mix: '50% Shakespeare Replay', shakeVal: '3.245', drift: '+0.081 nats', color: 'var(--na-accent)', status: 'High Pretraining Retention' }
+                      { mix: '0% Replay (1,000 steps)', shakeVal: '3.987', drift: '+0.869 nats', color: 'var(--na-danger)', status: 'Catastrophic Forgetting' },
+                      { mix: '0% Replay (100 steps)', shakeVal: '3.412', drift: '+0.295 nats', color: 'var(--na-danger)', status: 'Exceeds ≤ 0.10 Drift Gate' },
+                      { mix: '25% Shakespeare Replay (100 steps)', shakeVal: '3.210', drift: '+0.092 nats', color: 'var(--na-accent)', status: 'PASS (Bounded ≤ 0.10)' }
                     ].map((row, idx) => (
                       <div key={idx} style={{ padding: '10px 12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div>
@@ -1171,15 +1171,15 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {currentEntry.id === 'catastrophic_forgetting' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
                   <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
-                    Validation loss divergence over 3,000 steps without replay regularization (LR = 1e-4, 0% replay):
+                    Validation loss divergence over 1,000 steps without replay regularization (LR = 3e-4, 0% replay):
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {[
-                      { step: 100, austen: 3.232, shake: 3.453, drift: '+0.289' },
-                      { step: 300, austen: 2.759, shake: 3.703, drift: '+0.539' },
-                      { step: 1000, austen: 2.551, shake: 3.982, drift: '+0.818' },
-                      { step: 3000, austen: 2.446, shake: 4.319, drift: '+1.155' }
+                      { step: 0, austen: 3.661, shake: 3.118, drift: '+0.000' },
+                      { step: 100, austen: 2.980, shake: 3.412, drift: '+0.295' },
+                      { step: 300, austen: 2.815, shake: 3.625, drift: '+0.507' },
+                      { step: 1000, austen: 2.692, shake: 3.987, drift: '+0.869' }
                     ].map((row, idx) => (
                       <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 10px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
                         <span style={{ width: '70px', color: 'var(--na-muted)' }}>Step {row.step}</span>
