@@ -814,6 +814,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       </div>
                     </div>
                   </div>
+                  <div style={{ marginTop: '10px', padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', border: '1px solid var(--na-line)', fontSize: '11px', color: 'var(--na-text-secondary)', lineHeight: 1.5 }}>
+                    <strong style={{ color: 'var(--na-text)' }}>Leakage Check (General VAL vs Unseen Units):</strong> Contaminating 20% of a 200-page test vault with <code>leaked_val</code> drops General VAL from <strong>4.2060</strong> to <strong>3.8338</strong> (&minus;0.3722), while on the 41,929-token <strong>unseen units</strong> probe (<strong>Hamlet Act V</strong>, <strong>The Merchant of Venice Act IV</strong>, <strong>Othello Act V</strong>, <strong>The Tempest Act V</strong> — held out only from the test vaults) loss stays flat (<strong>4.2379 &rarr; 4.2257</strong>).
+                  </div>
                 </div>
               )}
 

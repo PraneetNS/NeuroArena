@@ -123,9 +123,9 @@ The provenance generator (`pnpm results`) validates all candidate training logs 
 ## 7. Measured Leak Lesson & Fast 4G Cold-Cache Load Evidence (R1k)
 
 ### Train/Val Leak Lesson (Scout 1,500 Steps, 3 Seeds: 42, 101, 202)
-Built through `ShardGenerator` (200 pages, ~202k tokens) comparing Clean (`0` `leaked_val`) vs 20%-Leaked (`40/200` pages replaced by `leaked_val` from General VAL), evaluated on General VAL (`214,980` tok) and a verified 0.0000%-overlap Truly Held-Out set (`41,929` tok across Hamlet Act V, Merchant of Venice Act IV, Othello Act V, The Tempest Act V):
+Built through `ShardGenerator` (200 pages, ~202k tokens) comparing Clean (`0` `leaked_val`) vs 20%-Leaked (`40/200` pages replaced by `leaked_val` from General VAL), evaluated on General VAL (`214,980` tok) and an **Unseen Units** evaluation set (`41,929` tok across **Hamlet Act V**, **The Merchant of Venice Act IV**, **Othello Act V**, and **The Tempest Act V** — held out only from the 200-page test vaults with verified `0.0000%` overlap against those test vaults):
 
-| Condition | `leakageScore` (16-gram) | `train-val-leakage` Finding | Mean General VAL | Mean Truly Held-Out |
+| Condition | `leakageScore` (16-gram) | `train-val-leakage` Finding | Mean General VAL | Mean Unseen Units |
 | :--- | :---: | :---: | :---: | :---: |
 | **Clean Vault (200 clean)** | `0.0223%` | `null` | `4.2060` | `4.2379` |
 | **20%-Leaked Vault (160 clean + 40 `leaked_val`)** | `19.0873%` | **critical** (`valLoss: 3.82 vs probeLoss: 4.20`) | `3.8338` (`-0.3722`) | `4.2257` (`-0.0122`, noise) |
