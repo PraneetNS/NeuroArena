@@ -9,1080 +9,1625 @@
     "dFF": 384,
     "contextLen": 128
   },
+  "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+  "chainSealHash": "9ad0ed9f6b34c3bd0559ce5117ec06d2ef18f9b0522db24cafa06c074ad2d8e6",
   "budget": "174k",
   "tokens": 174151,
   "steps": 3000,
   "seed": 42,
   "lr": 0.003,
-  "commit": "e87a2e9968af3952013ccefdc31575ff465d8ad3",
+  "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
   "tokenizerVersion": "bpe1024-v2",
   "evalSet": "General VAL (4 Held-Out Plays)",
   "evalSetHash": "8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9",
-  "charsPerToken": 2.311,
-  "finalValTok": 4.6209,
-  "finalValChar": 1.9995,
+  "charsPerToken": 2.3106568052842125,
+  "finalValTok": 4.6208,
+  "finalValChar": 1.9998,
   "minValTok": 4.3489,
-  "minValChar": 1.8818,
+  "minValChar": 1.8821,
   "minValStep": 1000,
   "finalTrainLoss": 2.5125,
-  "wallClockMs": 94321,
-  "wallClockSec": 94.3,
+  "wallClockMs": 93131,
+  "wallClockSec": 93.1,
   "log": [
     {
       "type": "train",
       "step": 25,
       "trainLoss": 6.1805,
       "lr": 0.00075,
-      "elapsedMs": 6,
-      "gradNorm": 0.9957
+      "elapsedMs": 4,
+      "gradNorm": 0.9957,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "lineHash": "b670dfcda76ba47caee4c0df61030fe559cb6a13df89093484a644b70cd745b8"
     },
     {
       "type": "train",
       "step": 50,
       "trainLoss": 5.5971,
       "lr": 0.0015,
-      "elapsedMs": 2194,
-      "gradNorm": 0.8055
+      "elapsedMs": 2388,
+      "gradNorm": 0.8055,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "b670dfcda76ba47caee4c0df61030fe559cb6a13df89093484a644b70cd745b8",
+      "lineHash": "9d0ae00bc1ad9c5b4b7c750294f5eb334d2ca5f49419fdf9dfe960533dd4c090"
     },
     {
       "type": "train",
       "step": 75,
       "trainLoss": 5.0794,
       "lr": 0.00225,
-      "elapsedMs": 2901,
-      "gradNorm": 0.8378
+      "elapsedMs": 3063,
+      "gradNorm": 0.8378,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "9d0ae00bc1ad9c5b4b7c750294f5eb334d2ca5f49419fdf9dfe960533dd4c090",
+      "lineHash": "818301492a23bc72d36d66ca549a24eb092348de50a78713e85c584d790141c1"
     },
     {
       "type": "train",
       "step": 100,
       "trainLoss": 4.9158,
       "lr": 0.003,
-      "elapsedMs": 3608,
-      "gradNorm": 0.6264
+      "elapsedMs": 3751,
+      "gradNorm": 0.6264,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "818301492a23bc72d36d66ca549a24eb092348de50a78713e85c584d790141c1",
+      "lineHash": "b63470369f5c9782b49d3deb80ee9ec2e5389d3b80a411225cf060a70bf59f25"
     },
     {
       "type": "train",
       "step": 125,
       "trainLoss": 4.4813,
       "lr": 0.003,
-      "elapsedMs": 4314,
-      "gradNorm": 0.7817
+      "elapsedMs": 4432,
+      "gradNorm": 0.7817,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "b63470369f5c9782b49d3deb80ee9ec2e5389d3b80a411225cf060a70bf59f25",
+      "lineHash": "c70de0ca7351717f9b19dd4c01ea53f7a149a047c1478a17622e90074647c087"
     },
     {
       "type": "train",
       "step": 150,
       "trainLoss": 4.4408,
       "lr": 0.002998,
-      "elapsedMs": 5040,
-      "gradNorm": 0.7061
+      "elapsedMs": 5127,
+      "gradNorm": 0.7061,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "c70de0ca7351717f9b19dd4c01ea53f7a149a047c1478a17622e90074647c087",
+      "lineHash": "04d2481bdec6af32b129440e9c721769b28a49c65d21be42dc8628500435e4c9"
     },
     {
       "type": "train",
       "step": 175,
       "trainLoss": 4.1345,
       "lr": 0.002996,
-      "elapsedMs": 5758,
-      "gradNorm": 0.6941
+      "elapsedMs": 5831,
+      "gradNorm": 0.6941,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "04d2481bdec6af32b129440e9c721769b28a49c65d21be42dc8628500435e4c9",
+      "lineHash": "5162ad36eab2afd450cc58cea5f116426b9caffb72140c0e5c645307d14f0138"
     },
     {
       "type": "train",
       "step": 200,
       "trainLoss": 3.9029,
       "lr": 0.002992,
-      "elapsedMs": 6432,
-      "gradNorm": 0.6984
+      "elapsedMs": 6489,
+      "gradNorm": 0.6984,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "5162ad36eab2afd450cc58cea5f116426b9caffb72140c0e5c645307d14f0138",
+      "lineHash": "7dcb80f7e78bbc49d07c34a34756eb3c11b423bf07e89efd673dc19a52f54500"
     },
     {
       "type": "train",
       "step": 225,
       "trainLoss": 3.9507,
       "lr": 0.002988,
-      "elapsedMs": 7123,
-      "gradNorm": 0.7217
+      "elapsedMs": 7173,
+      "gradNorm": 0.7217,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "7dcb80f7e78bbc49d07c34a34756eb3c11b423bf07e89efd673dc19a52f54500",
+      "lineHash": "eafcc7ba665f81aebe8d26ce769f68cc148ab10f22be3ec152206262edf24e81"
     },
     {
       "type": "train",
       "step": 250,
       "trainLoss": 4.0934,
       "lr": 0.002982,
-      "elapsedMs": 7808,
-      "gradNorm": 0.6827
+      "elapsedMs": 7833,
+      "gradNorm": 0.6827,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "eafcc7ba665f81aebe8d26ce769f68cc148ab10f22be3ec152206262edf24e81",
+      "lineHash": "5279a80c2e1ca23dbbf73456cfa00d26577dc637956b26a5afe431b99ed49dc4"
     },
     {
       "type": "val",
       "step": 250,
       "valLossTok": 4.6046,
-      "valLossChar": 1.9925,
+      "valLossChar": 1.9928,
       "perplexity": 99.94,
-      "elapsedMs": 9290
+      "elapsedMs": 9274,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "5279a80c2e1ca23dbbf73456cfa00d26577dc637956b26a5afe431b99ed49dc4",
+      "lineHash": "f41669b20201e7869b4d3e98c187d26e4e9785408b4620836052b4afc1c5c675"
     },
     {
       "type": "train",
       "step": 275,
       "trainLoss": 4.1574,
       "lr": 0.002976,
-      "elapsedMs": 9291,
-      "gradNorm": 0.5878
+      "elapsedMs": 9275,
+      "gradNorm": 0.5878,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "f41669b20201e7869b4d3e98c187d26e4e9785408b4620836052b4afc1c5c675",
+      "lineHash": "007f0097752b52945aaa703c6906ee86eda2184057ff3be239a555fc92878e61"
     },
     {
       "type": "train",
       "step": 300,
       "trainLoss": 3.9424,
       "lr": 0.002969,
-      "elapsedMs": 9997,
-      "gradNorm": 0.6752
+      "elapsedMs": 9961,
+      "gradNorm": 0.6752,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "007f0097752b52945aaa703c6906ee86eda2184057ff3be239a555fc92878e61",
+      "lineHash": "673f40149773e08be498007805e73e266c6035efc24fea9613be92d5d3ae39bf"
     },
     {
       "type": "train",
       "step": 325,
       "trainLoss": 3.7251,
       "lr": 0.00296,
-      "elapsedMs": 10684,
-      "gradNorm": 0.6742
+      "elapsedMs": 10641,
+      "gradNorm": 0.6742,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "673f40149773e08be498007805e73e266c6035efc24fea9613be92d5d3ae39bf",
+      "lineHash": "ad85b5f237fc63f69df05ff3cdbee83b7ec0735aee9a74a618cfd670fb071661"
     },
     {
       "type": "train",
       "step": 350,
       "trainLoss": 3.8208,
       "lr": 0.002951,
-      "elapsedMs": 11377,
-      "gradNorm": 0.6422
+      "elapsedMs": 11326,
+      "gradNorm": 0.6422,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "ad85b5f237fc63f69df05ff3cdbee83b7ec0735aee9a74a618cfd670fb071661",
+      "lineHash": "98731109d3a59029ad7b5b312c2a49168ba1d5fe1656a2d06a172d3c9d51e808"
     },
     {
       "type": "train",
       "step": 375,
       "trainLoss": 3.7872,
       "lr": 0.002941,
-      "elapsedMs": 12070,
-      "gradNorm": 0.695
+      "elapsedMs": 12008,
+      "gradNorm": 0.695,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "98731109d3a59029ad7b5b312c2a49168ba1d5fe1656a2d06a172d3c9d51e808",
+      "lineHash": "f077faf83c22c660d3743a4d78ff897ae04f465dee5e32ad73fb25c4b4e5aaf0"
     },
     {
       "type": "train",
       "step": 400,
       "trainLoss": 3.5921,
       "lr": 0.00293,
-      "elapsedMs": 12762,
-      "gradNorm": 0.6495
+      "elapsedMs": 12689,
+      "gradNorm": 0.6495,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "f077faf83c22c660d3743a4d78ff897ae04f465dee5e32ad73fb25c4b4e5aaf0",
+      "lineHash": "d74a0c5684e74dd30516f5fcbe6b54b6d41ad7570abd854d7c9f9aef856a6977"
     },
     {
       "type": "train",
       "step": 425,
       "trainLoss": 3.9958,
       "lr": 0.002918,
-      "elapsedMs": 13456,
-      "gradNorm": 0.6987
+      "elapsedMs": 13371,
+      "gradNorm": 0.6987,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "d74a0c5684e74dd30516f5fcbe6b54b6d41ad7570abd854d7c9f9aef856a6977",
+      "lineHash": "fd286fbd23d7e0d1ce03664e7b3a4984404e509b3c946d4798fc1ab659e6974f"
     },
     {
       "type": "train",
       "step": 450,
       "trainLoss": 3.7157,
       "lr": 0.002905,
-      "elapsedMs": 14143,
-      "gradNorm": 0.7304
+      "elapsedMs": 14063,
+      "gradNorm": 0.7304,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "fd286fbd23d7e0d1ce03664e7b3a4984404e509b3c946d4798fc1ab659e6974f",
+      "lineHash": "266a57dce947a7235241931bc9ca3f468b0ce946b5afd22cee19b73a84520c99"
     },
     {
       "type": "train",
       "step": 475,
       "trainLoss": 3.7624,
       "lr": 0.002891,
-      "elapsedMs": 14836,
-      "gradNorm": 0.7568
+      "elapsedMs": 14755,
+      "gradNorm": 0.7568,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "266a57dce947a7235241931bc9ca3f468b0ce946b5afd22cee19b73a84520c99",
+      "lineHash": "cbee0fa6b560868249047e71c1579b4d550cd7ff82c26b0fa2462fc360ead433"
     },
     {
       "type": "train",
       "step": 500,
       "trainLoss": 3.8558,
       "lr": 0.002876,
-      "elapsedMs": 15527,
-      "gradNorm": 0.7101
+      "elapsedMs": 15475,
+      "gradNorm": 0.7101,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "cbee0fa6b560868249047e71c1579b4d550cd7ff82c26b0fa2462fc360ead433",
+      "lineHash": "8221f21ebc5141b1232814152ca5036dc4860c6d788145158600f600305c2982"
     },
     {
       "type": "val",
       "step": 500,
       "valLossTok": 4.4735,
-      "valLossChar": 1.9357,
+      "valLossChar": 1.936,
       "perplexity": 87.66,
-      "elapsedMs": 16970
+      "elapsedMs": 16846,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "8221f21ebc5141b1232814152ca5036dc4860c6d788145158600f600305c2982",
+      "lineHash": "fe13ccb980137708d42a4a9437b1e239169be278c2263113511ef3b7cfa6ecbc"
     },
     {
       "type": "train",
       "step": 525,
       "trainLoss": 3.7585,
       "lr": 0.00286,
-      "elapsedMs": 16971,
-      "gradNorm": 0.9729
+      "elapsedMs": 16847,
+      "gradNorm": 0.9729,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "fe13ccb980137708d42a4a9437b1e239169be278c2263113511ef3b7cfa6ecbc",
+      "lineHash": "6eb4e5a9e42b8d6e346e92ccc5e5ff719f9df974a5398cdf9b250931b90979ad"
     },
     {
       "type": "train",
       "step": 550,
       "trainLoss": 3.9003,
       "lr": 0.002843,
-      "elapsedMs": 17670,
-      "gradNorm": 0.8567
+      "elapsedMs": 17525,
+      "gradNorm": 0.8567,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "6eb4e5a9e42b8d6e346e92ccc5e5ff719f9df974a5398cdf9b250931b90979ad",
+      "lineHash": "a590a0e170c5de43392720476937f6af909b75351f7bc396992a4bf2fbf1e0a9"
     },
     {
       "type": "train",
       "step": 575,
       "trainLoss": 3.5012,
       "lr": 0.002826,
-      "elapsedMs": 18345,
-      "gradNorm": 0.819
+      "elapsedMs": 18213,
+      "gradNorm": 0.819,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "a590a0e170c5de43392720476937f6af909b75351f7bc396992a4bf2fbf1e0a9",
+      "lineHash": "08d4b916663953284e2e4ab2d19b12e37c643de443680a743ca5620d462ca67d"
     },
     {
       "type": "train",
       "step": 600,
       "trainLoss": 3.6374,
       "lr": 0.002808,
-      "elapsedMs": 19056,
-      "gradNorm": 0.6931
+      "elapsedMs": 18919,
+      "gradNorm": 0.6931,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "08d4b916663953284e2e4ab2d19b12e37c643de443680a743ca5620d462ca67d",
+      "lineHash": "9980fb2459ea7dcb41eba13c969c5bdef5639d1f9254de50ace39a1106744f51"
     },
     {
       "type": "train",
       "step": 625,
       "trainLoss": 3.6601,
       "lr": 0.002788,
-      "elapsedMs": 19751,
-      "gradNorm": 0.7705
+      "elapsedMs": 19619,
+      "gradNorm": 0.7705,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "9980fb2459ea7dcb41eba13c969c5bdef5639d1f9254de50ace39a1106744f51",
+      "lineHash": "3f3ce331f8c5ce3366c078753470fcda53487b2c12b3f32de92cdc7be4ebfe62"
     },
     {
       "type": "train",
       "step": 650,
       "trainLoss": 3.6596,
       "lr": 0.002768,
-      "elapsedMs": 20458,
-      "gradNorm": 0.8601
+      "elapsedMs": 20302,
+      "gradNorm": 0.8601,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "3f3ce331f8c5ce3366c078753470fcda53487b2c12b3f32de92cdc7be4ebfe62",
+      "lineHash": "216e99f24e6ad1b3b0cf23eeb5f370a23b08a5b59b2ad418c14a31a40c09cb18"
     },
     {
       "type": "train",
       "step": 675,
       "trainLoss": 3.4724,
       "lr": 0.002747,
-      "elapsedMs": 21144,
-      "gradNorm": 0.6879
+      "elapsedMs": 21023,
+      "gradNorm": 0.6879,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "216e99f24e6ad1b3b0cf23eeb5f370a23b08a5b59b2ad418c14a31a40c09cb18",
+      "lineHash": "3fad0c6a9d860ce65e89805dc7ab89683663f3e017097980a3e17cc8977dff4b"
     },
     {
       "type": "train",
       "step": 700,
       "trainLoss": 3.661,
       "lr": 0.002726,
-      "elapsedMs": 21857,
-      "gradNorm": 0.8161
+      "elapsedMs": 21727,
+      "gradNorm": 0.8161,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "3fad0c6a9d860ce65e89805dc7ab89683663f3e017097980a3e17cc8977dff4b",
+      "lineHash": "b8d8cac7ad4c9a25f9764ea197d350b5d0b33a1722bda1ed8ccc6efc4e03fa7f"
     },
     {
       "type": "train",
       "step": 725,
       "trainLoss": 3.5124,
       "lr": 0.002703,
-      "elapsedMs": 22559,
-      "gradNorm": 0.7813
+      "elapsedMs": 22420,
+      "gradNorm": 0.7813,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "b8d8cac7ad4c9a25f9764ea197d350b5d0b33a1722bda1ed8ccc6efc4e03fa7f",
+      "lineHash": "9afb3543dee6f6c5ae3d13bb2640e64c18f496d38bd9e1af8f78ac831d2e3f87"
     },
     {
       "type": "train",
       "step": 750,
       "trainLoss": 3.4295,
       "lr": 0.00268,
-      "elapsedMs": 23252,
-      "gradNorm": 0.8714
+      "elapsedMs": 23131,
+      "gradNorm": 0.8714,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "9afb3543dee6f6c5ae3d13bb2640e64c18f496d38bd9e1af8f78ac831d2e3f87",
+      "lineHash": "3fb6223b096ab6fc0afd09a97ee69554933c00ec90cd9afe8e116777eda5e8ba"
     },
     {
       "type": "val",
       "step": 750,
       "valLossTok": 4.4212,
-      "valLossChar": 1.9131,
+      "valLossChar": 1.9134,
       "perplexity": 83.2,
-      "elapsedMs": 24685
+      "elapsedMs": 24469,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "3fb6223b096ab6fc0afd09a97ee69554933c00ec90cd9afe8e116777eda5e8ba",
+      "lineHash": "d154ba389fa4ee9b72b806ba23f6c0ee654925f675501634d93f38d7832122c3"
     },
     {
       "type": "train",
       "step": 775,
       "trainLoss": 3.5338,
       "lr": 0.002656,
-      "elapsedMs": 24686,
-      "gradNorm": 0.7522
+      "elapsedMs": 24470,
+      "gradNorm": 0.7522,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "d154ba389fa4ee9b72b806ba23f6c0ee654925f675501634d93f38d7832122c3",
+      "lineHash": "4f7d6230ba93e507b1df4bfa31f00a4ac6c811680404bbaa496d02caf2604a36"
     },
     {
       "type": "train",
       "step": 800,
       "trainLoss": 3.495,
       "lr": 0.002631,
-      "elapsedMs": 25389,
-      "gradNorm": 0.8249
+      "elapsedMs": 25176,
+      "gradNorm": 0.8249,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "4f7d6230ba93e507b1df4bfa31f00a4ac6c811680404bbaa496d02caf2604a36",
+      "lineHash": "9e26b34c9fd29e4a6f4d952e0f2e97a21d9f5903092d25125241c2a38af41024"
     },
     {
       "type": "train",
       "step": 825,
       "trainLoss": 3.3448,
       "lr": 0.002606,
-      "elapsedMs": 26085,
-      "gradNorm": 1.1312
+      "elapsedMs": 25879,
+      "gradNorm": 1.1311,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "9e26b34c9fd29e4a6f4d952e0f2e97a21d9f5903092d25125241c2a38af41024",
+      "lineHash": "ee1f297ba69524224a0f97ce5c658df9239aebdc208a7d842c4d8f2c2d1bee4f"
     },
     {
       "type": "train",
       "step": 850,
       "trainLoss": 3.391,
       "lr": 0.002579,
-      "elapsedMs": 26785,
-      "gradNorm": 0.8482
+      "elapsedMs": 26558,
+      "gradNorm": 0.8482,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "ee1f297ba69524224a0f97ce5c658df9239aebdc208a7d842c4d8f2c2d1bee4f",
+      "lineHash": "1a932b7931bfcab0f335f3dec2dc5f663b2a383036a165391816a158bdb1f4d6"
     },
     {
       "type": "train",
       "step": 875,
       "trainLoss": 3.3725,
       "lr": 0.002553,
-      "elapsedMs": 27486,
-      "gradNorm": 0.8184
+      "elapsedMs": 27257,
+      "gradNorm": 0.8184,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "1a932b7931bfcab0f335f3dec2dc5f663b2a383036a165391816a158bdb1f4d6",
+      "lineHash": "8a5ec6d7f7d16314d23a5e1a6edf111bf9e6bb5c263ae0fe23e534f9de636b08"
     },
     {
       "type": "train",
       "step": 900,
       "trainLoss": 3.3638,
       "lr": 0.002525,
-      "elapsedMs": 28178,
-      "gradNorm": 0.8715
+      "elapsedMs": 27954,
+      "gradNorm": 0.8715,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "8a5ec6d7f7d16314d23a5e1a6edf111bf9e6bb5c263ae0fe23e534f9de636b08",
+      "lineHash": "1b29f03112f3dde11c840f72ec2a2ceff6017036993d23e61ea7b135edbf67e8"
     },
     {
       "type": "train",
       "step": 925,
       "trainLoss": 3.4914,
       "lr": 0.002497,
-      "elapsedMs": 28889,
-      "gradNorm": 0.8027
+      "elapsedMs": 28670,
+      "gradNorm": 0.8027,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "1b29f03112f3dde11c840f72ec2a2ceff6017036993d23e61ea7b135edbf67e8",
+      "lineHash": "9ea3879dfdd4981641c82545a624e5cba67db4118c0ad03fddd7c65122d75bcd"
     },
     {
       "type": "train",
       "step": 950,
       "trainLoss": 3.4231,
       "lr": 0.002468,
-      "elapsedMs": 29590,
-      "gradNorm": 0.9628
+      "elapsedMs": 29359,
+      "gradNorm": 0.9628,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "9ea3879dfdd4981641c82545a624e5cba67db4118c0ad03fddd7c65122d75bcd",
+      "lineHash": "7c02fa4d5fc2f9b34efe7a570d963d2d8d41a4fcc9586e03e090c4d5cb68eeda"
     },
     {
       "type": "train",
       "step": 975,
       "trainLoss": 3.3306,
       "lr": 0.002439,
-      "elapsedMs": 30298,
-      "gradNorm": 0.8285
+      "elapsedMs": 30054,
+      "gradNorm": 0.8285,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "7c02fa4d5fc2f9b34efe7a570d963d2d8d41a4fcc9586e03e090c4d5cb68eeda",
+      "lineHash": "849cd1b96d4cba12103249358d89100e4492c6a1fd89456eca4e2ba9c4e3c011"
     },
     {
       "type": "train",
       "step": 1000,
       "trainLoss": 3.4228,
       "lr": 0.002409,
-      "elapsedMs": 31005,
-      "gradNorm": 0.8377
+      "elapsedMs": 30742,
+      "gradNorm": 0.8377,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "849cd1b96d4cba12103249358d89100e4492c6a1fd89456eca4e2ba9c4e3c011",
+      "lineHash": "814420709f7249a9d14404fe1e118d18fc9ef4127bd28ad1aa55e0548c299550"
     },
     {
       "type": "val",
       "step": 1000,
       "valLossTok": 4.3489,
-      "valLossChar": 1.8818,
+      "valLossChar": 1.8821,
       "perplexity": 77.39,
-      "elapsedMs": 32483
+      "elapsedMs": 32176,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "814420709f7249a9d14404fe1e118d18fc9ef4127bd28ad1aa55e0548c299550",
+      "lineHash": "a2691ec2e6d89cfa34d1deebf83817b0b4fd6e874da94545d35a522d29b0d421"
     },
     {
       "type": "train",
       "step": 1025,
       "trainLoss": 3.4567,
       "lr": 0.002378,
-      "elapsedMs": 32485,
-      "gradNorm": 0.8899
+      "elapsedMs": 32178,
+      "gradNorm": 0.89,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "a2691ec2e6d89cfa34d1deebf83817b0b4fd6e874da94545d35a522d29b0d421",
+      "lineHash": "e4f645fcd4db6cc44ad5a97e393595e2b5aebf4da4d03200e016668881fc213e"
     },
     {
       "type": "train",
       "step": 1050,
       "trainLoss": 3.1988,
       "lr": 0.002347,
-      "elapsedMs": 33195,
-      "gradNorm": 0.9836
+      "elapsedMs": 32862,
+      "gradNorm": 0.9836,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "e4f645fcd4db6cc44ad5a97e393595e2b5aebf4da4d03200e016668881fc213e",
+      "lineHash": "7d0c2601f1d26ed81c2b5c797880f73336ea22d580e0480815e7a4de70fea36e"
     },
     {
       "type": "train",
       "step": 1075,
       "trainLoss": 3.2867,
       "lr": 0.002316,
-      "elapsedMs": 33893,
-      "gradNorm": 0.8815
+      "elapsedMs": 33563,
+      "gradNorm": 0.8815,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "7d0c2601f1d26ed81c2b5c797880f73336ea22d580e0480815e7a4de70fea36e",
+      "lineHash": "c016bd5df0722dbfc2a6a93c0625df58752619419154c12f6fbca3f64defdca9"
     },
     {
       "type": "train",
       "step": 1100,
       "trainLoss": 3.0281,
       "lr": 0.002284,
-      "elapsedMs": 34584,
-      "gradNorm": 0.8912
+      "elapsedMs": 34287,
+      "gradNorm": 0.8912,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "c016bd5df0722dbfc2a6a93c0625df58752619419154c12f6fbca3f64defdca9",
+      "lineHash": "29b1933bdd20a6da26b4085916d4ee54699a0963af535f27e5d636afbc0a4bb1"
     },
     {
       "type": "train",
       "step": 1125,
       "trainLoss": 3.1719,
       "lr": 0.002251,
-      "elapsedMs": 35278,
-      "gradNorm": 0.8673
+      "elapsedMs": 35008,
+      "gradNorm": 0.8673,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "29b1933bdd20a6da26b4085916d4ee54699a0963af535f27e5d636afbc0a4bb1",
+      "lineHash": "6ccd00c2551b76d9672ae68664dd7d47ac84dba8e1b04b86cc2af3fcc64bb074"
     },
     {
       "type": "train",
       "step": 1150,
       "trainLoss": 3.2876,
       "lr": 0.002218,
-      "elapsedMs": 35947,
-      "gradNorm": 0.9987
+      "elapsedMs": 35714,
+      "gradNorm": 0.9987,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "6ccd00c2551b76d9672ae68664dd7d47ac84dba8e1b04b86cc2af3fcc64bb074",
+      "lineHash": "4fcc51a47fdf783bdabcfeaf944f9d3e345a5d3b0bd5354f4944c0f030fe3a7d"
     },
     {
       "type": "train",
       "step": 1175,
       "trainLoss": 3.2802,
       "lr": 0.002185,
-      "elapsedMs": 36640,
-      "gradNorm": 0.8995
+      "elapsedMs": 36406,
+      "gradNorm": 0.8995,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "4fcc51a47fdf783bdabcfeaf944f9d3e345a5d3b0bd5354f4944c0f030fe3a7d",
+      "lineHash": "e90cc961fc793c4a5bf992438fef63fb60b0034498865fdf889e84f3abd8fc31"
     },
     {
       "type": "train",
       "step": 1200,
       "trainLoss": 3.033,
       "lr": 0.002151,
-      "elapsedMs": 37335,
-      "gradNorm": 0.8636
+      "elapsedMs": 37099,
+      "gradNorm": 0.8636,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "e90cc961fc793c4a5bf992438fef63fb60b0034498865fdf889e84f3abd8fc31",
+      "lineHash": "d44bce78609c192683a0855b9c9f556d7f07c1b5fbfdab51bbcc9e478d32a21b"
     },
     {
       "type": "train",
       "step": 1225,
-      "trainLoss": 2.9661,
+      "trainLoss": 2.9662,
       "lr": 0.002117,
-      "elapsedMs": 38025,
-      "gradNorm": 0.9797
+      "elapsedMs": 37823,
+      "gradNorm": 0.9797,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "d44bce78609c192683a0855b9c9f556d7f07c1b5fbfdab51bbcc9e478d32a21b",
+      "lineHash": "1bd48c17270558a8b56469904377d21ac7c137dbb6965bbf33acf953bfe43b99"
     },
     {
       "type": "train",
       "step": 1250,
       "trainLoss": 3.1407,
       "lr": 0.002082,
-      "elapsedMs": 38733,
-      "gradNorm": 0.9216
+      "elapsedMs": 38541,
+      "gradNorm": 0.9216,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "1bd48c17270558a8b56469904377d21ac7c137dbb6965bbf33acf953bfe43b99",
+      "lineHash": "cbb6d014b760aa6cf2706bf432111feb338949d199974f8a5abc93d816669897"
     },
     {
       "type": "val",
       "step": 1250,
       "valLossTok": 4.3776,
-      "valLossChar": 1.8942,
+      "valLossChar": 1.8945,
       "perplexity": 79.65,
-      "elapsedMs": 40185
+      "elapsedMs": 39902,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "cbb6d014b760aa6cf2706bf432111feb338949d199974f8a5abc93d816669897",
+      "lineHash": "2a804941b3ee2b1a45c6515cc0897feb4499d3d2578e4a627128fbdd0d671d1e"
     },
     {
       "type": "train",
       "step": 1275,
       "trainLoss": 3.0508,
       "lr": 0.002048,
-      "elapsedMs": 40186,
-      "gradNorm": 0.9685
+      "elapsedMs": 39903,
+      "gradNorm": 0.9685,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "2a804941b3ee2b1a45c6515cc0897feb4499d3d2578e4a627128fbdd0d671d1e",
+      "lineHash": "c0bed48af58841bb4432c1782707f39ae9048f5411a9b518aea6059a1f3562b3"
     },
     {
       "type": "train",
       "step": 1300,
       "trainLoss": 3.1321,
       "lr": 0.002013,
-      "elapsedMs": 40890,
-      "gradNorm": 0.9537
+      "elapsedMs": 40621,
+      "gradNorm": 0.9537,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "c0bed48af58841bb4432c1782707f39ae9048f5411a9b518aea6059a1f3562b3",
+      "lineHash": "a48a38c55b51ace16d00fde68a03cf112b1ecc5b6f6ec4017f153dc8ec200d37"
     },
     {
       "type": "train",
       "step": 1325,
       "trainLoss": 3.1194,
       "lr": 0.001977,
-      "elapsedMs": 41591,
-      "gradNorm": 1.0201
+      "elapsedMs": 41327,
+      "gradNorm": 1.0202,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "a48a38c55b51ace16d00fde68a03cf112b1ecc5b6f6ec4017f153dc8ec200d37",
+      "lineHash": "b6c83e41d6bb6d78cd74e4cca672811663f91c7d431fc7e484536086e0d4a05c"
     },
     {
       "type": "train",
       "step": 1350,
       "trainLoss": 2.9497,
       "lr": 0.001942,
-      "elapsedMs": 42302,
-      "gradNorm": 1.0519
+      "elapsedMs": 42052,
+      "gradNorm": 1.0519,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "b6c83e41d6bb6d78cd74e4cca672811663f91c7d431fc7e484536086e0d4a05c",
+      "lineHash": "80ba3f4300e47437b9773a6bf5393c3b8425883e6045e1ff3f680c688032f6e2"
     },
     {
       "type": "train",
       "step": 1375,
-      "trainLoss": 2.9912,
+      "trainLoss": 2.9911,
       "lr": 0.001906,
-      "elapsedMs": 43001,
-      "gradNorm": 0.9566
+      "elapsedMs": 42755,
+      "gradNorm": 0.9566,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "80ba3f4300e47437b9773a6bf5393c3b8425883e6045e1ff3f680c688032f6e2",
+      "lineHash": "9e880e2275f8b71a84529f27e0ac5774fce6f2a6840c51c2bc7e54b872f8de2d"
     },
     {
       "type": "train",
       "step": 1400,
       "trainLoss": 3.148,
       "lr": 0.00187,
-      "elapsedMs": 43703,
-      "gradNorm": 0.9975
+      "elapsedMs": 43441,
+      "gradNorm": 0.9975,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "9e880e2275f8b71a84529f27e0ac5774fce6f2a6840c51c2bc7e54b872f8de2d",
+      "lineHash": "c819992d943a7d24b3e727f26604204ae17ec9819b348c8c87d33a44950c43db"
     },
     {
       "type": "train",
       "step": 1425,
       "trainLoss": 2.9143,
       "lr": 0.001834,
-      "elapsedMs": 44393,
-      "gradNorm": 1.0139
+      "elapsedMs": 44150,
+      "gradNorm": 1.0139,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "c819992d943a7d24b3e727f26604204ae17ec9819b348c8c87d33a44950c43db",
+      "lineHash": "8b1c890284695b6ce2e1713e3a556086e9bd75235f07ef8256fb6daeca6ccbf5"
     },
     {
       "type": "train",
       "step": 1450,
       "trainLoss": 3.1894,
       "lr": 0.001797,
-      "elapsedMs": 45071,
-      "gradNorm": 1.1443
+      "elapsedMs": 44853,
+      "gradNorm": 1.1443,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "8b1c890284695b6ce2e1713e3a556086e9bd75235f07ef8256fb6daeca6ccbf5",
+      "lineHash": "8ad3094efa46197bd3259a995077a92fb36f6288e8f207ac8b592a77eff9106b"
     },
     {
       "type": "train",
       "step": 1475,
       "trainLoss": 2.7424,
       "lr": 0.001761,
-      "elapsedMs": 45762,
-      "gradNorm": 1.0726
+      "elapsedMs": 45557,
+      "gradNorm": 1.0726,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "8ad3094efa46197bd3259a995077a92fb36f6288e8f207ac8b592a77eff9106b",
+      "lineHash": "2628976a2f433fb9fb479f891508356e30dae8dfd92692de26053dbc83aea086"
     },
     {
       "type": "train",
       "step": 1500,
       "trainLoss": 2.9288,
       "lr": 0.001725,
-      "elapsedMs": 46436,
-      "gradNorm": 1.0142
+      "elapsedMs": 46264,
+      "gradNorm": 1.0142,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "2628976a2f433fb9fb479f891508356e30dae8dfd92692de26053dbc83aea086",
+      "lineHash": "2039a0e86ec4986666ebb4e358dd095ee56704a5ee0227cc358db5ad46ec2547"
     },
     {
       "type": "val",
       "step": 1500,
       "valLossTok": 4.3724,
-      "valLossChar": 1.892,
+      "valLossChar": 1.8923,
       "perplexity": 79.23,
-      "elapsedMs": 47902
+      "elapsedMs": 47584,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "2039a0e86ec4986666ebb4e358dd095ee56704a5ee0227cc358db5ad46ec2547",
+      "lineHash": "ea997038afc9ad5f2e5bbd8faa8a3a798763fdc693d1e1cfb34126bac410e8bf"
     },
     {
       "type": "train",
       "step": 1525,
       "trainLoss": 2.868,
       "lr": 0.001688,
-      "elapsedMs": 47903,
-      "gradNorm": 1.016
+      "elapsedMs": 47585,
+      "gradNorm": 1.016,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "ea997038afc9ad5f2e5bbd8faa8a3a798763fdc693d1e1cfb34126bac410e8bf",
+      "lineHash": "ed0da6e5be4f6744b548fe89a8e8265f7c4388feb22bf6cb14b3603e9166a2f6"
     },
     {
       "type": "train",
       "step": 1550,
       "trainLoss": 2.8851,
       "lr": 0.001651,
-      "elapsedMs": 48595,
-      "gradNorm": 1.0344
+      "elapsedMs": 48295,
+      "gradNorm": 1.0344,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "ed0da6e5be4f6744b548fe89a8e8265f7c4388feb22bf6cb14b3603e9166a2f6",
+      "lineHash": "227ad8749d0ed4c06af1441372f92e175de9a23eb753143a12993a14b3b8451e"
     },
     {
       "type": "train",
       "step": 1575,
       "trainLoss": 2.7993,
       "lr": 0.001615,
-      "elapsedMs": 49308,
-      "gradNorm": 1.0617
+      "elapsedMs": 48986,
+      "gradNorm": 1.0617,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "227ad8749d0ed4c06af1441372f92e175de9a23eb753143a12993a14b3b8451e",
+      "lineHash": "ce447848a9ba66435bece38d639efede26f0a9737f1ed6d493d31a44e70f0c17"
     },
     {
       "type": "train",
       "step": 1600,
       "trainLoss": 2.9058,
       "lr": 0.001578,
-      "elapsedMs": 50018,
-      "gradNorm": 1.1162
+      "elapsedMs": 49692,
+      "gradNorm": 1.1162,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "ce447848a9ba66435bece38d639efede26f0a9737f1ed6d493d31a44e70f0c17",
+      "lineHash": "c2323b3ac2e88198a09fbce9266b8313f1e26e0075276de038e1fb1ebec0e88c"
     },
     {
       "type": "train",
       "step": 1625,
       "trainLoss": 2.698,
       "lr": 0.001542,
-      "elapsedMs": 50732,
-      "gradNorm": 1.0938
+      "elapsedMs": 50402,
+      "gradNorm": 1.0938,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "c2323b3ac2e88198a09fbce9266b8313f1e26e0075276de038e1fb1ebec0e88c",
+      "lineHash": "567a26b58f64590d7f6196f3ccdaa9ea2ca767b4d2e5bf597400be3d19fbccfd"
     },
     {
       "type": "train",
       "step": 1650,
       "trainLoss": 2.9434,
       "lr": 0.001505,
-      "elapsedMs": 51440,
-      "gradNorm": 1.0384
+      "elapsedMs": 51103,
+      "gradNorm": 1.0384,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "567a26b58f64590d7f6196f3ccdaa9ea2ca767b4d2e5bf597400be3d19fbccfd",
+      "lineHash": "68f01f814201eed0d114820e66b49c80260afca06d3b2d44f0533f8a158f6bf1"
     },
     {
       "type": "train",
       "step": 1675,
-      "trainLoss": 2.9457,
+      "trainLoss": 2.9456,
       "lr": 0.001469,
-      "elapsedMs": 52140,
-      "gradNorm": 1.0362
+      "elapsedMs": 51790,
+      "gradNorm": 1.0362,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "68f01f814201eed0d114820e66b49c80260afca06d3b2d44f0533f8a158f6bf1",
+      "lineHash": "246dbbed3eca3fc10690c3b8c831552bc1e66aa999de0635caafc90ef631307e"
     },
     {
       "type": "train",
       "step": 1700,
       "trainLoss": 2.9058,
       "lr": 0.001433,
-      "elapsedMs": 52831,
-      "gradNorm": 1.1434
+      "elapsedMs": 52489,
+      "gradNorm": 1.1434,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "246dbbed3eca3fc10690c3b8c831552bc1e66aa999de0635caafc90ef631307e",
+      "lineHash": "59a48fe46109097707147d7ac51ad3b7b7ae993ffa08d0ae3619bae9ddafeb39"
     },
     {
       "type": "train",
       "step": 1725,
       "trainLoss": 2.9923,
       "lr": 0.001397,
-      "elapsedMs": 53530,
-      "gradNorm": 1.0611
+      "elapsedMs": 53165,
+      "gradNorm": 1.061,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "59a48fe46109097707147d7ac51ad3b7b7ae993ffa08d0ae3619bae9ddafeb39",
+      "lineHash": "d9c1456fc40f0ef8535ddc12940a61f87dade3668e89fb587dbae1f446c91203"
     },
     {
       "type": "train",
       "step": 1750,
       "trainLoss": 2.7735,
       "lr": 0.001361,
-      "elapsedMs": 54221,
-      "gradNorm": 1.073
+      "elapsedMs": 53870,
+      "gradNorm": 1.073,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "d9c1456fc40f0ef8535ddc12940a61f87dade3668e89fb587dbae1f446c91203",
+      "lineHash": "4bd68b4263eda4f23de70a3aa2c4825f827683e007ec5f9e317086967fa64751"
     },
     {
       "type": "val",
       "step": 1750,
       "valLossTok": 4.4351,
-      "valLossChar": 1.9191,
+      "valLossChar": 1.9194,
       "perplexity": 84.36,
-      "elapsedMs": 55673
+      "elapsedMs": 55183,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "4bd68b4263eda4f23de70a3aa2c4825f827683e007ec5f9e317086967fa64751",
+      "lineHash": "521ee85468787c951d5adb07ef4f2934c691f03c044fe852ad8caa7747a25559"
     },
     {
       "type": "train",
       "step": 1775,
       "trainLoss": 2.9036,
       "lr": 0.001326,
-      "elapsedMs": 55674,
-      "gradNorm": 1.1206
+      "elapsedMs": 55184,
+      "gradNorm": 1.1206,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "521ee85468787c951d5adb07ef4f2934c691f03c044fe852ad8caa7747a25559",
+      "lineHash": "0bb6e9f7f6021fec319b9c3d723fa7e47299e95093404740821b8dc1d22abe55"
     },
     {
       "type": "train",
       "step": 1800,
       "trainLoss": 2.7089,
       "lr": 0.00129,
-      "elapsedMs": 56373,
-      "gradNorm": 1.3699
+      "elapsedMs": 55872,
+      "gradNorm": 1.3699,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "0bb6e9f7f6021fec319b9c3d723fa7e47299e95093404740821b8dc1d22abe55",
+      "lineHash": "97de0875e00e90a33e0b1eb908e5a64ace7fd3ea33773720d9dec88afcafb520"
     },
     {
       "type": "train",
       "step": 1825,
       "trainLoss": 2.6709,
       "lr": 0.001255,
-      "elapsedMs": 57077,
-      "gradNorm": 1.1281
+      "elapsedMs": 56563,
+      "gradNorm": 1.1281,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "97de0875e00e90a33e0b1eb908e5a64ace7fd3ea33773720d9dec88afcafb520",
+      "lineHash": "29ac5f1187d02925087f4dd5e92b7d01f1ac5f9e2d29a1d2264d9fae91a89cbc"
     },
     {
       "type": "train",
       "step": 1850,
       "trainLoss": 2.716,
       "lr": 0.00122,
-      "elapsedMs": 57774,
-      "gradNorm": 1.1627
+      "elapsedMs": 57286,
+      "gradNorm": 1.1627,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "29ac5f1187d02925087f4dd5e92b7d01f1ac5f9e2d29a1d2264d9fae91a89cbc",
+      "lineHash": "29070aef73c318684e76e0ada2bc9535091d32f889f996582a44ff9b5b12d937"
     },
     {
       "type": "train",
       "step": 1875,
       "trainLoss": 2.8412,
       "lr": 0.001186,
-      "elapsedMs": 58453,
-      "gradNorm": 1.1271
+      "elapsedMs": 57979,
+      "gradNorm": 1.1271,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "29070aef73c318684e76e0ada2bc9535091d32f889f996582a44ff9b5b12d937",
+      "lineHash": "c33ec60c319a093b2dd8713bfb7e3718ab228b641c36419b83d7c8c8d1b2e237"
     },
     {
       "type": "train",
       "step": 1900,
       "trainLoss": 2.9895,
       "lr": 0.001152,
-      "elapsedMs": 59150,
-      "gradNorm": 1.1766
+      "elapsedMs": 58677,
+      "gradNorm": 1.1766,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "c33ec60c319a093b2dd8713bfb7e3718ab228b641c36419b83d7c8c8d1b2e237",
+      "lineHash": "8e72287c93e2963262d5b218c245826f166745bdbef7bdb64a0f585c083c1eb6"
     },
     {
       "type": "train",
       "step": 1925,
       "trainLoss": 2.7552,
       "lr": 0.001118,
-      "elapsedMs": 59861,
-      "gradNorm": 1.2573
+      "elapsedMs": 59371,
+      "gradNorm": 1.2573,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "8e72287c93e2963262d5b218c245826f166745bdbef7bdb64a0f585c083c1eb6",
+      "lineHash": "9429a1f8941a65c82f9fb0b0e0d6ff361e65e8dbdcd37a9f295cc85ccc119851"
     },
     {
       "type": "train",
       "step": 1950,
       "trainLoss": 2.877,
       "lr": 0.001084,
-      "elapsedMs": 60567,
-      "gradNorm": 1.2601
+      "elapsedMs": 60064,
+      "gradNorm": 1.2601,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "9429a1f8941a65c82f9fb0b0e0d6ff361e65e8dbdcd37a9f295cc85ccc119851",
+      "lineHash": "ad53f7379a43d23be8f7791e7b386c62979dc616f7c982163c94864d08e024d4"
     },
     {
       "type": "train",
       "step": 1975,
       "trainLoss": 2.7135,
       "lr": 0.001051,
-      "elapsedMs": 61282,
-      "gradNorm": 1.1784
+      "elapsedMs": 60759,
+      "gradNorm": 1.1784,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "ad53f7379a43d23be8f7791e7b386c62979dc616f7c982163c94864d08e024d4",
+      "lineHash": "625f0c94b983cbddeed230f724de1772af134e112c1c5ae6519718e60df5d048"
     },
     {
       "type": "train",
       "step": 2000,
       "trainLoss": 2.6076,
       "lr": 0.001019,
-      "elapsedMs": 61991,
-      "gradNorm": 1.1538
+      "elapsedMs": 61434,
+      "gradNorm": 1.1538,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "625f0c94b983cbddeed230f724de1772af134e112c1c5ae6519718e60df5d048",
+      "lineHash": "aa7dc57d6ad549a12f8aedcd3c7d70d49f7a57a46154262a8af091848fbf6f88"
     },
     {
       "type": "val",
       "step": 2000,
       "valLossTok": 4.4251,
-      "valLossChar": 1.9148,
+      "valLossChar": 1.9151,
       "perplexity": 83.52,
-      "elapsedMs": 63471
+      "elapsedMs": 62788,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "aa7dc57d6ad549a12f8aedcd3c7d70d49f7a57a46154262a8af091848fbf6f88",
+      "lineHash": "402586de1289e951e2f3b7a47c3d5a62c5456b2adbddcf59c8568b979546eec9"
     },
     {
       "type": "train",
       "step": 2025,
       "trainLoss": 2.7003,
       "lr": 0.000987,
-      "elapsedMs": 63472,
-      "gradNorm": 1.1491
+      "elapsedMs": 62790,
+      "gradNorm": 1.1491,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "402586de1289e951e2f3b7a47c3d5a62c5456b2adbddcf59c8568b979546eec9",
+      "lineHash": "831e9facfdf06869ff2ee37f074a8a0d7e261f86717589c1dc859c6d7a12ee93"
     },
     {
       "type": "train",
       "step": 2050,
       "trainLoss": 2.6759,
       "lr": 0.000955,
-      "elapsedMs": 64160,
-      "gradNorm": 1.239
+      "elapsedMs": 63478,
+      "gradNorm": 1.239,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "831e9facfdf06869ff2ee37f074a8a0d7e261f86717589c1dc859c6d7a12ee93",
+      "lineHash": "495452c28fd352b1b561e92583b677a11ed1661b86f9043e1881109c3833dc39"
     },
     {
       "type": "train",
       "step": 2075,
       "trainLoss": 2.8204,
       "lr": 0.000924,
-      "elapsedMs": 64843,
-      "gradNorm": 1.3208
+      "elapsedMs": 64168,
+      "gradNorm": 1.3208,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "495452c28fd352b1b561e92583b677a11ed1661b86f9043e1881109c3833dc39",
+      "lineHash": "bea522660164d86ba2d30ffe15fbfb390dde0f50d4ed0b54d157b50c2e31f255"
     },
     {
       "type": "train",
       "step": 2100,
       "trainLoss": 2.5681,
       "lr": 0.000894,
-      "elapsedMs": 65514,
-      "gradNorm": 1.3776
+      "elapsedMs": 64894,
+      "gradNorm": 1.3776,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "bea522660164d86ba2d30ffe15fbfb390dde0f50d4ed0b54d157b50c2e31f255",
+      "lineHash": "87f400d720e8d57c2ff14ad405a52393e76579999b283072b4845caa49f7a34b"
     },
     {
       "type": "train",
       "step": 2125,
       "trainLoss": 2.7166,
       "lr": 0.000864,
-      "elapsedMs": 66215,
-      "gradNorm": 1.3446
+      "elapsedMs": 65593,
+      "gradNorm": 1.3446,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "87f400d720e8d57c2ff14ad405a52393e76579999b283072b4845caa49f7a34b",
+      "lineHash": "851bbbfc218ee65285eb9e8a3fa01d5a1deee7507cad08a8ba6eb30791c89f2a"
     },
     {
       "type": "train",
       "step": 2150,
       "trainLoss": 2.6212,
       "lr": 0.000834,
-      "elapsedMs": 66907,
-      "gradNorm": 1.2585
+      "elapsedMs": 66272,
+      "gradNorm": 1.2585,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "851bbbfc218ee65285eb9e8a3fa01d5a1deee7507cad08a8ba6eb30791c89f2a",
+      "lineHash": "86fee130fe8c4e6cdb271e22127a39cb105d4d038118e5b479b7837998b950bf"
     },
     {
       "type": "train",
       "step": 2175,
       "trainLoss": 2.8672,
       "lr": 0.000805,
-      "elapsedMs": 67604,
-      "gradNorm": 1.316
+      "elapsedMs": 66953,
+      "gradNorm": 1.316,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "86fee130fe8c4e6cdb271e22127a39cb105d4d038118e5b479b7837998b950bf",
+      "lineHash": "42d04c117105ecaa53fd18d223c6b4bd976a16dd8ffe14105d0fae95c2dc19d0"
     },
     {
       "type": "train",
       "step": 2200,
       "trainLoss": 2.7597,
       "lr": 0.000777,
-      "elapsedMs": 68302,
-      "gradNorm": 1.3107
+      "elapsedMs": 67647,
+      "gradNorm": 1.3107,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "42d04c117105ecaa53fd18d223c6b4bd976a16dd8ffe14105d0fae95c2dc19d0",
+      "lineHash": "7a465856b6817c08ee83752814cb15d096bcf06d23dc353128cb585cc4dfc73a"
     },
     {
       "type": "train",
       "step": 2225,
       "trainLoss": 2.7153,
       "lr": 0.00075,
-      "elapsedMs": 68998,
-      "gradNorm": 1.3022
+      "elapsedMs": 68334,
+      "gradNorm": 1.3022,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "7a465856b6817c08ee83752814cb15d096bcf06d23dc353128cb585cc4dfc73a",
+      "lineHash": "2c32ec7a2cc5b8c64a084971af808d215f3822e70569afb4c12cb427d784dc0a"
     },
     {
       "type": "train",
       "step": 2250,
       "trainLoss": 2.7697,
       "lr": 0.000723,
-      "elapsedMs": 69691,
-      "gradNorm": 1.3411
+      "elapsedMs": 69028,
+      "gradNorm": 1.3411,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "2c32ec7a2cc5b8c64a084971af808d215f3822e70569afb4c12cb427d784dc0a",
+      "lineHash": "1cc2b7682e2c7642fd675002d928665704cf6719eda7091167e402a40bb262cd"
     },
     {
       "type": "val",
       "step": 2250,
       "valLossTok": 4.5065,
-      "valLossChar": 1.95,
+      "valLossChar": 1.9503,
       "perplexity": 90.6,
-      "elapsedMs": 71167
+      "elapsedMs": 70359,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "1cc2b7682e2c7642fd675002d928665704cf6719eda7091167e402a40bb262cd",
+      "lineHash": "aedb9eb0c7708832cbe1d100f8fb3e672a1b5a88e833263b261503cff44cd8fe"
     },
     {
       "type": "train",
       "step": 2275,
       "trainLoss": 2.7645,
       "lr": 0.000696,
-      "elapsedMs": 71168,
-      "gradNorm": 1.2651
+      "elapsedMs": 70360,
+      "gradNorm": 1.2651,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "aedb9eb0c7708832cbe1d100f8fb3e672a1b5a88e833263b261503cff44cd8fe",
+      "lineHash": "5ee8b875747ee59ca1d15a44a90af58da4d937ea8641451f9f9e91b903123735"
     },
     {
       "type": "train",
       "step": 2300,
       "trainLoss": 2.6684,
       "lr": 0.000671,
-      "elapsedMs": 71865,
-      "gradNorm": 1.2766
+      "elapsedMs": 71057,
+      "gradNorm": 1.2766,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "5ee8b875747ee59ca1d15a44a90af58da4d937ea8641451f9f9e91b903123735",
+      "lineHash": "5b85e767a8fd3876cfc31fab1cce6257bcc00cd9715b85105045e845c6ff3bb4"
     },
     {
       "type": "train",
       "step": 2325,
       "trainLoss": 2.35,
       "lr": 0.000646,
-      "elapsedMs": 72569,
-      "gradNorm": 1.2651
+      "elapsedMs": 71738,
+      "gradNorm": 1.2651,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "5b85e767a8fd3876cfc31fab1cce6257bcc00cd9715b85105045e845c6ff3bb4",
+      "lineHash": "6b0b303005c23e547ac785d524efbe2c73a6c8b357962d7c254fcbbcb99b5fa9"
     },
     {
       "type": "train",
       "step": 2350,
       "trainLoss": 2.6777,
       "lr": 0.000622,
-      "elapsedMs": 73285,
-      "gradNorm": 1.4183
+      "elapsedMs": 72437,
+      "gradNorm": 1.4183,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "6b0b303005c23e547ac785d524efbe2c73a6c8b357962d7c254fcbbcb99b5fa9",
+      "lineHash": "32daf6838f34154da7d760330509b13873be539b9782d512a860c4f1b2301854"
     },
     {
       "type": "train",
       "step": 2375,
       "trainLoss": 2.57,
       "lr": 0.000599,
-      "elapsedMs": 74004,
-      "gradNorm": 1.3066
+      "elapsedMs": 73154,
+      "gradNorm": 1.3066,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "32daf6838f34154da7d760330509b13873be539b9782d512a860c4f1b2301854",
+      "lineHash": "c9f595f99aa4f3ce6a35c9a3b812dec79b9da2e126d5da961a69c75a636e5827"
     },
     {
       "type": "train",
       "step": 2400,
       "trainLoss": 2.4601,
       "lr": 0.000576,
-      "elapsedMs": 74712,
-      "gradNorm": 1.3515
+      "elapsedMs": 73859,
+      "gradNorm": 1.3515,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "c9f595f99aa4f3ce6a35c9a3b812dec79b9da2e126d5da961a69c75a636e5827",
+      "lineHash": "d711e4cdbaaace9c3c58a3e2022ee4774eb3b63a08f5ea6d136e40f91929794a"
     },
     {
       "type": "train",
       "step": 2425,
       "trainLoss": 2.4778,
       "lr": 0.000554,
-      "elapsedMs": 75402,
-      "gradNorm": 1.3315
+      "elapsedMs": 74543,
+      "gradNorm": 1.3315,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "d711e4cdbaaace9c3c58a3e2022ee4774eb3b63a08f5ea6d136e40f91929794a",
+      "lineHash": "0c8ccf0e9d3836337fb75fbfcf5f326a732957523891cb4a307b0da018dc115a"
     },
     {
       "type": "train",
       "step": 2450,
       "trainLoss": 2.6026,
       "lr": 0.000533,
-      "elapsedMs": 76093,
-      "gradNorm": 1.438
+      "elapsedMs": 75230,
+      "gradNorm": 1.4379,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "0c8ccf0e9d3836337fb75fbfcf5f326a732957523891cb4a307b0da018dc115a",
+      "lineHash": "61cbbde5b41b125fb7ea012164622c3f5758ffc753f1429f6f3458ae02c1295e"
     },
     {
       "type": "train",
       "step": 2475,
       "trainLoss": 2.5947,
       "lr": 0.000513,
-      "elapsedMs": 76789,
-      "gradNorm": 1.4084
+      "elapsedMs": 75923,
+      "gradNorm": 1.4084,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "61cbbde5b41b125fb7ea012164622c3f5758ffc753f1429f6f3458ae02c1295e",
+      "lineHash": "0e261437737f96975d1f0d09f2320557533096750d3750b19a09ef6dadeb6d71"
     },
     {
       "type": "train",
       "step": 2500,
       "trainLoss": 2.4589,
       "lr": 0.000494,
-      "elapsedMs": 77484,
-      "gradNorm": 1.3649
+      "elapsedMs": 76613,
+      "gradNorm": 1.3649,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "0e261437737f96975d1f0d09f2320557533096750d3750b19a09ef6dadeb6d71",
+      "lineHash": "783fcf15c1a2c5be01eefae61bdedec9533328debb0586b5b721163bfe1d4b08"
     },
     {
       "type": "val",
       "step": 2500,
       "valLossTok": 4.5409,
-      "valLossChar": 1.9649,
+      "valLossChar": 1.9652,
       "perplexity": 93.78,
-      "elapsedMs": 78950
+      "elapsedMs": 77982,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "783fcf15c1a2c5be01eefae61bdedec9533328debb0586b5b721163bfe1d4b08",
+      "lineHash": "32e8fd5d08b1b5a43770aaa102c65d288ce7331f16be49b97179289899e60868"
     },
     {
       "type": "train",
       "step": 2525,
       "trainLoss": 2.5185,
       "lr": 0.000476,
-      "elapsedMs": 78952,
-      "gradNorm": 1.3695
+      "elapsedMs": 77984,
+      "gradNorm": 1.3695,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "32e8fd5d08b1b5a43770aaa102c65d288ce7331f16be49b97179289899e60868",
+      "lineHash": "e3ff76958c856988fd75bbffcf985017460bc5417583497c45b4def96f246975"
     },
     {
       "type": "train",
       "step": 2550,
       "trainLoss": 2.6008,
       "lr": 0.000458,
-      "elapsedMs": 79647,
-      "gradNorm": 1.4292
+      "elapsedMs": 78682,
+      "gradNorm": 1.4292,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "e3ff76958c856988fd75bbffcf985017460bc5417583497c45b4def96f246975",
+      "lineHash": "1638a412aa8e35cfd89ca72eaa767dfc8caec0f9088b2047763599b6e135d448"
     },
     {
       "type": "train",
       "step": 2575,
       "trainLoss": 2.5448,
       "lr": 0.000441,
-      "elapsedMs": 80351,
-      "gradNorm": 1.4423
+      "elapsedMs": 79380,
+      "gradNorm": 1.4423,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "1638a412aa8e35cfd89ca72eaa767dfc8caec0f9088b2047763599b6e135d448",
+      "lineHash": "72a20f8e85161f01085ba4ec0ca4ec44b8c5c2419cfb7077fe077437b990ab4c"
     },
     {
       "type": "train",
       "step": 2600,
       "trainLoss": 2.2696,
       "lr": 0.000425,
-      "elapsedMs": 81052,
-      "gradNorm": 1.4134
+      "elapsedMs": 80067,
+      "gradNorm": 1.4134,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "72a20f8e85161f01085ba4ec0ca4ec44b8c5c2419cfb7077fe077437b990ab4c",
+      "lineHash": "e0ac98cf9cccab96fe669d65b7744c8c42bb351d92bc78c6cc05af7df053c12a"
     },
     {
       "type": "train",
       "step": 2625,
       "trainLoss": 2.5313,
       "lr": 0.00041,
-      "elapsedMs": 81749,
-      "gradNorm": 1.44
+      "elapsedMs": 80747,
+      "gradNorm": 1.44,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "e0ac98cf9cccab96fe669d65b7744c8c42bb351d92bc78c6cc05af7df053c12a",
+      "lineHash": "5c747bbeb6f7a6ce46fc963a68230184df6cbdc41b2c82d25d15a27eb26dce94"
     },
     {
       "type": "train",
       "step": 2650,
       "trainLoss": 2.5416,
       "lr": 0.000396,
-      "elapsedMs": 82446,
-      "gradNorm": 1.4297
+      "elapsedMs": 81438,
+      "gradNorm": 1.4297,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "5c747bbeb6f7a6ce46fc963a68230184df6cbdc41b2c82d25d15a27eb26dce94",
+      "lineHash": "3a1f3d1edf4964908afaca20bb8932b5f0db7c68345d3ac25035d3de14ba606a"
     },
     {
       "type": "train",
       "step": 2675,
       "trainLoss": 2.5657,
       "lr": 0.000383,
-      "elapsedMs": 83147,
-      "gradNorm": 1.4656
+      "elapsedMs": 82124,
+      "gradNorm": 1.4656,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "3a1f3d1edf4964908afaca20bb8932b5f0db7c68345d3ac25035d3de14ba606a",
+      "lineHash": "240fb1af0c86bee8a09062f84c9542c09f70138f6057b857fddb334d063b6367"
     },
     {
       "type": "train",
       "step": 2700,
       "trainLoss": 2.6561,
       "lr": 0.000371,
-      "elapsedMs": 83854,
-      "gradNorm": 1.4605
+      "elapsedMs": 82826,
+      "gradNorm": 1.4605,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "240fb1af0c86bee8a09062f84c9542c09f70138f6057b857fddb334d063b6367",
+      "lineHash": "9974d220269132266d2ba40568d93f7ff7ceea11380e7b13dab33314b20d053e"
     },
     {
       "type": "train",
       "step": 2725,
       "trainLoss": 2.4883,
       "lr": 0.00036,
-      "elapsedMs": 84550,
-      "gradNorm": 1.392
+      "elapsedMs": 83513,
+      "gradNorm": 1.392,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "9974d220269132266d2ba40568d93f7ff7ceea11380e7b13dab33314b20d053e",
+      "lineHash": "a620f2bfd7123cfb7cf6f434f12e9f9a7b4b50c28e7ce57a60db8e0e687ec0df"
     },
     {
       "type": "train",
       "step": 2750,
       "trainLoss": 2.7059,
       "lr": 0.00035,
-      "elapsedMs": 85229,
-      "gradNorm": 1.4797
+      "elapsedMs": 84213,
+      "gradNorm": 1.4797,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "a620f2bfd7123cfb7cf6f434f12e9f9a7b4b50c28e7ce57a60db8e0e687ec0df",
+      "lineHash": "3e0beada36cb159ca587a78466b9301c18db840fca51f1b8b636929839c91b6e"
     },
     {
       "type": "val",
       "step": 2750,
       "valLossTok": 4.5553,
-      "valLossChar": 1.9711,
+      "valLossChar": 1.9714,
       "perplexity": 95.14,
-      "elapsedMs": 86697
+      "elapsedMs": 85558,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "3e0beada36cb159ca587a78466b9301c18db840fca51f1b8b636929839c91b6e",
+      "lineHash": "0d345de4f3e345d0c2ab04946dd444194d1e48906d61b272c1765e7d51beaf47"
     },
     {
       "type": "train",
       "step": 2775,
       "trainLoss": 2.314,
       "lr": 0.00034,
-      "elapsedMs": 86698,
-      "gradNorm": 1.3636
+      "elapsedMs": 85560,
+      "gradNorm": 1.3636,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "0d345de4f3e345d0c2ab04946dd444194d1e48906d61b272c1765e7d51beaf47",
+      "lineHash": "cfea067f949b5e963637787a25d309dfc6e3a7b50b39067dba1196ce2a2417d0"
     },
     {
       "type": "train",
       "step": 2800,
       "trainLoss": 2.5791,
       "lr": 0.000332,
-      "elapsedMs": 87358,
-      "gradNorm": 1.5998
+      "elapsedMs": 86251,
+      "gradNorm": 1.5998,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "cfea067f949b5e963637787a25d309dfc6e3a7b50b39067dba1196ce2a2417d0",
+      "lineHash": "1864690146aa0c2f1e8e31db1ae607c158e4f435d65c8f554b445c17f17d2d3b"
     },
     {
       "type": "train",
       "step": 2825,
       "trainLoss": 2.5018,
       "lr": 0.000324,
-      "elapsedMs": 88014,
-      "gradNorm": 1.5117
+      "elapsedMs": 86940,
+      "gradNorm": 1.5117,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "1864690146aa0c2f1e8e31db1ae607c158e4f435d65c8f554b445c17f17d2d3b",
+      "lineHash": "201e5fa53e6b0a121704052c56e5c5dd4bdcfe113a436c8a09638a7658aecdd3"
     },
     {
       "type": "train",
       "step": 2850,
       "trainLoss": 2.413,
       "lr": 0.000318,
-      "elapsedMs": 88693,
-      "gradNorm": 1.4414
+      "elapsedMs": 87637,
+      "gradNorm": 1.4414,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "201e5fa53e6b0a121704052c56e5c5dd4bdcfe113a436c8a09638a7658aecdd3",
+      "lineHash": "d96bbecbb2349d0470bdfe22f93bd58dbc60f9cd7c0c9247d041e6ee5354dd9d"
     },
     {
       "type": "train",
       "step": 2875,
       "trainLoss": 2.5066,
       "lr": 0.000313,
-      "elapsedMs": 89362,
-      "gradNorm": 1.5271
+      "elapsedMs": 88320,
+      "gradNorm": 1.5271,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "d96bbecbb2349d0470bdfe22f93bd58dbc60f9cd7c0c9247d041e6ee5354dd9d",
+      "lineHash": "95e6c77d80f1d04c4991a1eaa117fe0752545612c8f244383fa3a764b567d6c4"
     },
     {
       "type": "train",
       "step": 2900,
       "trainLoss": 2.3637,
       "lr": 0.000308,
-      "elapsedMs": 90036,
-      "gradNorm": 1.5105
+      "elapsedMs": 89005,
+      "gradNorm": 1.5105,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "95e6c77d80f1d04c4991a1eaa117fe0752545612c8f244383fa3a764b567d6c4",
+      "lineHash": "13d9177ca443a7b0ffc5f4e39c20465514ebf983e2b261b96631672ba3f09aaf"
     },
     {
       "type": "train",
       "step": 2925,
       "trainLoss": 2.5597,
       "lr": 0.000305,
-      "elapsedMs": 90735,
-      "gradNorm": 1.4762
+      "elapsedMs": 89720,
+      "gradNorm": 1.4762,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "13d9177ca443a7b0ffc5f4e39c20465514ebf983e2b261b96631672ba3f09aaf",
+      "lineHash": "75c5a5538f91b02b43430983bccd724f68e7322ac6cb76d78691465e7639c4fe"
     },
     {
       "type": "train",
       "step": 2950,
       "trainLoss": 2.5854,
       "lr": 0.000302,
-      "elapsedMs": 91448,
-      "gradNorm": 1.567
+      "elapsedMs": 90425,
+      "gradNorm": 1.567,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "75c5a5538f91b02b43430983bccd724f68e7322ac6cb76d78691465e7639c4fe",
+      "lineHash": "f54249f70530d9c751bc2924385d02662e1469ab538f1ce1b5a5c6c38902ad22"
     },
     {
       "type": "train",
       "step": 2975,
       "trainLoss": 2.4363,
       "lr": 0.000301,
-      "elapsedMs": 92145,
-      "gradNorm": 1.4639
+      "elapsedMs": 91126,
+      "gradNorm": 1.4639,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "f54249f70530d9c751bc2924385d02662e1469ab538f1ce1b5a5c6c38902ad22",
+      "lineHash": "4db7b8df2f6c9a117d7385b7738e4cc1a67ae3087469f6d616747f9bec1140f1"
     },
     {
       "type": "train",
       "step": 3000,
       "trainLoss": 2.5125,
       "lr": 0.0003,
-      "elapsedMs": 92850,
-      "gradNorm": 1.5015
+      "elapsedMs": 91810,
+      "gradNorm": 1.5015,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "4db7b8df2f6c9a117d7385b7738e4cc1a67ae3087469f6d616747f9bec1140f1",
+      "lineHash": "8e33f1b70ed2e3abe953157ee34baaec1b5b23347de96ecb02deca974c0dbe6e"
     },
     {
       "type": "val",
       "step": 3000,
-      "valLossTok": 4.6209,
-      "valLossChar": 1.9995,
-      "perplexity": 101.59,
-      "elapsedMs": 94321
+      "valLossTok": 4.6208,
+      "valLossChar": 1.9998,
+      "perplexity": 101.58,
+      "elapsedMs": 93131,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "8e33f1b70ed2e3abe953157ee34baaec1b5b23347de96ecb02deca974c0dbe6e",
+      "lineHash": "b084d28383cc4cd4e13c69aea7a2f169c9a8b4b3457e1b67d898d10ed1310e59"
+    },
+    {
+      "type": "footer",
+      "sealedLines": 132,
+      "seed": 42,
+      "totalSteps": 3000,
+      "bestValTok": 4.3489,
+      "bestStep": 1000,
+      "finalValTok": 4.6208,
+      "finalValChar": 1.9998,
+      "wallClockMs": 93131,
+      "commit": "ed07e1055f0e57dd3ffdecc03e54216d4a9df90f",
+      "configHash": "5b6f963ff85472fc860b8fcb499dbc594d2b006d1237379451900548df385a35",
+      "prevHash": "b084d28383cc4cd4e13c69aea7a2f169c9a8b4b3457e1b67d898d10ed1310e59",
+      "lineHash": "9ad0ed9f6b34c3bd0559ce5117ec06d2ef18f9b0522db24cafa06c074ad2d8e6"
     }
   ]
 }

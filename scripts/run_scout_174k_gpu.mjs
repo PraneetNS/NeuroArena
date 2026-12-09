@@ -1,11 +1,24 @@
-import { spawn } from 'node:child_process';
+import { spawn, execSync } from 'node:child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import http from 'http';
 
 const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const DEBUG_PORT = 9222;
+const HTTP_PORT = 3096 + Math.floor(Math.random() * 400);
+const DEBUG_PORT = 9229 + Math.floor(Math.random() * 400);
 const PROFILE_DIR = path.resolve('scratch/chrome_gpu_scout_' + Date.now());
+const VAL_CPT = 2.3106568052842125;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.bin': 'application/octet-stream',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8'
+};
 
 function wait(ms) {
   return new Promise(res => setTimeout(res, ms));
@@ -29,13 +42,25 @@ async function main() {
   // Load bpe1024-v2 JSON
   const bpeJson = fs.readFileSync('packages/ml-core/data/bpe_1024.json', 'utf-8');
 
-  // Read git commit
-  let commitHash = 'unknown';
-  try {
-    commitHash = fs.readFileSync('.git/refs/heads/main', 'utf-8').trim();
-  } catch {}
+  // Read exact git HEAD commit
+  const commitHash = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
+
+  const distDir = path.resolve('apps/game/dist');
+  const server = http.createServer((req, res) => {
+    const urlPath = (req.url || '/').split('?')[0];
+    const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+    const filePath = path.join(distDir, rel);
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' });
+      fs.createReadStream(filePath).pipe(res);
+    } else {
+      res.writeHead(404); res.end('Not found');
+    }
+  });
+  await new Promise(r => server.listen(HTTP_PORT, '127.0.0.1', r));
 
   console.log(`Commit: ${commitHash}`);
+  console.log(`Serving apps/game/dist on http://127.0.0.1:${HTTP_PORT}`);
   console.log('Starting Headless Chrome with WebGPU on port', DEBUG_PORT);
 
   const chromeProcess = spawn(CHROME_PATH, [
@@ -65,7 +90,7 @@ async function main() {
   await new Promise(r => ws.onopen = r);
 
   const target = await new Promise(res => {
-    ws.send(JSON.stringify({ id: 1, method: 'Target.createTarget', params: { url: 'http://localhost:3000/?direct=1' } }));
+    ws.send(JSON.stringify({ id: 1, method: 'Target.createTarget', params: { url: `http://127.0.0.1:${HTTP_PORT}/?direct=1` } }));
     ws.onmessage = (e) => {
       const d = JSON.parse(e.data);
       if (d.id === 1) res(d.result);
@@ -248,6 +273,23 @@ async function main() {
           contextLen: 128
         };
 
+        const configHash = mlCore.computeConfigHash({
+          model: 'Scout',
+          gptConfig: scoutConfig,
+          batchSize: B,
+          contextLen: T,
+          totalSteps,
+          lr: baseLR,
+          minLR: baseLR * 0.1,
+          warmupSteps: 100,
+          weightDecay: 0.1,
+          seed,
+          tokenizerVersion: 'bpe1024-v2',
+          trainTokensLen: trainTokens.length,
+          valTokensLen: valTokens.length
+        });
+        const chain = new mlCore.RollingLogChain(${JSON.stringify(commitHash)}, configHash);
+
         const gpuModel = new mlCore.GpuModel(ctx, scoutConfig, undefined, B, T);
         const computedParams = gpuModel.totalParams; // 446304
 
@@ -340,14 +382,14 @@ async function main() {
             const gradNorm = normArr[0];
             const curLR = scheduler.getLR(step - 1);
 
-            runLog.push({
+            runLog.push(chain.nextLine({
               type: 'train',
               step,
               trainLoss: Number(trainLoss.toFixed(4)),
               lr: Number(curLR.toFixed(6)),
               elapsedMs,
               gradNorm: Number(gradNorm.toFixed(4))
-            });
+            }));
 
             window.onTrainingProgress(JSON.stringify({
               seed,
@@ -367,38 +409,50 @@ async function main() {
               minValTok = lastValTok;
               minValStep = step;
             }
-            runLog.push({
+            runLog.push(chain.nextLine({
               type: 'val',
               step,
               valLossTok: lastValTok,
-              valLossChar: Number((lastValTok / 2.311).toFixed(4)),
+              valLossChar: Number((lastValTok / ${VAL_CPT}).toFixed(4)),
               perplexity: Number(Math.exp(lastValTok).toFixed(2)),
               elapsedMs: Math.round(performance.now() - tStart)
-            });
+            }));
           }
         }
 
         const wallClockMs = Math.round(performance.now() - tStart);
         const finalTrainLoss = runLog.filter(x => x.type === 'train').pop()?.trainLoss ?? 0;
+        const footerLine = chain.sealFooter({
+          seed,
+          totalSteps,
+          bestValTok: minValTok,
+          bestStep: minValStep,
+          finalValTok: lastValTok,
+          finalValChar: Number((lastValTok / ${VAL_CPT}).toFixed(4)),
+          wallClockMs
+        });
+        runLog.push(footerLine);
 
         const runResult = {
           model: 'Scout',
           params: computedParams,
           config: scoutConfig,
+          configHash,
+          chainSealHash: footerLine.lineHash,
           budget: '174k',
           tokens: 174151,
           steps: totalSteps,
           seed,
           lr: baseLR,
-          commit: '${commitHash}',
+          commit: ${JSON.stringify(commitHash)},
           tokenizerVersion: 'bpe1024-v2',
           evalSet: 'General VAL (4 Held-Out Plays)',
           evalSetHash: '8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9',
-          charsPerToken: 2.311,
+          charsPerToken: ${VAL_CPT},
           finalValTok: lastValTok,
-          finalValChar: Number((lastValTok / 2.311).toFixed(4)),
+          finalValChar: Number((lastValTok / ${VAL_CPT}).toFixed(4)),
           minValTok,
-          minValChar: Number((minValTok / 2.311).toFixed(4)),
+          minValChar: Number((minValTok / ${VAL_CPT}).toFixed(4)),
           minValStep,
           finalTrainLoss,
           wallClockMs,
@@ -416,10 +470,14 @@ async function main() {
     const runFile = await runPromise;
     completedRuns.push(runFile);
 
-    // Save run file to docs/results/runs/
+    // Save run file to docs/results/runs/ and chained JSONL to docs/results/runs/logs/
     const filePath = path.join(runsDir, `scout_174k_3000_seed${seed}.json`);
     fs.writeFileSync(filePath, JSON.stringify(runFile, null, 2), 'utf8');
-    console.log(`Saved run file to: ${filePath}`);
+    const jsonlDir = path.join(runsDir, 'logs');
+    fs.mkdirSync(jsonlDir, { recursive: true });
+    const jsonlPath = path.join(jsonlDir, `scout_174k_3000_seed${seed}.jsonl`);
+    fs.writeFileSync(jsonlPath, runFile.log.map(entry => JSON.stringify(entry)).join('\n') + '\n', 'utf8');
+    console.log(`Saved run file to: ${filePath} & sealed JSONL to: ${jsonlPath}`);
   }
 
   console.log('\n========================================================================');
@@ -463,6 +521,8 @@ async function main() {
   pageWs.close();
   ws.close();
   chromeProcess.kill();
+  server.close();
+  try { fs.rmSync(PROFILE_DIR, { recursive: true, force: true }); } catch {}
 }
 
 main().catch(console.error);
