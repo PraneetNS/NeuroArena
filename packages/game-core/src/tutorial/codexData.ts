@@ -188,7 +188,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'observatory_unlocked',
     paragraphs: [
       'Self-attention allows tokens to communicate dynamically across distance. For every position, queries ask questions, keys publish addresses, and values provide information. Dot products between queries and keys dictate how much focus each token directs toward its predecessors.',
-      'In multi-head attention, distinct heads specialize across context ranges. In the current clean canonical Elder-H (split shakespeare-4play-v2, evaluated over 200 random General VAL windows, T=128), 6 of 16 heads pass the strict local-window threshold (>=0.60 mass, >=2x causal chance): L0H2 (0.88), L0H3 (0.81), L2H0 (0.72), L2H1 (0.65), L2H3 (0.77), and L3H3 (0.67). None pass the previous-token (>=0.40) or first-token sink (>=0.30) thresholds; the remaining 10 heads carry no clear pattern label.'
+      'In multi-head attention, distinct heads specialize across context ranges. In the current clean canonical Elder-H (split shakespeare-4play-v2, evaluated over 200 random General VAL windows, T=128), 6 of 16 heads pass the strict local-window threshold (>=0.60 mass, >=2x causal chance): L0H2 (0.877), L0H3 (0.804), L2H0 (0.723), L2H1 (0.651), L2H3 (0.773), and L3H3 (0.663). Within that group, L0H2 (prev=0.388, 11.1x chance) and L0H3 (prev=0.369, 10.6x chance) carry the previous-token leaning label (>=0.30 mass & >=8x causal chance 0.035). Zero heads reach the strict previous-token head threshold (>=0.40) or first-token sink threshold (>=0.30); the remaining 10 heads carry no clear pattern label.'
     ],
     formulaPlain: 'Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V',
     widgetType: 'attention_matrix'

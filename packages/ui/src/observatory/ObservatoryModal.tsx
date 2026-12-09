@@ -581,10 +581,13 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
                     }}
                   >
                     <li>
-                      <strong>Local-Window Routing (6 / 16 Heads):</strong> Across 200 random General VAL windows (T=128, split <code>shakespeare-4play-v2</code>), six heads pass the strict local-window threshold (&ge;0.60 mass &amp; &ge;2&times; causal chance 0.162): <strong>L0H2 (0.88), L0H3 (0.81), L2H0 (0.72), L2H1 (0.65), L2H3 (0.77), and L3H3 (0.67)</strong>.
+                      <strong>Previous-Token Leaning (2 / 16 Heads):</strong> Two heads meet the <code>previous-token leaning</code> tier (&ge;0.30 mean previous-token mass &amp; &ge;8&times; causal chance 0.035): <strong>L0H2 (0.388, 11.1&times;) and L0H3 (0.369, 10.6&times;)</strong>. Both also fall inside the 6 local-window heads below; zero heads clear the strict <code>previous-token head</code> floor (&ge;0.40).
                     </li>
                     <li>
-                      <strong>No Dedicated Previous-Token or Sink Heads:</strong> Zero heads pass the strict previous-token threshold (&ge;0.40 &amp; &ge;2&times; chance 0.035) or first-token sink threshold (&ge;0.30 &amp; &ge;2&times; chance 0.042); the remaining 10 heads are labeled <code>no clear pattern</code>.
+                      <strong>Local-Window Routing (6 / 16 Heads):</strong> Across 200 random General VAL windows (T=128, split <code>shakespeare-4play-v2</code>), six heads pass the strict local-window threshold (&ge;0.60 mass &amp; &ge;2&times; causal chance 0.162): <strong>L0H2 (0.877), L0H3 (0.804), L2H0 (0.723), L2H1 (0.651), L2H3 (0.773), and L3H3 (0.663)</strong>.
+                    </li>
+                    <li>
+                      <strong>No Dedicated Previous-Token (&ge;0.40) or Sink Heads:</strong> Zero heads pass the strict <code>previous-token head</code> threshold (&ge;0.40) or first-token sink threshold (&ge;0.30 &amp; &ge;2&times; chance 0.042); the remaining 10 heads are labeled <code>no clear pattern</code>.
                     </li>
                     <li>
                       <strong>Syntactic Geometry:</strong> Word embeddings form distinct clusters for modal verbs, determiners, and adjectives through gradient co-occurrence.

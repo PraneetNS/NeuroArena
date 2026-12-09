@@ -162,6 +162,7 @@ export function computeHeadMetrics(probs: Float32Array | Float64Array, T: number
 
   // Strict thresholded classification label:
   // previous-token: ratio >= 2.0 AND prevTokenScore >= 0.40
+  // previous-token leaning: ratio >= 8.0 AND prevTokenScore >= 0.30
   // first-token: ratio >= 2.0 AND firstTokenScore >= 0.30
   // local-window: ratio >= 2.0 AND localWindowScore >= 0.60
   // everything else: "no clear pattern"
@@ -172,6 +173,12 @@ export function computeHeadMetrics(probs: Float32Array | Float64Array, T: number
 
   if (prevRatio >= 2.0 && prevTokenScore >= 0.40) {
     label = `previous-token (${prevTokenScore.toFixed(2)}, ${prevRatio.toFixed(1)}x chance)`;
+  } else if (prevRatio >= 8.0 && prevTokenScore >= 0.30) {
+    const prevLeaning = `previous-token leaning (${prevTokenScore.toFixed(2)}, ${prevRatio.toFixed(1)}x chance)`;
+    label =
+      localRatio >= 2.0 && localWindowScore >= 0.60
+        ? `${prevLeaning} · local window (${localWindowScore.toFixed(2)}, ${localRatio.toFixed(1)}x)`
+        : prevLeaning;
   } else if (firstRatio >= 2.0 && firstTokenScore >= 0.30) {
     label = `first-token (${firstTokenScore.toFixed(2)}, ${firstRatio.toFixed(1)}x chance)`;
   } else if (localRatio >= 2.0 && localWindowScore >= 0.60) {

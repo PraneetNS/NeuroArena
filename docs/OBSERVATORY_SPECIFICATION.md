@@ -44,15 +44,17 @@ Each attention head $(l, h)$ is evaluated against deterministic mechanistic diag
   $$H = \frac{1}{T} \sum_{t=0}^{T-1} \left( -\sum_{s=0}^t A_{t, s} \log_2(A_{t, s} + \epsilon) \right)$$
 
 #### Strict Pattern Labeling Rule:
-A head receives a semantic label only if it passes both the relative ratio and the strict absolute floor:
-- `previous-token`: $S_{\text{prev}} \ge 0.40$
-- `local-window`: $S_{\text{local}} \ge 0.60$
-- `first-token`: $S_{\text{first}} \ge 0.30$
+A head receives a semantic label only if it passes both the relative ratio and the absolute floor:
+- `previous-token head`: $S_{\text{prev}} \ge 0.40$ and ratio $\ge 2.0\times$ causal chance
+- `previous-token leaning`: $S_{\text{prev}} \ge 0.30$ and ratio $\ge 8.0\times$ causal chance
+- `local-window`: $S_{\text{local}} \ge 0.60$ and ratio $\ge 2.0\times$ causal chance
+- `first-token`: $S_{\text{first}} \ge 0.30$ and ratio $\ge 2.0\times$ causal chance
 - All other heads are explicitly labelled `no clear pattern`.
 
 #### Current Clean Canonical Elder-H Empirical Taxonomy (`shakespeare-4play-v2`, 200 General VAL Windows, $T=128$):
-- **6 `local-window` heads**: `L0H2` (0.88), `L0H3` (0.81), `L2H0` (0.72), `L2H1` (0.65), `L2H3` (0.77), `L3H3` (0.67).
-- **0 `previous-token` heads** (none reach $\ge 0.40$).
+- **2 `previous-token leaning` heads**: `L0H2` (`prev=0.388`, `11.1x` chance) and `L0H3` (`prev=0.369`, `10.6x` chance); both also pass `local-window`.
+- **6 `local-window` heads**: `L0H2` (0.877), `L0H3` (0.804), `L2H0` (0.723), `L2H1` (0.651), `L2H3` (0.773), `L3H3` (0.663).
+- **0 `previous-token head`s** (none reach $\ge 0.40$).
 - **0 `first-token` sink heads** (none reach $\ge 0.30$).
 - **10 `no clear pattern` heads** (remaining heads across layers 0–3).
 
