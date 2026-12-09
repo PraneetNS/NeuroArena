@@ -93,6 +93,7 @@ export function applyTunedOcrNoise(text: string, rng: Xoshiro128StarStar): strin
 }
 
 export class ShardGenerator {
+  private worldSeed: number;
   private rng: Xoshiro128StarStar;
 
   public trainPages: string[];
@@ -113,6 +114,7 @@ export class ShardGenerator {
   private shardCounter = 0;
 
   constructor(worldSeed: number) {
+    this.worldSeed = worldSeed;
     this.rng = new Xoshiro128StarStar(worldSeed);
 
     this.trainPages = extractPagesFromCorpus(getRuntimeTrainCorpus());
@@ -134,6 +136,15 @@ export class ShardGenerator {
     }
   }
 
+  private static shardSeed(worldSeed: number, shardId: string): number {
+    let h = (2166136261 ^ (worldSeed >>> 0)) >>> 0;
+    for (let i = 0; i < shardId.length; i++) {
+      h ^= shardId.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h || 1;
+  }
+
   public createShard(
     tag: QualityTag,
     regionId: string,
@@ -141,6 +152,7 @@ export class ShardGenerator {
   ): Shard {
     this.shardCounter++;
     const id = `shard-${this.shardCounter.toString().padStart(4, '0')}`;
+    const shardRng = new Xoshiro128StarStar(ShardGenerator.shardSeed(this.worldSeed, id));
     let text = '';
     let sourceId = 'shakespeare-folio-train';
 
@@ -155,7 +167,7 @@ export class ShardGenerator {
       case 'ocr_noise': {
         const base = this.trainPages[(300 + this.ocrCursor) % this.trainPages.length];
         this.ocrCursor++;
-        text = applyTunedOcrNoise(base, this.rng);
+        text = applyTunedOcrNoise(base, shardRng);
         sourceId = 'archive-microfiche-scan';
         break;
       }
@@ -167,7 +179,7 @@ export class ShardGenerator {
           this.duplicateSourceIndex++;
         }
 
-        const mode = this.rng.nextFloat();
+        const mode = shardRng.nextFloat();
         if (mode < 0.4) {
           text = src;
         } else if (mode < 0.7) {
@@ -182,7 +194,7 @@ export class ShardGenerator {
       case 'boilerplate': {
         const base = this.trainPages[(360 + this.boilerplateCursor) % this.trainPages.length];
         this.boilerplateCursor++;
-        text = mixBoilerplate(base, this.rng);
+        text = mixBoilerplate(base, shardRng);
         sourceId = 'gutenberg-web-license';
         break;
       }

@@ -281,7 +281,7 @@ export class NeuroArenaGame {
           .then((res) => res.text())
           .then((fullTrainText) => {
             if (fullTrainText && fullTrainText.length > 4000000) {
-              this.shardWorld?.refreshFromFullTrainCorpus(fullTrainText);
+              this.shardWorld?.refreshFromFullTrainCorpus(fullTrainText.replace(/\r\n/g, '\n'));
             }
           })
           .catch((err) => {

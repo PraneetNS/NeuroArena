@@ -373,8 +373,10 @@ export class ShardWorld {
     const gen = new ShardGenerator(42);
     for (const shard of this.worldState.shards) {
       const updated = gen.createShard(shard.tag, shard.regionId, shard.position);
-      shard.text = updated.text;
-      shard.length = updated.length;
+      if (!this.vault.hasShard(shard.id) && updated.text !== shard.text) {
+        shard.text = updated.text;
+        shard.length = updated.length;
+      }
     }
     this.scanCache.clear();
     this.scanCacheFingerprint = '';
