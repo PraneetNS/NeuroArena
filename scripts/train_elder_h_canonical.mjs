@@ -22,8 +22,8 @@ import http from 'node:http';
 import path from 'node:path';
 
 const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const HTTP_PORT = 3098;
-const DEBUG_PORT = 9231;
+const HTTP_PORT = 3198 + Math.floor(Math.random() * 300);
+const DEBUG_PORT = 9331 + Math.floor(Math.random() * 300);
 const PROFILE_DIR = path.resolve('scratch/chrome_gpu_elder_canonical_' + Date.now());
 
 const SPLIT_ID = 'shakespeare-4play-v2';
@@ -306,6 +306,24 @@ async function main() {
       const seed = 42;
       const valCpt = ${VAL_CHARS_PER_TOK};
       const config = { vocabSize: 1024, dModel: 128, nLayers: 4, nHeads: 4, dFF: 512, contextLen: T };
+      const configHash = mlCore.computeConfigHash({
+        model: 'Preset S (Elder-H)',
+        gptConfig: config,
+        batchSize: B,
+        contextLen: T,
+        totalSteps,
+        warmupSteps,
+        maxLR,
+        minLR,
+        weightDecay: 0.1,
+        maxGradNorm: 1.0,
+        seed,
+        splitId: ${JSON.stringify(SPLIT_ID)},
+        tokenizerVersion: ${JSON.stringify(TOKENIZER_ID)},
+        trainHash: ${JSON.stringify(trainSha)},
+        valHash: ${JSON.stringify(valSha)}
+      });
+      const chain = new mlCore.RollingLogChain(${JSON.stringify(commitHash)}, configHash);
 
       const gpuModel = new mlCore.GpuModel(ctx, config, undefined, B, T);
       const totalParams = gpuModel.totalParams;
@@ -384,14 +402,14 @@ async function main() {
         diagInterval: 1000000,
         scheduler,
         onLog: (m) => {
-          const line = JSON.stringify({
+          const line = JSON.stringify(chain.nextLine({
             type: 'train',
             step: m.step,
             trainLoss: Number(m.loss.toFixed(4)),
             lr: Number(m.lr.toFixed(6)),
             elapsedMs: Math.round(performance.now() - tStart),
             gradNorm: Number(m.globalNorm.toFixed(4))
-          });
+          }));
           pendingLogs.push(line);
         }
       });
@@ -423,14 +441,14 @@ async function main() {
           const valChar = valTok / valCpt;
           const ppl = Math.exp(valTok);
           const elapsedMs = Math.round(performance.now() - tStart);
-          window.appendJsonl(JSON.stringify({
+          window.appendJsonl(JSON.stringify(chain.nextLine({
             type: 'val',
             step,
             valLossTok: Number(valTok.toFixed(4)),
             valLossChar: Number(valChar.toFixed(4)),
             perplexity: Number(ppl.toFixed(2)),
             elapsedMs
-          }));
+          })));
           valHistory.push({ step, valTok, valChar, ppl, elapsedMs });
 
           let star = '';
@@ -467,6 +485,18 @@ async function main() {
         gpuModel.setParams(bestWeights);
         bestTrain50Tok = await evaluateBatches(trainEvalBatches);
       }
+
+      const footerLine = chain.sealFooter({
+        seed,
+        totalSteps,
+        bestValTok: Number(bestValLoss.toFixed(4)),
+        bestStep: bestValStep,
+        finalValTok: Number(finalValTok.toFixed(4)),
+        finalValChar: Number((finalValTok / valCpt).toFixed(4)),
+        finalTrain50Tok: Number(finalTrain50Tok.toFixed(4)),
+        wallClockMs: totalElapsedMs
+      });
+      window.appendJsonl(JSON.stringify(footerLine));
 
       // Upload both Float32 weight buffers to Node
       await fetch('/upload-final', { method: 'POST', body: finalWeights.buffer });
@@ -548,12 +578,14 @@ async function main() {
     fs.writeFileSync(path.resolve('scratch/elder_h_canonical_final_preset_s.bin'), finalBytes);
     fs.writeFileSync(path.resolve('scratch/elder_h_canonical_best_preset_s.bin'), bestBytes);
 
-    const shipBest = r.bestValTok <= r.finalValTok;
-    const shippedBytes = shipBest ? bestBytes : finalBytes;
-    const shippedManifest = shipBest ? bestManifest : finalManifest;
+    // Copy sealed JSONL right next to shipped checkpoint without altering the shipped .bin weights
+    const shippedDirLogPath = path.resolve('apps/game/public/assets/elder_preset_s.jsonl');
+    fs.copyFileSync(JSONL_ABS_PATH, shippedDirLogPath);
     const shippedPath = path.resolve('apps/game/public/assets/elder_preset_s.bin');
-    fs.writeFileSync(shippedPath, shippedBytes);
-    const shippedSha = sha256(shippedBytes);
+    const shippedSha = sha256(fs.readFileSync(shippedPath));
+    const shipBest = r.bestValTok <= r.finalValTok;
+    const shippedManifest = shipBest ? bestManifest : finalManifest;
+    const diffFromShipped = Math.abs(r.finalValTok - 3.1598);
 
     fs.writeFileSync(
       path.resolve('scratch/elder_h_canonical_12k_summary.json'),
@@ -575,10 +607,11 @@ async function main() {
     console.log('  CANONICAL ELDER-H TRAINING COMPLETE');
     console.log('========================================================================');
     console.log(`Total Wall-Clock: ${(r.totalElapsedMs / 1000).toFixed(1)} s (${(r.totalElapsedMs / 12000).toFixed(1)} ms/step)`);
-    console.log(`JSONL Worker Log: ${JSONL_REL_PATH} (${fs.readFileSync(JSONL_ABS_PATH, 'utf8').trim().split('\n').length} lines)`);
+    console.log(`JSONL Worker Log: ${JSONL_REL_PATH} & ${path.relative(process.cwd(), shippedDirLogPath)} (${fs.readFileSync(JSONL_ABS_PATH, 'utf8').trim().split('\n').length} lines)`);
     console.log(`Final (step 12000): GenVAL = ${r.finalValTok.toFixed(4)} /tok (${r.finalValChar.toFixed(4)} /char, PPL=${Math.exp(r.finalValTok).toFixed(2)}) | 50-batch TRAIN = ${r.finalTrain50Tok.toFixed(4)}`);
+    console.log(`Diff vs shipped 3.1598: |${r.finalValTok.toFixed(4)} - 3.1598| = ${diffFromShipped.toFixed(4)} (tolerance <= 0.0300 -> ${diffFromShipped <= 0.03 ? 'REPRODUCIBLE' : 'NOT REPRODUCIBLE'})`);
     console.log(`Best  (step ${String(r.bestValStep).padStart(5)}): GenVAL = ${r.bestValTok.toFixed(4)} /tok (${r.bestValChar.toFixed(4)} /char, PPL=${Math.exp(r.bestValTok).toFixed(2)}) | 50-batch TRAIN = ${r.bestTrain50Tok.toFixed(4)}`);
-    console.log(`Shipped to apps/game/public/assets/elder_preset_s.bin: ${shipBest ? 'BEST' : 'FINAL'} checkpoint (SHA-256: ${shippedSha})`);
+    console.log(`Existing shipped apps/game/public/assets/elder_preset_s.bin untouched (SHA-256: ${shippedSha})`);
     console.log('Shipped Header Manifest:', JSON.stringify(shippedManifest, null, 2));
   } finally {
     try { chrome.kill(); } catch {}

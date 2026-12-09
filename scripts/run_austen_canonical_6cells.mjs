@@ -20,8 +20,8 @@ import path from 'node:path';
 import { ByteBPE } from '../packages/ml-core/src/tokenizers/bpe.js';
 
 const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const HTTP_PORT = 3097;
-const DEBUG_PORT = 9236;
+const HTTP_PORT = 3297 + Math.floor(Math.random() * 200);
+const DEBUG_PORT = 9436 + Math.floor(Math.random() * 200);
 const PROFILE_DIR = path.resolve('scratch/chrome_r1j_austen_' + Date.now());
 const SPLIT_ID = 'shakespeare-4play-v2';
 const VAL_CPT = 2.3106568052842125;
@@ -112,7 +112,9 @@ async function main() {
   console.log(`Commit:         ${commit}`);
   console.log(`Split ID:       ${SPLIT_ID}`);
   console.log(`Base Elder-H:   apps/game/public/assets/elder_preset_s.bin (SHA-256: ${elderSha})`);
-  console.log(`Austen Tuning:  ${tuningTokens.length.toLocaleString()} tok | Held-Out: ${heldOutTokens.length.toLocaleString()} tok (${heldOutCpt.toFixed(4)} ch/tok)`);
+  const aTuneSha = sha256(Buffer.from(tuningTokens.buffer, tuningTokens.byteOffset, tuningTokens.byteLength));
+  const aHeldSha = sha256(Buffer.from(heldOutTokens.buffer, heldOutTokens.byteOffset, heldOutTokens.byteLength));
+  console.log(`Austen Tuning:  ${tuningTokens.length.toLocaleString()} tok (SHA-256: ${aTuneSha}) | Held-Out: ${heldOutTokens.length.toLocaleString()} tok (${heldOutCpt.toFixed(4)} ch/tok, SHA-256: ${aHeldSha})`);
 
   const logsDir = path.resolve('docs/results/runs/logs');
   fs.mkdirSync(logsDir, { recursive: true });
@@ -333,6 +335,25 @@ async function main() {
           warmupSteps: Math.min(20, Math.floor(cell.steps / 5)),
           totalSteps: cell.steps
         });
+        const configHash = mlCore.computeConfigHash({
+          model: 'Elder-H Austen Adaptation',
+          baseElderSha: ${JSON.stringify(elderSha)},
+          gptConfig: cfg,
+          lr,
+          steps: cell.steps,
+          replayPct: cell.replayPct,
+          batchSize: B,
+          contextLen: T,
+          warmupSteps: Math.min(20, Math.floor(cell.steps / 5)),
+          weightDecay: 0.05,
+          maxGradNorm: 1.0,
+          splitId: ${JSON.stringify(SPLIT_ID)},
+          tokenizerVersion: 'bpe1024-v2',
+          aTuneLen: aTune.length,
+          aHeldLen: aHeld.length,
+          sGenValLen: sGenVal.length
+        });
+        const chain = new mlCore.RollingLogChain(${JSON.stringify(commit)}, configHash);
         const t0 = performance.now();
         const jsonlLines = [];
         const trainer = new mlCore.GpuTrainer(gpuModel, {
@@ -343,14 +364,14 @@ async function main() {
           diagInterval: 1000000,
           scheduler,
           onLog: (m) => {
-            jsonlLines.push(JSON.stringify({
+            jsonlLines.push(JSON.stringify(chain.nextLine({
               type: 'train',
               step: m.step,
               trainLoss: Number(m.loss.toFixed(4)),
               lr: Number(m.lr.toFixed(6)),
               elapsedMs: Math.round(performance.now() - t0),
               gradNorm: Number(m.globalNorm.toFixed(4))
-            }));
+            })));
           }
         });
 
@@ -391,18 +412,33 @@ async function main() {
         const passes = genValDrift <= 0.10;
         const logName = 'austen_canonical_lr3e-4_steps' + cell.steps + '_replay' + cell.replayPct + '.jsonl';
 
-        jsonlLines.push(JSON.stringify({
+        const valLineObj = chain.nextLine({
           type: 'val',
           step: cell.steps,
           austenHeldTok: Number(austenHeldTok.toFixed(4)),
           austenHeldChar: Number(austenHeldChar.toFixed(4)),
-          austenTuneTok: Number(austenTuneTok.toFixed(4)),
+          austenTuneTok: Number(austenTuneTok.toFixed(7)),
           shakeGenValTok: Number(shakeGenValTok.toFixed(4)),
           shakeGenValDrift: Number(genValDrift.toFixed(4)),
           passesDriftGate: passes,
           elapsedMs
-        }));
+        });
+        jsonlLines.push(JSON.stringify(valLineObj));
+        const footerObj = chain.sealFooter({
+          steps: cell.steps,
+          replayPct: cell.replayPct,
+          austenHeldTok: Number(austenHeldTok.toFixed(4)),
+          austenTuneTok: Number(austenTuneTok.toFixed(7)),
+          shakeGenValTok: Number(shakeGenValTok.toFixed(4)),
+          wallClockMs: elapsedMs
+        });
+        jsonlLines.push(JSON.stringify(footerObj));
         window.writeLogFile(JSON.stringify({ filename: logName, content: jsonlLines.join('\\n') + '\\n' }));
+
+        if (cell.steps === 1000 && cell.replayPct === 25) {
+          window.logLine('  [Item 3 Tuning Loss Raw Line (lr=3e-4, steps=1000, replay=25%)]: ' + JSON.stringify(valLineObj));
+          window.logLine('  [Item 3 Evaluator Input]: aTuneLen=' + aTune.length + ' tok, evalBlocks=100, blockB=1, blockT=' + T + ', rng=Xoshiro128StarStar(999), austenTuneTokFull=' + austenTuneTok.toFixed(10));
+        }
 
         const row = {
           lr,
@@ -478,9 +514,9 @@ async function main() {
         jsonlPath: bp.logPath
       };
       const bytes = serializeNacp(manifest, uploadedBestAusten.weights);
-      fs.writeFileSync('apps/game/public/assets/elder_austen_tuned.bin', bytes);
+      fs.writeFileSync('scratch/elder_austen_repro_tuned.bin', bytes);
       austenCkptSha = sha256(bytes);
-      console.log(`\nSaved clean Austen-adapted checkpoint: apps/game/public/assets/elder_austen_tuned.bin (${bytes.length} bytes, SHA-256: ${austenCkptSha})`);
+      console.log(`\nVerified Austen-adapted checkpoint (written to scratch): scratch/elder_austen_repro_tuned.bin (${bytes.length} bytes, SHA-256: ${austenCkptSha})`);
     } else {
       console.log('\nNo cell passed <= +0.10 General VAL drift; no elder_austen_tuned.bin shipped.');
     }

@@ -579,6 +579,27 @@ function verifyAndMaybeReproduceBeat5Logs(reproduceCount: number): void {
   }
   console.log(`✓ All ${verifiedLogs.length} Beat 5 JSONL worker logs passed rolling SHA-256 chain + footer seal verification.`);
 
+  // Also verify rolling SHA-256 chains on Scout 3k, Elder-H 12k, and 6 Austen JSONL logs
+  const extraSealedLogs = [
+    ...seeds.map(s => `docs/results/runs/logs/scout_174k_3000_seed${s}.jsonl`),
+    'docs/results/runs/logs/elder_h_canonical_12k_seed42.jsonl',
+    'apps/game/public/assets/elder_preset_s.jsonl',
+    'docs/results/runs/logs/austen_canonical_lr3e-4_steps100_replay0.jsonl',
+    'docs/results/runs/logs/austen_canonical_lr3e-4_steps300_replay0.jsonl',
+    'docs/results/runs/logs/austen_canonical_lr3e-4_steps1000_replay0.jsonl',
+    'docs/results/runs/logs/austen_canonical_lr3e-4_steps100_replay25.jsonl',
+    'docs/results/runs/logs/austen_canonical_lr3e-4_steps300_replay25.jsonl',
+    'docs/results/runs/logs/austen_canonical_lr3e-4_steps1000_replay25.jsonl'
+  ];
+  for (const relPath of extraSealedLogs) {
+    const absPath = path.resolve(relPath);
+    if (!fs.existsSync(absPath)) {
+      throw new Error(`[LEDGER GUARD 12 REJECTED] Missing sealed worker log: ${relPath}`);
+    }
+    rejectInvalidLogChain(fs.readFileSync(absPath, 'utf8'), relPath);
+  }
+  console.log(`✓ All ${extraSealedLogs.length} additional sealed worker logs (10 Scout 3k, Elder-H 12k x2, 6 Austen) passed rolling SHA-256 chain verification.`);
+
   if (reproduceCount <= 0) return;
 
   const k = Math.min(reproduceCount, verifiedLogs.length);
