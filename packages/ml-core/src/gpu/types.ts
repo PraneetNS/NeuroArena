@@ -156,6 +156,19 @@ export interface FinishedEventData {
   runPayload?: any;
 }
 
+export interface SealedTestResultData {
+  requestId: string;
+  runId: string;
+  step: number;
+  bestValLoss: number;
+  testLoss: number;
+  testPerplexity: number;
+  gap: number;
+  batchesEvaluated: number;
+  sealedSetId: string;
+  sealedSetSha256: string;
+}
+
 // Typed Messages from Main -> Worker
 export type TrainerWorkerInMessage =
   | { type: 'START'; config: TrainingRunConfig }
@@ -166,7 +179,8 @@ export type TrainerWorkerInMessage =
   | { type: 'SET_THROTTLE'; throttle: number }
   | { type: 'SAMPLE'; request: SampleRequest }
   | { type: 'SAVE_CHECKPOINT' }
-  | { type: 'LOAD_CHECKPOINT'; checkpointId?: string | number };
+  | { type: 'LOAD_CHECKPOINT'; checkpointId?: string | number }
+  | { type: 'EVAL_SEALED_TEST'; requestId: string; sealedTokens: Uint16Array; valBatches?: number };
 
 // Typed Events from Worker -> Main
 export type TrainerWorkerOutEvent =
@@ -177,4 +191,5 @@ export type TrainerWorkerOutEvent =
   | { type: 'DIAGNOSTICS'; data: DiagnosticsSnapshot }
   | { type: 'DEVICE_LOST'; data: DeviceLostEventData }
   | { type: 'ERROR'; data: { message: string; stack?: string } }
-  | { type: 'FINISHED'; data: FinishedEventData };
+  | { type: 'FINISHED'; data: FinishedEventData }
+  | { type: 'SEALED_TEST_RESULT'; data: SealedTestResultData };

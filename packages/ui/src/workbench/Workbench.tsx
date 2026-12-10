@@ -497,6 +497,9 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
 
   const [isRunManagerOpen, setIsRunManagerOpen] = useState(false);
   const [storedRuns, setStoredRuns] = useState<RunSummary[]>([]);
+  const [verdictHistory, setVerdictHistory] = useState<any[]>([]);
+  const [latestVerdict, setLatestVerdict] = useState<any | null>(null);
+  const [isVerdictLoading, setIsVerdictLoading] = useState(false);
 
   // Findings & Validation
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -1187,8 +1190,41 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
         const runs = await r.listRuns();
         setStoredRuns(runs);
       }
+      if (r && typeof r.getVerdictHistory === 'function') {
+        setVerdictHistory(r.getVerdictHistory());
+      }
     } catch (err: any) {
       showToast(`Failed to list OPFS runs: ${err.message}`, 'error');
+    }
+  };
+
+  const handleRequestVerdict = async () => {
+    const r = runtimeRef.current as any;
+    if (!r || typeof r.requestVerdict !== 'function') {
+      showToast('Sealed Verdict requires the real GPU runtime.', 'error');
+      return;
+    }
+    setIsVerdictLoading(true);
+    try {
+      const verdict = await r.requestVerdict();
+      setLatestVerdict(verdict);
+      setVerdictHistory(r.getVerdictHistory ? r.getVerdictHistory() : [verdict]);
+      setGraph((prev) => ({
+        ...prev,
+        nodes: prev.nodes.map((n) =>
+          n.kind === 'evaluator'
+            ? { ...n, data: { ...(n.data as any), verdict, verdictQuota: r.getVerdictQuota?.() } }
+            : n
+        )
+      }));
+      showToast(
+        `Verdict sealed: Test ${verdict.testLoss.toFixed(4)} vs Val ${verdict.valLoss.toFixed(4)} (gap ${verdict.gap >= 0 ? '+' : ''}${verdict.gap.toFixed(4)})`,
+        verdict.gap > 0.15 ? 'error' : 'success'
+      );
+    } catch (err: any) {
+      showToast(err?.message || 'Verdict request failed', 'error');
+    } finally {
+      setIsVerdictLoading(false);
     }
   };
 
@@ -1453,6 +1489,10 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
             setIsObservatoryOpen(true);
             onOpenObservatory?.((runtime as any)?.model);
           }}
+          onRequestVerdict={handleRequestVerdict}
+          verdictQuota={typeof (runtimeRef.current as any)?.getVerdictQuota === 'function' ? (runtimeRef.current as any).getVerdictQuota() : undefined}
+          latestVerdict={latestVerdict}
+          isVerdictLoading={isVerdictLoading}
         />
       </div>
 
@@ -1505,6 +1545,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
         isOpen={isRunManagerOpen}
         onClose={() => setIsRunManagerOpen(false)}
         runs={storedRuns}
+        verdictHistory={verdictHistory}
         onDeleteRun={handleDeleteRun}
         onRunAutopsy={(rId) => handleOpenAutopsy(rId)}
       />

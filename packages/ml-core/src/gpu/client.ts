@@ -18,7 +18,8 @@ import {
   CheckpointEventData,
   DeviceLostEventData,
   FinishedEventData,
-  DiagnosticsSnapshot
+  DiagnosticsSnapshot,
+  SealedTestResultData
 } from './types.js';
 
 export type EventMap = {
@@ -30,6 +31,7 @@ export type EventMap = {
   deviceLost: DeviceLostEventData;
   error: { message: string; stack?: string };
   finished: FinishedEventData;
+  sealedTestResult: SealedTestResultData;
 };
 
 export class TrainingClient {
@@ -86,6 +88,9 @@ export class TrainingClient {
         break;
       case 'FINISHED':
         this.emit('finished', evt.data);
+        break;
+      case 'SEALED_TEST_RESULT':
+        this.emit('sealedTestResult', evt.data);
         break;
     }
   }
@@ -169,6 +174,30 @@ export class TrainingClient {
 
   public loadCheckpoint(checkpointId?: string | number): void {
     this.post({ type: 'LOAD_CHECKPOINT', checkpointId });
+  }
+
+  public evaluateSealedTest(
+    sealedTokens: Uint16Array,
+    valBatches?: number
+  ): Promise<SealedTestResultData> {
+    const requestId = `verdict-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    return new Promise((resolve, reject) => {
+      const onRes = (data: SealedTestResultData) => {
+        if (data.requestId === requestId) {
+          this.off('sealedTestResult', onRes);
+          this.off('error', onErr);
+          resolve(data);
+        }
+      };
+      const onErr = (err: { message: string }) => {
+        this.off('sealedTestResult', onRes);
+        this.off('error', onErr);
+        reject(new Error(err.message));
+      };
+      this.on('sealedTestResult', onRes);
+      this.on('error', onErr);
+      this.post({ type: 'EVAL_SEALED_TEST', requestId, sealedTokens, valBatches });
+    });
   }
 
   public terminate(): void {

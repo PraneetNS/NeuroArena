@@ -16,6 +16,7 @@ import { DataLoader } from '../dataset.js';
 import { CosineLRScheduler } from '../optimizer.js';
 import { Xoshiro128StarStar } from '../rng.js';
 import { RollingLogChain, computeConfigHash } from '../logChain.js';
+import { SEALED_TEST_SPLIT } from '../data/canonicalSplit.js';
 import { ByteBPE } from '../tokenizers/bpe.js';
 import { CharTokenizer } from '../tokenizers/char.js';
 import { GpuContext } from './context.js';
@@ -71,6 +72,7 @@ class TrainingWorkerRuntime {
   private totalTokensTrained = 0;
   private runLog: Array<any> = [];
   private logChain!: RollingLogChain;
+  private bestWeights: Float32Array | null = null;
 
   constructor() {
     self.onmessage = async (e: MessageEvent<TrainerWorkerInMessage>) => {
@@ -117,6 +119,9 @@ class TrainingWorkerRuntime {
         break;
       case 'LOAD_CHECKPOINT':
         await this.loadCheckpoint(msg.checkpointId);
+        break;
+      case 'EVAL_SEALED_TEST':
+        await this.evaluateSealedTest(msg.requestId, msg.sealedTokens, msg.valBatches);
         break;
     }
   }
@@ -233,6 +238,7 @@ class TrainingWorkerRuntime {
     this.lastStatsTokens = 0;
     this.totalTokensTrained = 0;
     this.runLog = [];
+    this.bestWeights = null;
     const workerCommit = (config as any).commit || (this.manifest as any).commit || 'worker-runtime';
     const configHash = computeConfigHash({
       gptConfig: baseConfig,
@@ -500,24 +506,33 @@ class TrainingWorkerRuntime {
     }
   }
 
-  private async runValidation(currentStep: number): Promise<void> {
-    if (!this.model || this.fixedValBatches.length === 0) return;
-
-    let totalValLoss = 0;
-    for (const batch of this.fixedValBatches) {
+  private async evaluateTokenBatches(
+    batches: Array<{ inputs: Uint16Array | Uint32Array; targets: Uint16Array | Uint32Array }>
+  ): Promise<number> {
+    if (!this.model || batches.length === 0) return 0;
+    let totalLoss = 0;
+    for (const batch of batches) {
       const res = await this.model.forward(batch.inputs, batch.targets, {
         readbackLoss: true,
         readbackLogits: false
       });
-      totalValLoss += res.loss ?? 0;
+      totalLoss += res.loss ?? 0;
     }
+    return totalLoss / batches.length;
+  }
 
-    const valLoss = totalValLoss / this.fixedValBatches.length;
+  private async runValidation(currentStep: number): Promise<void> {
+    if (!this.model || this.fixedValBatches.length === 0) return;
+
+    const valLoss = await this.evaluateTokenBatches(this.fixedValBatches);
     const perplexity = Math.exp(valLoss);
 
     if (valLoss < this.manifest.bestValLoss) {
       this.manifest.bestValLoss = valLoss;
       this.manifest.bestStep = currentStep;
+      if (this.trainer) {
+        this.bestWeights = new Float32Array(await this.trainer.getParams());
+      }
     }
 
     this.manifest.metricHistory.push({
@@ -546,6 +561,64 @@ class TrainingWorkerRuntime {
         step: currentStep,
         valLoss,
         perplexity
+      }
+    });
+  }
+
+  /**
+   * Scores the best checkpoint of the active run on the Sealed Test set
+   * using the EXACT same GPU forward batch evaluator as runValidation().
+   * Never decodes, logs, or returns any tokens or text from sealedTokens.
+   */
+  private async evaluateSealedTest(
+    requestId: string,
+    sealedTokens: Uint16Array,
+    valBatchesOverride?: number
+  ): Promise<void> {
+    if (!this.model || !this.trainer) {
+      throw new Error('No trained model loaded in worker for Sealed Test Verdict.');
+    }
+
+    const B = this.hyperparameters.batchSize;
+    const T = this.hyperparameters.contextLen;
+    const nBatches = Math.max(20, valBatchesOverride ?? this.fixedValBatches.length);
+
+    const sealedU32 = new Uint32Array(sealedTokens);
+    const sealedLoader = DataLoader.fromSplits(new Uint32Array(0), sealedU32, 999999);
+    const sealedBatches: Array<{ inputs: Uint16Array | Uint32Array; targets: Uint16Array | Uint32Array }> = [];
+    for (let i = 0; i < nBatches; i++) {
+      sealedBatches.push(sealedLoader.getBatch('val', B, T));
+    }
+
+    let currentWeightsBackup: Float32Array | null = null;
+    if (this.bestWeights) {
+      currentWeightsBackup = new Float32Array(await this.trainer.getParams());
+      this.model.setParams(this.bestWeights);
+    }
+
+    const testLoss = await this.evaluateTokenBatches(sealedBatches);
+
+    if (currentWeightsBackup) {
+      this.model.setParams(currentWeightsBackup);
+    }
+
+    const bestVal = Number.isFinite(this.manifest.bestValLoss)
+      ? this.manifest.bestValLoss
+      : (this.manifest.metricHistory[this.manifest.metricHistory.length - 1]?.valLoss ?? 0);
+
+    this.emit({
+      type: 'SEALED_TEST_RESULT',
+      data: {
+        requestId,
+        runId: this.runId,
+        step: this.manifest.bestStep || this.manifest.step,
+        bestValLoss: Number(bestVal.toFixed(4)),
+        testLoss: Number(testLoss.toFixed(4)),
+        testPerplexity: Number(Math.exp(testLoss).toFixed(2)),
+        gap: Number((testLoss - bestVal).toFixed(4)),
+        batchesEvaluated: sealedBatches.length,
+        sealedSetId: SEALED_TEST_SPLIT.id,
+        sealedSetSha256: SEALED_TEST_SPLIT.tokensSha256
       }
     });
   }

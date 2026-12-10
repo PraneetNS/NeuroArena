@@ -120,6 +120,32 @@ export interface TrainerNodeData {
   activeRunId?: string;
 }
 
+export interface VerdictRecord {
+  runId: string;
+  step: number;
+  valLoss: number;
+  testLoss: number;
+  testPerplexity: number;
+  gap: number;
+  batchesEvaluated: number;
+  tier: number;
+  timestamp: number;
+  datasetFingerprint?: string;
+  leakageScore?: number;
+  sealedSetId: string;
+  sealedSetSha256: string;
+}
+
+export interface VerdictQuota {
+  tier: number;
+  usedInTier: number;
+  maxPerTier: number;
+  remainingInTier: number;
+  alreadyUsedForRun: boolean;
+  canRequest: boolean;
+  reason?: string;
+}
+
 export interface EvaluatorNodeData {
   valLoss: number;
   bestValLoss?: number;
@@ -134,6 +160,8 @@ export interface EvaluatorNodeData {
   heatmapText?: string;
   heatmapItems?: Array<{ token: string; tokenId: number; loss: number }>;
   memorizationRate?: number;
+  verdict?: VerdictRecord;
+  verdictQuota?: VerdictQuota;
 }
 
 export interface GraphValidationError {
@@ -176,7 +204,11 @@ export interface RunSummary {
   step: number;
   finalTrainLoss?: number;
   finalValLoss?: number;
+  bestValLoss?: number;
+  bestStep?: number;
   finalPerplexity?: number;
+  leakageScore?: number;
+  verdict?: VerdictRecord;
   timestamp: number;
   hyperparameters?: any;
 }
@@ -248,6 +280,7 @@ export interface RuntimeListener {
   onFinding?: (finding: any) => void;
   onDiagnostics?: (findings: any[]) => void;
   onToken?: (token: string, sampleId: string) => void;
+  onVerdict?: (verdict: VerdictRecord) => void;
 }
 
 export interface WorkbenchRuntime {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { BASELINES } from '@na/ml-core';
-import { GraphNode as GraphNodeType, NodeKind } from '../types.js';
+import { GraphNode as GraphNodeType, NodeKind, VerdictQuota, VerdictRecord } from '../types.js';
 import { Button } from '../../components/Button.js';
 import { Slider } from '../../components/Slider.js';
 import { Toggle } from '../../components/Toggle.js';
@@ -21,6 +21,10 @@ export interface InspectorPanelProps {
   onClose: () => void;
   onOpenCodex: (node: GraphNodeType) => void;
   onOpenObservatory?: (node?: GraphNodeType) => void;
+  onRequestVerdict?: () => Promise<void>;
+  verdictQuota?: VerdictQuota;
+  latestVerdict?: VerdictRecord | null;
+  isVerdictLoading?: boolean;
 }
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
@@ -28,7 +32,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onUpdateNodeData,
   onClose,
   onOpenCodex,
-  onOpenObservatory
+  onOpenObservatory,
+  onRequestVerdict,
+  verdictQuota,
+  latestVerdict,
+  isVerdictLoading
 }) => {
   if (!node) {
     return (
@@ -746,6 +754,107 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   {data.perplexity ? data.perplexity.toFixed(2) : '--'}
                 </div>
               </div>
+            </div>
+
+            {/* Sealed Test Verdict (Rationed) */}
+            <div
+              data-testid="verdict-panel"
+              style={{
+                backgroundColor: 'var(--na-raised)',
+                padding: '10px',
+                borderRadius: '4px',
+                border: '1px solid var(--na-line-strong)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--na-text)', letterSpacing: '0.03em' }}>
+                  ⚖ THE VERDICT (SEALED TEST)
+                </span>
+                {verdictQuota && (
+                  <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '10px', color: 'var(--na-muted)' }}>
+                    Tier {verdictQuota.tier}: {verdictQuota.remainingInTier}/{verdictQuota.maxPerTier} left
+                  </span>
+                )}
+              </div>
+
+              {onRequestVerdict && (
+                <button
+                  data-testid="request-verdict-btn"
+                  onClick={onRequestVerdict}
+                  disabled={Boolean(isVerdictLoading) || (verdictQuota ? !verdictQuota.canRequest : false)}
+                  style={{
+                    padding: '8px 12px',
+                    fontSize: 'var(--na-text-xs)',
+                    fontWeight: 600,
+                    backgroundColor:
+                      verdictQuota && !verdictQuota.canRequest
+                        ? 'var(--na-surface)'
+                        : 'var(--na-accent-cool)',
+                    color:
+                      verdictQuota && !verdictQuota.canRequest
+                        ? 'var(--na-muted)'
+                        : 'var(--na-ink)',
+                    border: '1px solid var(--na-line)',
+                    borderRadius: 'var(--na-radius-sm)',
+                    cursor:
+                      Boolean(isVerdictLoading) || (verdictQuota && !verdictQuota.canRequest)
+                        ? 'not-allowed'
+                        : 'pointer'
+                  }}
+                >
+                  {isVerdictLoading ? 'Scoring Sealed 3-Play Test...' : 'Request the Verdict'}
+                </button>
+              )}
+
+              {verdictQuota?.reason && !latestVerdict && (
+                <div style={{ fontSize: '10px', color: 'var(--na-muted)', lineHeight: 1.4 }}>
+                  {verdictQuota.reason}
+                </div>
+              )}
+
+              {(latestVerdict || data.verdict) && (() => {
+                const v: VerdictRecord = latestVerdict || data.verdict;
+                return (
+                  <div
+                    data-testid="verdict-result-card"
+                    style={{
+                      backgroundColor: 'var(--na-ink)',
+                      padding: '8px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--na-line)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                      fontFamily: 'var(--na-font-mono)',
+                      fontSize: '11px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--na-muted)' }}>Sealed Test Loss:</span>
+                      <strong data-testid="verdict-test-loss" style={{ color: 'var(--na-accent)' }}>{v.testLoss.toFixed(4)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--na-muted)' }}>Best Val Loss (step {v.step}):</span>
+                      <strong data-testid="verdict-val-loss" style={{ color: 'var(--na-accent-cool)' }}>{v.valLoss.toFixed(4)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'var(--na-muted)' }}>Test − Val Gap:</span>
+                      <strong
+                        data-testid="verdict-gap"
+                        style={{ color: v.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-success)' }}
+                      >
+                        {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
+                      </strong>
+                    </div>
+                    <div style={{ fontSize: '9px', color: 'var(--na-muted)', marginTop: '2px' }}>
+                      Scored on 3 sealed plays ({v.sealedSetSha256.slice(0, 8)}...); tokens never revealed.
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Memorization Probe Rate */}

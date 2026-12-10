@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RunSummary } from '../types.js';
+import { RunSummary, VerdictRecord } from '../types.js';
 import { Button } from '../../components/Button.js';
 import { Badge } from '../../components/Badge.js';
 
@@ -7,6 +7,7 @@ export interface RunManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
   runs: RunSummary[];
+  verdictHistory?: VerdictRecord[];
   onDeleteRun?: (runId: string) => Promise<void>;
   onResumeRun?: (runId: string) => void;
   onRunAutopsy?: (runId: string) => void;
@@ -16,6 +17,7 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
   isOpen,
   onClose,
   runs,
+  verdictHistory = [],
   onDeleteRun,
   onResumeRun,
   onRunAutopsy
@@ -121,6 +123,7 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
                       <th style={{ padding: '8px 10px' }}>Fingerprint</th>
                       <th style={{ padding: '8px 10px' }}>Steps</th>
                       <th style={{ padding: '8px 10px' }}>Train / Val Loss</th>
+                      <th style={{ padding: '8px 10px' }}>Sealed Verdict</th>
                       <th style={{ padding: '8px 10px', textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
@@ -159,6 +162,19 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
                             <span style={{ color: '#E8A33D' }}>{r.finalTrainLoss?.toFixed(2) ?? '--'}</span>
                             {' / '}
                             <span style={{ color: '#4FB3A9' }}>{r.finalValLoss?.toFixed(2) ?? '--'}</span>
+                          </td>
+                          <td style={{ padding: '8px 10px', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
+                            {r.verdict ? (
+                              <span>
+                                <strong style={{ color: 'var(--na-accent)' }}>{r.verdict.testLoss.toFixed(3)}</strong>
+                                {' '}
+                                <span style={{ color: r.verdict.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-muted)' }}>
+                                  ({r.verdict.gap >= 0 ? '+' : ''}{r.verdict.gap.toFixed(3)})
+                                </span>
+                              </span>
+                            ) : (
+                              <span style={{ color: 'var(--na-muted)' }}>—</span>
+                            )}
                           </td>
                           <td style={{ padding: '8px 10px', textAlign: 'right', display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
                             {onRunAutopsy && (
@@ -200,6 +216,41 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
               </div>
             )}
           </div>
+
+          {/* Verdict History Ledger */}
+          {verdictHistory.length > 0 && (
+            <div style={{ backgroundColor: 'var(--na-raised)', border: '1px solid var(--na-line)', borderRadius: '6px', padding: '14px' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                ⚖ Sealed Verdict History ({verdictHistory.length} recorded)
+              </div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--na-line)', color: 'var(--na-muted)', textAlign: 'left' }}>
+                    <th style={{ padding: '6px 8px' }}>Run</th>
+                    <th style={{ padding: '6px 8px' }}>Tier</th>
+                    <th style={{ padding: '6px 8px' }}>Best Step</th>
+                    <th style={{ padding: '6px 8px' }}>Val Loss</th>
+                    <th style={{ padding: '6px 8px' }}>Sealed Test</th>
+                    <th style={{ padding: '6px 8px' }}>Gap (Test − Val)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {verdictHistory.map((v, i) => (
+                    <tr key={`${v.runId}-${i}`} style={{ borderBottom: '1px solid var(--na-line)' }}>
+                      <td style={{ padding: '6px 8px', color: 'var(--na-accent)' }}>{v.runId.slice(0, 20)}</td>
+                      <td style={{ padding: '6px 8px' }}>T{v.tier}</td>
+                      <td style={{ padding: '6px 8px' }}>{v.step}</td>
+                      <td style={{ padding: '6px 8px', color: 'var(--na-accent-cool)' }}>{v.valLoss.toFixed(4)}</td>
+                      <td style={{ padding: '6px 8px', color: 'var(--na-accent)', fontWeight: 700 }}>{v.testLoss.toFixed(4)}</td>
+                      <td style={{ padding: '6px 8px', color: v.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-success)', fontWeight: 600 }}>
+                        {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {/* Side-by-Side Comparison Area */}
           {selectedRunIds.length === 2 && runA && runB && (

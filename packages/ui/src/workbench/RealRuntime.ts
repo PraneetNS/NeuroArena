@@ -31,7 +31,9 @@ import {
   AutopsyReport,
   AutopsyTagStat,
   DetrimentalShard,
-  RunSummary
+  RunSummary,
+  VerdictRecord,
+  VerdictQuota
 } from './types.js';
 
 import {
@@ -62,7 +64,9 @@ import {
   loadShippedBrowserAssets,
   getBpeTokenizer,
   getValTokens,
-  getValText
+  getValText,
+  loadSealedTestTokens,
+  SEALED_TEST_SPLIT
 } from '@na/ml-core';
 
 export class RealRuntime implements WorkbenchRuntime {
@@ -990,6 +994,11 @@ export class RealRuntime implements WorkbenchRuntime {
     const runIds = await this.storage.listRuns();
     const summaries: RunSummary[] = [];
 
+    const verdictMap = new Map<string, VerdictRecord>();
+    for (const v of this.getVerdictHistory()) {
+      verdictMap.set(v.runId, v);
+    }
+
     for (const rId of runIds) {
       const manifest = await this.storage.getRunManifest(rId);
       if (manifest) {
@@ -1001,7 +1010,11 @@ export class RealRuntime implements WorkbenchRuntime {
           step: manifest.step || 0,
           finalTrainLoss: (manifest as any).finalTrainLoss ?? lastMetric?.trainLoss,
           finalValLoss: (manifest as any).finalValLoss ?? lastMetric?.valLoss ?? manifest.bestValLoss,
+          bestValLoss: (manifest as any).bestValLoss ?? manifest.bestValLoss,
+          bestStep: (manifest as any).bestStep ?? manifest.bestStep,
           finalPerplexity: (manifest as any).finalPerplexity ?? lastMetric?.perplexity,
+          leakageScore: (manifest as any).leakageScore,
+          verdict: (manifest as any).verdict ?? verdictMap.get(rId),
           timestamp: (manifest as any).timestamp ?? lastMetric?.timestamp ?? Date.now(),
           hyperparameters: manifest.hyperparameters
         });
@@ -1010,6 +1023,7 @@ export class RealRuntime implements WorkbenchRuntime {
           runId: rId,
           preset: 'S',
           step: 250,
+          verdict: verdictMap.get(rId),
           timestamp: Date.now()
         });
       }
@@ -1026,11 +1040,18 @@ export class RealRuntime implements WorkbenchRuntime {
     if (!(globalThis as any).__completedRuns) (globalThis as any).__completedRuns = new Set();
     (globalThis as any).__completedRuns.add(this.activeRunId);
     const last = this.history[this.history.length - 1];
+    const bestVal = Number.isFinite(this.bestValLoss) ? this.bestValLoss : (last?.valLoss ?? 0);
+    const curLeak = this.trainTokens.length > 0 && this.valTokens.length > 0
+      ? leakageScore(this.trainTokens, this.valTokens, 16)
+      : 0;
     const manifest = {
       runId: this.activeRunId,
       status: 'completed',
       completed: true,
       step: this.maxSteps,
+      bestStep: this.bestStep || this.maxSteps,
+      bestValLoss: bestVal,
+      leakageScore: curLeak,
       timestamp: Date.now(),
       datasetFingerprint: computeDatasetFingerprint(this.cleanedShards.map(s => ({
         shardId: s.id,
@@ -1041,10 +1062,10 @@ export class RealRuntime implements WorkbenchRuntime {
         regionId: s.regionId,
         tag: s.tag
       }))),
-      finalTrainLoss: last?.trainLoss ?? 1.15,
-      finalValLoss: last?.valLoss ?? 1.35,
-      finalPerplexity: Math.exp(last?.valLoss ?? 1.35),
-      config: { preset: this.activeModelConfig?.dModel === 64 ? 'C' : 'S' },
+      finalTrainLoss: last?.trainLoss ?? 0,
+      finalValLoss: last?.valLoss ?? bestVal,
+      finalPerplexity: Math.exp(bestVal > 0 ? bestVal : (last?.valLoss ?? 0)),
+      config: { preset: this.activeModelConfig?.dModel === 96 ? 'Scout' : this.activeModelConfig?.dModel === 64 ? 'C' : 'S' },
       metricHistory: this.history
     };
 
@@ -1058,6 +1079,124 @@ export class RealRuntime implements WorkbenchRuntime {
 
     // Record completed run towards Vault capacity tier unlock
     this.vaultManager.recordRunCompleted(manifest.finalValLoss);
+  }
+
+  // ==========================================================================
+  // 8b. THE VERDICT MECHANIC (Sealed 3-Play Test Evaluation, Rationed)
+  // ==========================================================================
+
+  private static readonly VERDICT_STORAGE_KEY = 'na_verdict_history_v1';
+  private static readonly VERDICTS_PER_TIER = 5;
+
+  public getVerdictHistory(): VerdictRecord[] {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(RealRuntime.VERDICT_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveVerdictRecord(record: VerdictRecord): void {
+    const history = this.getVerdictHistory();
+    const filtered = history.filter((r) => r.runId !== record.runId);
+    filtered.unshift(record);
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(RealRuntime.VERDICT_STORAGE_KEY, JSON.stringify(filtered));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  }
+
+  public getVerdictQuota(runId?: string): VerdictQuota {
+    const targetRunId = runId || this.activeRunId || '';
+    const tier = this.vaultManager.getState().stats.tier || 1;
+    const history = this.getVerdictHistory();
+    const usedInTier = history.filter((v) => v.tier === tier).length;
+    const maxPerTier = RealRuntime.VERDICTS_PER_TIER;
+    const remainingInTier = Math.max(0, maxPerTier - usedInTier);
+    const alreadyUsedForRun = Boolean(targetRunId && history.some((v) => v.runId === targetRunId));
+
+    let canRequest = true;
+    let reason: string | undefined;
+
+    if (!this.client || this.runningState !== 'completed') {
+      canRequest = false;
+      reason = 'Complete a training run first to unlock its Verdict.';
+    } else if (alreadyUsedForRun) {
+      canRequest = false;
+      reason = 'Verdict already sealed for this run (1 per completed run).';
+    } else if (remainingInTier <= 0) {
+      canRequest = false;
+      reason = `Tier ${tier} Verdict ration exhausted (${usedInTier}/${maxPerTier}). Unlock the next Vault tier for 5 more.`;
+    }
+
+    return {
+      tier,
+      usedInTier,
+      maxPerTier,
+      remainingInTier,
+      alreadyUsedForRun,
+      canRequest,
+      reason
+    };
+  }
+
+  /**
+   * Scores the best checkpoint of the active completed run on the Sealed Test set
+   * using the EXACT same GPU evaluator as validation. Lazily loads the hashed asset
+   * only when requested and never reveals tokens or text of the sealed set.
+   */
+  public async requestVerdict(runId?: string): Promise<VerdictRecord> {
+    const targetRunId = runId || this.activeRunId;
+    const quota = this.getVerdictQuota(targetRunId);
+    if (!quota.canRequest) {
+      throw new Error(quota.reason || 'Cannot request Verdict right now.');
+    }
+    if (!this.client) {
+      throw new Error('No active GPU worker available to evaluate best checkpoint.');
+    }
+
+    const sealedTokens = await loadSealedTestTokens();
+    const evalRes = await this.client.evaluateSealedTest(sealedTokens, 20);
+
+    const curLeak = this.trainTokens.length > 0 && this.valTokens.length > 0
+      ? leakageScore(this.trainTokens, this.valTokens, 16)
+      : 0;
+    const fp = computeDatasetFingerprint(this.cleanedShards.map(s => ({
+      shardId: s.id,
+      text: s.text,
+      collectedTime: 0,
+      status: 'keep',
+      sourceId: s.sourceId,
+      regionId: s.regionId,
+      tag: s.tag
+    })));
+
+    const record: VerdictRecord = {
+      runId: targetRunId || evalRes.runId,
+      step: evalRes.step,
+      valLoss: evalRes.bestValLoss,
+      testLoss: evalRes.testLoss,
+      testPerplexity: evalRes.testPerplexity,
+      gap: evalRes.gap,
+      batchesEvaluated: evalRes.batchesEvaluated,
+      tier: quota.tier,
+      timestamp: Date.now(),
+      datasetFingerprint: fp,
+      leakageScore: curLeak,
+      sealedSetId: evalRes.sealedSetId || SEALED_TEST_SPLIT.id,
+      sealedSetSha256: evalRes.sealedSetSha256 || SEALED_TEST_SPLIT.tokensSha256
+    };
+
+    this.saveVerdictRecord(record);
+    this.listeners.forEach(l => l.onVerdict?.(record));
+    return record;
   }
 
   // ==========================================================================
