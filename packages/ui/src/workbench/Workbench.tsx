@@ -1248,6 +1248,21 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
     handleOpenAutopsy();
   };
 
+  const handlePurgeLeakedShards = (shardIds: string[]) => {
+    const r = runtimeRef.current as any;
+    let count = 0;
+    if (r && typeof r.purgeLeakedShards === 'function') {
+      count = r.purgeLeakedShards(shardIds);
+    } else {
+      for (const id of shardIds) {
+        realVault.current.setEntryStatus(id, 'discard');
+        count++;
+      }
+    }
+    showToast(`Purged ${count} leaked validation page(s) from Vault. Retrain Scout to verify sealed-test stability.`, 'success');
+    handleOpenAutopsy();
+  };
+
   // Active inspector node lookup
   const inspectorNode = graph.nodes.find((n) => n.id === activeInspectorNodeId) || null;
 
@@ -1493,6 +1508,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
           verdictQuota={typeof (runtimeRef.current as any)?.getVerdictQuota === 'function' ? (runtimeRef.current as any).getVerdictQuota() : undefined}
           latestVerdict={latestVerdict}
           isVerdictLoading={isVerdictLoading}
+          leakQuestState={typeof (runtimeRef.current as any)?.getLeakQuestState === 'function' ? (runtimeRef.current as any).getLeakQuestState() : null}
         />
       </div>
 
@@ -1538,6 +1554,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
         report={autopsyReport}
         isLoading={isAutopsyLoading}
         onDiscardShard={handleDiscardShardFromVault}
+        onPurgeLeakedShards={handlePurgeLeakedShards}
       />
 
       {/* Run Manager Modal */}

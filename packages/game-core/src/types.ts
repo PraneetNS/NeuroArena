@@ -141,7 +141,7 @@ export const VAULT_CAPACITY_TIERS: CapacityTier[] = [
   },
   {
     tier: 3,
-    maxPages: 2240,
+    maxPages: 2280,
     title: 'Grand Archive',
     conditionDescription: `Beat TRIGRAM baseline on VAL (val loss ≤ ${BASELINES.trigram})`,
     unlockCondition: { type: 'val_loss_threshold', targetValLoss: BASELINES.trigram }

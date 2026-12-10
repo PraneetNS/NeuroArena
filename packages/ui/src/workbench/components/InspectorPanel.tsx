@@ -1,5 +1,6 @@
 import React from 'react';
 import { BASELINES } from '@na/ml-core';
+import { formatLeakQuestSummary, LeakQuestState } from '@na/game-core';
 import { GraphNode as GraphNodeType, NodeKind, VerdictQuota, VerdictRecord } from '../types.js';
 import { Button } from '../../components/Button.js';
 import { Slider } from '../../components/Slider.js';
@@ -25,6 +26,7 @@ export interface InspectorPanelProps {
   verdictQuota?: VerdictQuota;
   latestVerdict?: VerdictRecord | null;
   isVerdictLoading?: boolean;
+  leakQuestState?: LeakQuestState | null;
 }
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
@@ -36,7 +38,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onRequestVerdict,
   verdictQuota,
   latestVerdict,
-  isVerdictLoading
+  isVerdictLoading,
+  leakQuestState
 }) => {
   if (!node) {
     return (
@@ -855,6 +858,37 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   </div>
                 );
               })()}
+
+              {/* Live Fen Archive Leak Quest Tracker (computed purely from player runs) */}
+              {leakQuestState && (leakQuestState.cleanBaseline || leakQuestState.leakedRun) && (
+                <div
+                  data-testid="leak-quest-tracker"
+                  style={{
+                    backgroundColor: 'var(--na-surface)',
+                    padding: '8px',
+                    borderRadius: '4px',
+                    border: '1px solid var(--na-line)',
+                    fontSize: '10px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px'
+                  }}
+                >
+                  <div style={{ fontWeight: 700, color: leakQuestState.completed ? 'var(--na-success)' : 'var(--na-accent)' }}>
+                    {leakQuestState.completed ? '✓ FEN ARCHIVE LEAK QUEST COMPLETE' : 'FEN ARCHIVE LEAK QUEST (LIVE GATES)'}
+                  </div>
+                  <div style={{ color: 'var(--na-text-secondary)', lineHeight: 1.4 }}>
+                    {formatLeakQuestSummary(leakQuestState)}
+                  </div>
+                  <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: '9px', color: 'var(--na-muted)', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <span>{leakQuestState.gates.a_leakedRunLowerVal ? '✓' : '○'} (a) Leaked run lower val than clean baseline</span>
+                    <span>{leakQuestState.gates.b_verdictNoComparableTestGain ? '✓' : '○'} (b) Verdict: sealed test did not match val gain</span>
+                    <span>{leakQuestState.gates.c_leakageFindingWithEvidence ? '✓' : '○'} (c) train-val-leakage Finding fired with evidence</span>
+                    <span>{leakQuestState.gates.d_autopsyListedAndPurged ? '✓' : '○'} (d) Autopsy listed leaked pages &amp; purged</span>
+                    <span>{leakQuestState.gates.e_retrainSealedTestWithinNoise ? '✓' : '○'} (e) Retrain sealed-test within noise of leaked run</span>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Memorization Probe Rate */}

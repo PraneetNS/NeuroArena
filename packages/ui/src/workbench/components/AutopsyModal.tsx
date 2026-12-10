@@ -9,6 +9,7 @@ export interface AutopsyModalProps {
   report: AutopsyReport | null;
   isLoading?: boolean;
   onDiscardShard?: (shardId: string) => void;
+  onPurgeLeakedShards?: (shardIds: string[]) => void;
 }
 
 export const AutopsyModal: React.FC<AutopsyModalProps> = ({
@@ -16,7 +17,8 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
   onClose,
   report,
   isLoading = false,
-  onDiscardShard
+  onDiscardShard,
+  onPurgeLeakedShards
 }) => {
   if (!isOpen) return null;
 
@@ -158,6 +160,59 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                   })}
                 </div>
               </div>
+
+              {/* Leaked Validation Pages Section (L1 Item 3d) */}
+              {report.leakedShards && report.leakedShards.length > 0 && (
+                <div
+                  data-testid="autopsy-leaked-section"
+                  style={{
+                    border: '1px solid var(--na-danger)',
+                    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                    borderRadius: '6px',
+                    padding: '12px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ fontSize: 'var(--na-text-xs)', fontWeight: 700, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      ⚠ Leaked Validation Pages ({report.leakedShards.length} found in Vault)
+                    </div>
+                    {onPurgeLeakedShards && (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => onPurgeLeakedShards(report.leakedShards!.map((s) => s.shardId))}
+                      >
+                        Purge All {report.leakedShards.length} Leaked Pages
+                      </Button>
+                    )}
+                  </div>
+                  <div style={{ maxHeight: '180px', overflowY: 'auto', border: '1px solid var(--na-line)', borderRadius: '4px' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', textAlign: 'left' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: 'var(--na-raised)', borderBottom: '1px solid var(--na-line)', color: 'var(--na-muted)' }}>
+                          <th style={{ padding: '6px 10px' }}>Shard ID</th>
+                          <th style={{ padding: '6px 10px' }}>Source</th>
+                          <th style={{ padding: '6px 10px' }}>16-gram VAL Overlap</th>
+                          <th style={{ padding: '6px 10px' }}>Excerpt</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {report.leakedShards.map((ls, idx) => (
+                          <tr key={ls.shardId || idx} style={{ borderBottom: '1px solid var(--na-line)' }}>
+                            <td style={{ padding: '6px 10px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)' }}>{ls.shardId}</td>
+                            <td style={{ padding: '6px 10px', fontFamily: 'var(--na-font-mono)', fontSize: '10px', color: 'var(--na-muted)' }}>{ls.sourceId || ls.tag}</td>
+                            <td style={{ padding: '6px 10px', fontFamily: 'var(--na-font-mono)', fontWeight: 700, color: '#ef4444' }}>{ls.overlapPct.toFixed(2)}%</td>
+                            <td style={{ padding: '6px 10px', maxWidth: '280px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--na-muted)' }}>{ls.snippet}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
 
               {/* Detrimental Kept Shards Table */}
               <div>

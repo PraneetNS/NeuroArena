@@ -188,12 +188,22 @@ export interface DetrimentalShard {
   regionId: string;
 }
 
+export interface LeakedAutopsyShard {
+  shardId: string;
+  tag: string;
+  overlapPct: number;
+  snippet: string;
+  regionId: string;
+  sourceId?: string;
+}
+
 export interface AutopsyReport {
   runId: string;
   datasetFingerprint: string;
   totalShards: number;
   tagStats: AutopsyTagStat[];
   detrimentalShards: DetrimentalShard[];
+  leakedShards?: LeakedAutopsyShard[];
   summaryVerdict: string;
 }
 

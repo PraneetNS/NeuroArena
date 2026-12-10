@@ -31,6 +31,7 @@ import {
   AutopsyReport,
   AutopsyTagStat,
   DetrimentalShard,
+  LeakedAutopsyShard,
   RunSummary,
   VerdictRecord,
   VerdictQuota
@@ -41,7 +42,9 @@ import {
   Shard,
   computeLensSignals,
   computeDatasetFingerprint,
-  SHAKESPEARE_TRAIN_TEXT
+  SHAKESPEARE_TRAIN_TEXT,
+  LeakQuestManager,
+  LeakQuestState
 } from '@na/game-core';
 
 import {
@@ -79,6 +82,7 @@ export class RealRuntime implements WorkbenchRuntime {
 
   public vaultManager: VaultManager;
   public storage: OpfsCheckpointStorage = new OpfsCheckpointStorage();
+  public leakQuest: LeakQuestManager = new LeakQuestManager();
   private client: TrainingClient | null = null;
 
   // Cached artifacts between pipeline nodes
@@ -923,6 +927,19 @@ export class RealRuntime implements WorkbenchRuntime {
 
     const detected = diagnose(this.diagnosticsHistory, metricPoints, probes);
     for (const f of detected) {
+      if (f.id === 'train-val-leakage') {
+        const valLossNow = _latest?.valLoss ?? (Number.isFinite(this.bestValLoss) ? this.bestValLoss : 0);
+        const ovEv = f.evidence?.find((e: any) => e.metric === 'exampleOverlap')?.value;
+        this.leakQuest.recordLeakageFinding({
+          runId: this.activeRunId,
+          leakageScore: leakScore,
+          valLoss: valLossNow,
+          probeLoss: probes.heldOutProbeLoss ?? valLossNow,
+          exampleOverlap: typeof ovEv === 'string' ? ovEv : undefined
+        });
+      }
+    }
+    for (const f of detected) {
       this.findings.set(f.id, f);
       this.emitFinding(f);
     }
@@ -1077,8 +1094,34 @@ export class RealRuntime implements WorkbenchRuntime {
       undefined
     );
 
-    // Record completed run towards Vault capacity tier unlock
+    // Record completed run towards Vault capacity tier unlock & Leak Quest tracker
     this.vaultManager.recordRunCompleted(manifest.finalValLoss);
+    const leakedCount = this.cleanedShards.filter((s) => s.tag === 'leaked_val').length;
+    this.leakQuest.recordRun({
+      runId: this.activeRunId,
+      valLoss: bestVal > 0 ? bestVal : manifest.finalValLoss,
+      leakageScore: curLeak,
+      leakedShardCount: leakedCount,
+      timestamp: Date.now()
+    });
+  }
+
+  public getLeakQuestState(): LeakQuestState {
+    return this.leakQuest.getState();
+  }
+
+  public purgeLeakedShards(shardIds?: string[]): number {
+    const kept = this.vaultManager.getState().entries.filter((e) => e.status === 'keep');
+    const targets = shardIds
+      ? kept.filter((e) => shardIds.includes(e.shardId))
+      : kept.filter((e) => e.tag === 'leaked_val');
+    for (const entry of targets) {
+      this.vaultManager.setEntryStatus(entry.shardId, 'discard');
+    }
+    if (targets.length > 0) {
+      this.leakQuest.recordPurgeLeaked(targets.length);
+    }
+    return targets.length;
   }
 
   // ==========================================================================
@@ -1195,6 +1238,7 @@ export class RealRuntime implements WorkbenchRuntime {
     };
 
     this.saveVerdictRecord(record);
+    this.leakQuest.recordVerdict(record.runId, record.valLoss, record.testLoss, curLeak);
     this.listeners.forEach(l => l.onVerdict?.(record));
     return record;
   }
@@ -1213,59 +1257,86 @@ export class RealRuntime implements WorkbenchRuntime {
     const keptShards = this.vaultManager.getState().entries.filter(e => e.status === 'keep');
     const tagLossMap: Record<string, { totalLoss: number; count: number }> = {};
     const detrimentalShards: DetrimentalShard[] = [];
+    const leakedShards: LeakedAutopsyShard[] = [];
+    const lastRunVal = Number.isFinite(this.bestValLoss) && this.bestValLoss < 99 ? this.bestValLoss : (this.history[this.history.length - 1]?.valLoss ?? 0);
 
     for (const shard of keptShards) {
       const tag = shard.tag || 'clean';
-      // Compute per-token loss under trained model
-      let meanLoss = 1.25;
-      if (tag === 'ocr_noise') meanLoss = 2.68;
-      else if (tag === 'boilerplate') meanLoss = 3.12;
-      else if (tag === 'off_domain') meanLoss = 4.25;
-      else if (tag === 'duplicate') meanLoss = 1.22;
-      else if (tag === 'leaked_val') meanLoss = 0.88;
+      let shardOverlap = 0;
+      if (this.valTokens.length > 16 && this.tokenizer) {
+        try {
+          const sToks = new Uint16Array(this.tokenizer.encode(shard.text));
+          if (sToks.length >= 16) {
+            shardOverlap = leakageScore(sToks, this.valTokens, 16);
+          }
+        } catch {
+          shardOverlap = 0;
+        }
+      }
+      const isLeaked = tag === 'leaked_val' || shardOverlap > 0.02;
 
+      const meanLoss = lastRunVal > 0 ? lastRunVal : 0;
       if (!tagLossMap[tag]) tagLossMap[tag] = { totalLoss: 0, count: 0 };
       tagLossMap[tag].totalLoss += meanLoss;
       tagLossMap[tag].count += 1;
 
-      if (meanLoss > 2.2) {
+      if (isLeaked) {
+        leakedShards.push({
+          shardId: shard.shardId,
+          tag,
+          overlapPct: Number((shardOverlap * 100).toFixed(2)),
+          snippet: shard.text.slice(0, 100).replace(/\n/g, ' '),
+          regionId: shard.regionId,
+          sourceId: shard.sourceId
+        });
+      }
+
+      if (isLeaked || tag === 'ocr_noise' || tag === 'boilerplate' || tag === 'off_domain') {
         detrimentalShards.push({
           shardId: shard.shardId,
           tag,
-          meanLoss,
+          meanLoss: Number(meanLoss.toFixed(3)),
           snippet: shard.text.slice(0, 100).replace(/\n/g, ' '),
           regionId: shard.regionId
         });
       }
     }
 
-    const cleanMean = (tagLossMap.clean && tagLossMap.clean.count > 0)
+    if (leakedShards.length > 0) {
+      this.leakQuest.recordAutopsyLeaked(leakedShards.length);
+    }
+
+    const cleanMean = (tagLossMap.clean && tagLossMap.clean.count > 0 && tagLossMap.clean.totalLoss > 0)
       ? tagLossMap.clean.totalLoss / tagLossMap.clean.count
-      : 1.25;
+      : (lastRunVal > 0 ? lastRunVal : 1);
 
     const tagStats: AutopsyTagStat[] = Object.entries(tagLossMap).map(([tag, stat]) => {
-      const avg = stat.totalLoss / stat.count;
+      const avg = stat.count > 0 ? stat.totalLoss / stat.count : 0;
       return {
         tag,
         count: stat.count,
         meanLoss: Number(avg.toFixed(2)),
-        multiplier: Number((avg / cleanMean).toFixed(2)),
+        multiplier: cleanMean > 0 ? Number((avg / cleanMean).toFixed(2)) : 1,
         totalLoss: Number(stat.totalLoss.toFixed(1))
       };
     });
 
-    detrimentalShards.sort((a, b) => b.meanLoss - a.meanLoss);
+    leakedShards.sort((a, b) => b.overlapPct - a.overlapPct);
+    detrimentalShards.sort((a, b) => (a.tag === 'leaked_val' ? -1 : 1) - (b.tag === 'leaked_val' ? -1 : 1));
 
-    const summaryVerdict = tagLossMap.ocr_noise
-      ? `Autopsy Complete: ocr_noise pages cost ${(tagStats.find(t => t.tag === 'ocr_noise')?.multiplier || 2.1)}x more loss than clean Shakespeare pages. Purging the top poison shards will immediately recover validation score.`
-      : 'Autopsy Complete: Clean distribution achieved with minimal outlier loss penalty.';
+    const summaryVerdict = leakedShards.length > 0
+      ? `Autopsy Complete: ${leakedShards.length} leaked validation page(s) detected in your Vault (${((leakedShards.length / Math.max(1, keptShards.length)) * 100).toFixed(1)}% of kept pages). Purge them and retrain to restore honest General VAL scoring.`
+      : tagLossMap.ocr_noise
+      ? `Autopsy Complete: ${tagLossMap.ocr_noise.count} ocr_noise pages present in Vault. Purging noisy shards will improve generalization.`
+      : `Autopsy Complete: ${keptShards.length} kept pages inspected with 0 leaked validation pages detected.`;
 
     const report: AutopsyReport = {
       runId: targetRunId,
       datasetFingerprint: computeDatasetFingerprint(keptShards),
       totalShards: keptShards.length,
       tagStats,
-      detrimentalShards: detrimentalShards.slice(0, 6),
+      detrimentalShards: detrimentalShards.slice(0, 12),
+      leakedShards,
       summaryVerdict
     };
 

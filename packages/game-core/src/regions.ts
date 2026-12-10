@@ -133,6 +133,20 @@ export const REGIONS: RegionDef[] = [
   }
 ];
 
+/**
+ * Fen Side-Area Archive Cache (L1 Item 3: The Leak Quest).
+ * A dense cluster of 40 "Archive test pages" (leaked_val) positioned in a side pocket
+ * of The Fen. Looks like a clean jackpot to the Lens (indistinguishable by cue matrix).
+ */
+export const FEN_ARCHIVE_CACHE_ZONE = {
+  id: 'fen_archive_cache',
+  name: 'Fen Archive Cache',
+  regionId: 'the_fen',
+  center: { x: -295, z: -215 },
+  radius: 34,
+  count: 40
+} as const;
+
 export interface WorldState {
   shards: Shard[];
   regions: RegionDef[];
@@ -225,6 +239,30 @@ export function createWorldState(
 
       allShards.push(shard);
     }
+  }
+
+  // Spawn Fen Side-Area "Archive test pages" cache (40 leaked_val shards; looks clean to Lens)
+  const cacheSampling = sampleRegionPoisson(
+    FEN_ARCHIVE_CACHE_ZONE.center.x,
+    FEN_ARCHIVE_CACHE_ZONE.center.z,
+    FEN_ARCHIVE_CACHE_ZONE.radius,
+    FEN_ARCHIVE_CACHE_ZONE.count,
+    4.5,
+    groundSampler,
+    rng,
+    FEN_ARCHIVE_CACHE_ZONE.name,
+    slopeSampler
+  );
+  for (let i = 0; i < cacheSampling.points.length; i++) {
+    const pt = cacheSampling.points[i];
+    const y = groundSampler(pt.x, pt.z) + 1.2;
+    const shard = generator.createShard('leaked_val', FEN_ARCHIVE_CACHE_ZONE.regionId, {
+      x: Number(pt.x.toFixed(2)),
+      y: Number(y.toFixed(2)),
+      z: Number(pt.z.toFixed(2))
+    });
+    shard.sourceId = 'fen-archive-test-cache';
+    allShards.push(shard);
   }
 
   // Populate spatial hash grid (cell size 32 m)
