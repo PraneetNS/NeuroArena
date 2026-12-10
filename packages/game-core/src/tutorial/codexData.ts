@@ -16,6 +16,9 @@ export type CodexConceptId =
   | 'vocabulary'
   | 'dataset'
   | 'validation_split'
+  | 'sealed_test_set'
+  | 'train_val_leakage'
+  | 'tuning_on_validation'
   | 'loss'
   | 'learning_rate'
   | 'overfitting'
@@ -53,6 +56,9 @@ export interface CodexEntryDef {
     | 'loss_calculator'
     | 'vocab_slider'
     | 'split_slider'
+    | 'sealed_test_widget'
+    | 'leakage_widget'
+    | 'tuning_on_val_widget'
     | 'overfit_curve'
     | 'baseline_bars'
     | 'attention_matrix'
@@ -118,15 +124,54 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
 
   validation_split: {
     id: 'validation_split',
-    title: 'Validation Holdout',
+    title: 'Validation Set',
     category: 'Measurement // Generalization',
     unlockedAtStep: 'tutorial_cache_sweep',
     paragraphs: [
-      'A student cannot be tested on the exact questions they memorized. The validation split holds out unseen text that is never exposed to gradient updates, measuring true generalized understanding.',
-      'If validation loss descends alongside training loss, the network is absorbing genuine structural principles. If validation loss stagnates while training loss drops, memorization has begun.'
+      'A model cannot be judged on the exact sequences it trained on. The validation set (General VAL: 4 complete Shakespeare plays never exposed to gradient updates) measures how well weights generalize during development.',
+      'Tracking validation loss alongside training loss across your own runs reveals when the model stops learning general grammar and starts memorizing your finite vault.'
     ],
-    formulaPlain: 'Tokens_Val = Total_Tokens × (1.0 - Train_Split_Ratio)',
+    formulaPlain: 'Generalization_Gap = Val_Loss - Train_Loss',
     widgetType: 'split_slider'
+  },
+
+  sealed_test_set: {
+    id: 'sealed_test_set',
+    title: 'Sealed Test Set',
+    category: 'Measurement // Generalization',
+    unlockedAtStep: 'workbench_train_scout',
+    paragraphs: [
+      'The Sealed Test Set consists of 3 complete Shakespeare plays (one tragedy, one comedy, one history: Hamlet, Henry IV Part 1, and The Two Gentlemen of Verona) removed from the world page generator and stored as a hashed asset loaded only when you Request the Verdict.',
+      'Verdicts are rationed (1 per completed run, 5 per Vault tier) and never reveal test tokens or text, preserving an uncontaminated final judge. Because the shipped Elder-H checkpoint was pretrained on all 40 Canonical TRAIN works (including these 3 plays), Elder-H is never scored on the Sealed Test set.'
+    ],
+    formulaPlain: 'Verdict_Gap = Sealed_Test_Loss(Best_Ckpt) - General_VAL_Loss(Best_Ckpt)',
+    widgetType: 'sealed_test_widget'
+  },
+
+  train_val_leakage: {
+    id: 'train_val_leakage',
+    title: 'Train / Validation Leakage',
+    category: 'Diagnostics // Failure Modes',
+    unlockedAtStep: 'workbench_train_scout',
+    paragraphs: [
+      'Data leakage happens when validation sequences contaminate the training corpus—for example, harvesting Archive test pages in the Fen that look identical to clean verse under text-quality Lens signals.',
+      'Leaked pages make General VAL drop sharply while the Sealed Test set barely moves, exposing that the model memorized evaluation targets rather than improving genuine generalization. Autopsy reveals the leaked pages so you can purge them and retrain.'
+    ],
+    formulaPlain: 'Leakage_Signature: ΔVal_Loss ≪ 0  while  ΔSealed_Test_Loss ≈ 0',
+    widgetType: 'leakage_widget'
+  },
+
+  tuning_on_validation: {
+    id: 'tuning_on_validation',
+    title: 'Tuning on Validation',
+    category: 'Measurement // Generalization',
+    unlockedAtStep: 'workbench_train_scout',
+    paragraphs: [
+      'Even without literal data leakage, repeatedly picking hyperparameters, stopping steps, or data filters to minimize the same validation set leaks information through selection.',
+      'Over many iterations, General VAL loss can drift downward faster than Sealed Test loss, widening the Test − Val gap. Rationing Verdicts forces disciplined hypothesis testing rather than hill-climbing on the test judge.'
+    ],
+    formulaPlain: 'Selection_Overfit = (Sealed_Test_Loss - Best_Val_Loss) across iterative runs',
+    widgetType: 'tuning_on_val_widget'
   },
 
   loss: {

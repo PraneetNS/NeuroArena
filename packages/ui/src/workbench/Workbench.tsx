@@ -1542,8 +1542,11 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
             ? 'vocabulary'
             : codexModalNode?.kind === 'trainer'
             ? 'learning_rate'
-            : 'baseline'
+            : 'sealed_test_set'
         }
+        playerRuns={storedRuns}
+        verdictHistory={verdictHistory}
+        leakQuestState={typeof (runtimeRef.current as any)?.getLeakQuestState === 'function' ? (runtimeRef.current as any).getLeakQuestState() : null}
         onClose={() => setCodexModalNode(null)}
       />
 

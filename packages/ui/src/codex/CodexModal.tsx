@@ -1,19 +1,32 @@
 import React, { useState } from 'react';
-import { CODEX_ENTRIES, CodexConceptId, CodexEntryDef } from '@na/game-core';
+import {
+  CODEX_ENTRIES,
+  CodexConceptId,
+  CodexEntryDef,
+  LeakQuestState,
+  formatLeakQuestSummary
+} from '@na/game-core';
 import { BASELINES, PERPLEXITY_CANONICAL, GENERATED_RESULTS } from '@na/ml-core';
+import type { RunSummary, VerdictRecord } from '../workbench/types.js';
 
 export interface CodexModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialEntryId?: CodexConceptId;
   completedStepIds?: string[];
+  playerRuns?: RunSummary[];
+  verdictHistory?: VerdictRecord[];
+  leakQuestState?: LeakQuestState | null;
 }
 
 export const CodexModal: React.FC<CodexModalProps> = ({
   isOpen,
   onClose,
   initialEntryId = 'token',
-  completedStepIds: _completedStepIds = []
+  completedStepIds: _completedStepIds = [],
+  playerRuns = [],
+  verdictHistory,
+  leakQuestState
 }) => {
   const [selectedId, setSelectedId] = useState<CodexConceptId>(initialEntryId);
 
@@ -40,6 +53,32 @@ export const CodexModal: React.FC<CodexModalProps> = ({
   });
 
   if (!isOpen) return null;
+
+  // Live player run & verdict telemetry (falls back to persisted localStorage when opened outside Workbench)
+  const liveVerdicts: VerdictRecord[] = (() => {
+    if (verdictHistory && verdictHistory.length > 0) return verdictHistory;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('na_verdict_history_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+    }
+    return [];
+  })();
+
+  const liveLeakQuest: LeakQuestState | null = (() => {
+    if (leakQuestState) return leakQuestState;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('na_leak_quest_v1');
+        if (raw) return JSON.parse(raw) as LeakQuestState;
+      } catch {}
+    }
+    return null;
+  })();
 
   const entries = Object.values(CODEX_ENTRIES);
   const currentEntry: CodexEntryDef = CODEX_ENTRIES[selectedId] || CODEX_ENTRIES.token;
@@ -815,10 +854,151 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     </div>
                   </div>
                   <div style={{ marginTop: '10px', padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', border: '1px solid var(--na-line)', fontSize: '11px', color: 'var(--na-text-secondary)', lineHeight: 1.5 }}>
-                    <strong style={{ color: 'var(--na-text)' }}>Leakage Check (General VAL vs Unseen Units):</strong> Contaminating 20% of a 200-page test vault with <code>leaked_val</code> drops General VAL from <strong>4.2060</strong> to <strong>3.8338</strong> (&minus;0.3722), while on the 41,929-token <strong>unseen units</strong> probe (<strong>Hamlet Act V</strong>, <strong>The Merchant of Venice Act IV</strong>, <strong>Othello Act V</strong>, <strong>The Tempest Act V</strong> — held out only from the test vaults) loss stays flat (<strong>4.2379 &rarr; 4.2257</strong>).
+                    <strong style={{ color: 'var(--na-text)' }}>Your Measured Validation Runs:</strong>
+                    {playerRuns.length === 0 && liveVerdicts.length === 0 ? (
+                      <div style={{ marginTop: '4px', color: 'var(--na-muted)' }}>
+                        No completed player runs yet. Finish a training run in the Workbench to populate your live train vs. General VAL table.
+                      </div>
+                    ) : (
+                      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '6px', fontFamily: 'var(--na-font-mono)', fontSize: '10px' }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid var(--na-line)', color: 'var(--na-muted)', textAlign: 'left' }}>
+                            <th style={{ padding: '4px 6px' }}>Run</th>
+                            <th style={{ padding: '4px 6px' }}>Steps</th>
+                            <th style={{ padding: '4px 6px' }}>Train</th>
+                            <th style={{ padding: '4px 6px' }}>General VAL</th>
+                            <th style={{ padding: '4px 6px' }}>Val − Train</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(playerRuns.length > 0 ? playerRuns.slice(0, 6) : liveVerdicts.slice(0, 6).map((v) => ({
+                            runId: v.runId,
+                            step: v.step,
+                            finalTrainLoss: undefined,
+                            finalValLoss: v.valLoss
+                          }))).map((r, i) => {
+                            const valL = r.finalValLoss;
+                            const trL = r.finalTrainLoss;
+                            const gap = typeof valL === 'number' && typeof trL === 'number' ? valL - trL : null;
+                            return (
+                              <tr key={`${r.runId}-${i}`} style={{ borderBottom: '1px solid var(--na-line)' }}>
+                                <td style={{ padding: '4px 6px', color: 'var(--na-accent)' }}>{r.runId.slice(0, 18)}</td>
+                                <td style={{ padding: '4px 6px' }}>{r.step}</td>
+                                <td style={{ padding: '4px 6px' }}>{typeof trL === 'number' ? trL.toFixed(4) : '--'}</td>
+                                <td style={{ padding: '4px 6px', color: 'var(--na-accent-cool)', fontWeight: 600 }}>{typeof valL === 'number' ? valL.toFixed(4) : '--'}</td>
+                                <td style={{ padding: '4px 6px' }}>{gap !== null ? `${gap >= 0 ? '+' : ''}${gap.toFixed(4)}` : '--'}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )}
                   </div>
                 </div>
               )}
+
+              {/* Widget: Sealed Test Set (fed live by player Verdicts) */}
+              {currentEntry.id === 'sealed_test_set' && (
+                <div data-testid="codex-sealed-test-widget" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
+                  <div style={{ color: 'var(--na-text-secondary)' }}>
+                    Live Sealed Test Verdicts from your own completed runs (3 sealed plays; tokens never revealed; Elder-H excluded because it trained on all 40 works):
+                  </div>
+                  {liveVerdicts.length === 0 ? (
+                    <div style={{ padding: '12px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', color: 'var(--na-muted)' }}>
+                      No Verdicts requested yet. Complete a run in the Workbench and click <strong>Request the Verdict</strong> in the Evaluator node.
+                    </div>
+                  ) : (
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid var(--na-line)', color: 'var(--na-muted)', textAlign: 'left' }}>
+                          <th style={{ padding: '6px 8px' }}>Run</th>
+                          <th style={{ padding: '6px 8px' }}>Best Step</th>
+                          <th style={{ padding: '6px 8px' }}>General VAL</th>
+                          <th style={{ padding: '6px 8px' }}>Sealed Test</th>
+                          <th style={{ padding: '6px 8px' }}>Gap (Test − Val)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {liveVerdicts.slice(0, 8).map((v, i) => (
+                          <tr key={`${v.runId}-${i}`} style={{ borderBottom: '1px solid var(--na-line)' }}>
+                            <td style={{ padding: '6px 8px', color: 'var(--na-accent)' }}>{v.runId.slice(0, 18)}</td>
+                            <td style={{ padding: '6px 8px' }}>{v.step}</td>
+                            <td style={{ padding: '6px 8px', color: 'var(--na-accent-cool)' }}>{v.valLoss.toFixed(4)}</td>
+                            <td style={{ padding: '6px 8px', color: 'var(--na-accent)', fontWeight: 700 }}>{v.testLoss.toFixed(4)}</td>
+                            <td style={{ padding: '6px 8px', color: v.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-success)', fontWeight: 600 }}>
+                              {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+
+              {/* Widget: Train / Validation Leakage (fed live by player runs & Leak Quest) */}
+              {currentEntry.id === 'train_val_leakage' && (
+                <div data-testid="codex-leakage-widget" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
+                  <div style={{ color: 'var(--na-text-secondary)' }}>
+                    Live leakage diagnostic computed from your own clean vs. leaked runs:
+                  </div>
+                  {liveLeakQuest && (liveLeakQuest.cleanBaseline || liveLeakQuest.leakedRun) ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div style={{ padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', border: '1px solid var(--na-line)', color: 'var(--na-text)' }}>
+                        {formatLeakQuestSummary(liveLeakQuest)}
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
+                        <div style={{ padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', border: '1px solid var(--na-line)' }}>
+                          <div style={{ color: 'var(--na-muted)', fontSize: '10px' }}>YOUR CLEAN BASELINE</div>
+                          <div>VAL: <strong>{liveLeakQuest.cleanBaseline ? liveLeakQuest.cleanBaseline.valLoss.toFixed(4) : '--'}</strong></div>
+                          <div>Sealed Test: <strong>{typeof liveLeakQuest.cleanBaseline?.testLoss === 'number' ? liveLeakQuest.cleanBaseline.testLoss.toFixed(4) : '--'}</strong></div>
+                          <div>Leakage: <strong>{liveLeakQuest.cleanBaseline ? `${(liveLeakQuest.cleanBaseline.leakageScore * 100).toFixed(2)}%` : '--'}</strong></div>
+                        </div>
+                        <div style={{ padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', border: '1px solid var(--na-danger)' }}>
+                          <div style={{ color: 'var(--na-danger)', fontSize: '10px' }}>YOUR LEAKED RUN</div>
+                          <div>VAL: <strong>{liveLeakQuest.leakedRun ? liveLeakQuest.leakedRun.valLoss.toFixed(4) : '--'}</strong></div>
+                          <div>Sealed Test: <strong>{typeof liveLeakQuest.leakedRun?.testLoss === 'number' ? liveLeakQuest.leakedRun.testLoss.toFixed(4) : '--'}</strong></div>
+                          <div>Leakage: <strong>{liveLeakQuest.leakedRun ? `${(liveLeakQuest.leakedRun.leakageScore * 100).toFixed(2)}%` : '--'}</strong></div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ padding: '12px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', color: 'var(--na-muted)' }}>
+                      No clean/leaked run pair recorded yet. Complete a clean run and a Fen Archive Cache run with Verdicts to compare your live leakage gap.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Widget: Tuning on Validation (fed live by chronological Verdict drift) */}
+              {currentEntry.id === 'tuning_on_validation' && (() => {
+                const chronological = [...liveVerdicts].reverse();
+                return (
+                  <div data-testid="codex-tuning-on-val-widget" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
+                    <div style={{ color: 'var(--na-text-secondary)' }}>
+                      Chronological General VAL vs. Sealed Test trajectory across your own Verdict-scored runs:
+                    </div>
+                    {chronological.length === 0 ? (
+                      <div style={{ padding: '12px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', color: 'var(--na-muted)' }}>
+                        No Verdict-scored runs yet. Request Verdicts across multiple tuning iterations to track whether your Test − Val gap widens.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
+                        {chronological.map((v, idx) => (
+                          <div key={`${v.runId}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', backgroundColor: 'var(--na-raised)', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
+                            <span style={{ color: 'var(--na-muted)' }}>#{idx + 1} {v.runId.slice(0, 14)}</span>
+                            <span style={{ color: 'var(--na-accent-cool)' }}>Val {v.valLoss.toFixed(4)}</span>
+                            <span style={{ color: 'var(--na-accent)' }}>Test {v.testLoss.toFixed(4)}</span>
+                            <span style={{ color: v.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-success)', fontWeight: 700 }}>
+                              Gap {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Widget: Next-Token Distribution */}
               {currentEntry.id === 'next_token_distribution' && (() => {
