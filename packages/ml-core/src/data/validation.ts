@@ -15,6 +15,8 @@ import {
   CANONICAL_TOKENIZER_ID,
   CANONICAL_TOKENIZER_SHA256,
   CANONICAL_VAL_WORKS,
+  SEALED_TEST_WORKS,
+  SEALED_TEST_SPLIT,
   CanonicalWorkMetadata,
   computeExactTokenOverlap,
   ExactOverlapResult
@@ -26,6 +28,8 @@ export {
   CANONICAL_TOKENIZER_ID,
   CANONICAL_TOKENIZER_SHA256,
   CANONICAL_VAL_WORKS,
+  SEALED_TEST_WORKS,
+  SEALED_TEST_SPLIT,
   computeExactTokenOverlap
 };
 export type { CanonicalWorkMetadata, ExactOverlapResult };
@@ -88,6 +92,7 @@ let cachedValText: string | null = null;
 let cachedTokenizer: ByteBPE | null = null;
 let cachedTrainTokens: Uint16Array | null = null;
 let cachedValTokens: Uint16Array | null = null;
+let cachedSealedTestTokens: Uint16Array | null = null;
 let browserAssetLoadPromise: Promise<{ tokenizer: ByteBPE; valTokens: Uint16Array; valText: string }> | null = null;
 
 // Node environment helpers loaded lazily
@@ -368,3 +373,49 @@ export function getTrainTokens(): Uint16Array {
 }
 
 export const VALIDATION_CORPUS_TEXT = getValText();
+
+/**
+ * Lazily loads the Sealed Test Set tokens (/assets/sealed_test_0f90b4e3.bin, 180,159 bpe1024-v2 tokens)
+ * ONLY when explicitly requested at Verdict time.
+ * Never called during boot, Loom, Workbench validation, or Observatory.
+ * Never decodes or exposes raw sealed test text.
+ */
+export async function loadSealedTestTokens(baseUrl = ''): Promise<Uint16Array> {
+  if (cachedSealedTestTokens && cachedSealedTestTokens.length === SEALED_TEST_SPLIT.tokens) {
+    return cachedSealedTestTokens;
+  }
+
+  if (typeof window === 'undefined') {
+    const node = getNodeModules();
+    if (node) {
+      let curr = process.cwd();
+      for (let i = 0; i < 6; i++) {
+        const candidate = node.path.join(curr, 'apps/game/public', SEALED_TEST_SPLIT.assetPath);
+        if (node.fs.existsSync(candidate)) {
+          const buf = node.fs.readFileSync(candidate);
+          const u16 = new Uint16Array(buf.buffer, buf.byteOffset, buf.byteLength / 2);
+          cachedSealedTestTokens = new Uint16Array(u16);
+          return cachedSealedTestTokens;
+        }
+        const parent = node.path.dirname(curr);
+        if (parent === curr) break;
+        curr = parent;
+      }
+    }
+    throw new Error(`Sealed test asset not found: ${SEALED_TEST_SPLIT.assetPath}`);
+  }
+
+  const res = await fetch(`${baseUrl}${SEALED_TEST_SPLIT.assetPath}`);
+  if (!res.ok) {
+    throw new Error(`Failed to load sealed test asset (${res.status})`);
+  }
+  const buf = await res.arrayBuffer();
+  const u16 = new Uint16Array(buf);
+  if (u16.length !== SEALED_TEST_SPLIT.tokens) {
+    throw new Error(
+      `Sealed test token count mismatch: expected ${SEALED_TEST_SPLIT.tokens}, got ${u16.length}`
+    );
+  }
+  cachedSealedTestTokens = u16;
+  return cachedSealedTestTokens;
+}

@@ -47,6 +47,22 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
     contentType: 'text/plain',
     description: 'Canonical 40-work Shakespeare TRAIN text (splitId shakespeare-4play-v2, 0% overlap with General VAL)'
   },
+  '/data/world_corpus_37works.txt': {
+    path: '/data/world_corpus_37works.txt',
+    bytes: 4493183,
+    minBytes: 4000000,
+    sha256: '8d856877dd1cbf26e05a256ed9bcc31c62f0e1389cc1f6274122f7f7b9db0a7b',
+    contentType: 'text/plain',
+    description: '37-work World Page Generator corpus (Canonical TRAIN minus 3 Sealed Test plays, 0% overlap with VAL and Sealed Test)'
+  },
+  '/assets/sealed_test_0f90b4e3.bin': {
+    path: '/assets/sealed_test_0f90b4e3.bin',
+    bytes: 360318,
+    minBytes: 300000,
+    sha256: '0f90b4e31bfaa71fbf167d3de75299d54fd63334b8ed0e850522cb3775c63c51',
+    contentType: 'application/octet-stream',
+    description: 'Sealed 3-play Verdict Test Set (bpe1024-v2 Uint16 tokens; loaded lazily ONLY at Verdict time)'
+  },
   '/data/bpe_1024.json': {
     path: '/data/bpe_1024.json',
     bytes: 34361,

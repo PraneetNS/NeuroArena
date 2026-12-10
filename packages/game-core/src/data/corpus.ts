@@ -1,15 +1,39 @@
-import { VALIDATION_CORPUS_TEXT as RAW_VAL_TEXT, VAL_START_OFFSET, VAL_CHAR_COUNT, getTrainText } from '@na/ml-core/validation';
+import { VALIDATION_CORPUS_TEXT as RAW_VAL_TEXT, VAL_START_OFFSET, VAL_CHAR_COUNT } from '@na/ml-core/validation';
 import { SHAKESPEARE_TEXT, BROWSER_VAL_TEXT } from './shakespeareCorpus.js';
 import { PRIDE_AND_PREJUDICE_TEXT } from './prideAndPrejudiceCorpus.js';
 import { TRAIN_VAL_SPLIT_RATIO } from '../types.js';
 
-// Browser starter corpus: exact prefix [0..1210582] (first 500 canonical ShardGenerator pages)
-// of train_corpus_canonical.txt (4,862,508 chars, 0% overlap with val_tokens_215k.bin).
+// Browser starter corpus: exact prefix [0..1204742] (first 500 canonical ShardGenerator pages)
+// of world_corpus_37works.txt (4,440,703 chars; excludes both 4 General VAL plays and 3 Sealed Test plays).
 const browserCleanTrain = SHAKESPEARE_TEXT;
 
-const fullTrain = getTrainText();
+function loadNodeWorldCorpus37(): string | null {
+  if (typeof window !== 'undefined') return null;
+  const proc = (globalThis as any).process;
+  if (!proc?.versions?.node) return null;
+  try {
+    const fs = proc.getBuiltinModule?.('fs');
+    const path = proc.getBuiltinModule?.('path');
+    if (!fs || !path) return null;
+    let curr = proc.cwd();
+    for (let i = 0; i < 6; i++) {
+      const candidate = path.join(curr, 'apps/game/public/data/world_corpus_37works.txt');
+      if (fs.existsSync(candidate)) {
+        return fs.readFileSync(candidate, 'utf8').replace(/\r\n/g, '\n');
+      }
+      const parent = path.dirname(curr);
+      if (parent === curr) break;
+      curr = parent;
+    }
+  } catch {
+    // Fallback to bundled canonical 37-work prefix
+  }
+  return null;
+}
+
+const fullWorldTrain = loadNodeWorldCorpus37();
 let runtimeTrainCorpus: string =
-  fullTrain && fullTrain.length > 100000 ? fullTrain : browserCleanTrain;
+  fullWorldTrain && fullWorldTrain.length > 100000 ? fullWorldTrain : browserCleanTrain;
 
 export function setRuntimeTrainCorpus(text: string): void {
   if (text && text.length > 100000) {

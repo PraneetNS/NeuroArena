@@ -29,6 +29,38 @@ export const CANONICAL_VAL_WORKS: readonly CanonicalWorkMetadata[] = [
   { title: 'THE LIFE AND DEATH OF KING JOHN', genre: 'history', characters: 121394 }
 ] as const;
 
+export const SEALED_TEST_WORKS: readonly CanonicalWorkMetadata[] = [
+  { title: 'THE TRAGEDY OF HAMLET, PRINCE OF DENMARK', genre: 'tragedy', characters: 177936 },
+  { title: 'THE FIRST PART OF KING HENRY THE FOURTH', genre: 'history', characters: 141707 },
+  { title: 'THE TWO GENTLEMEN OF VERONA', genre: 'comedy', characters: 101927 }
+] as const;
+
+/**
+ * Sealed Test Set (L1: The Verdict).
+ * 3 whole plays drawn deterministically (seed 42: 1 tragedy, 1 comedy, 1 history) from
+ * Canonical TRAIN and removed from the world's page generator (37-work world corpus).
+ * Loaded lazily ONLY at Verdict time; never shown in Loom, Workbench validation, or Observatory.
+ * NOTE: The shipped Elder-H checkpoint was pretrained on all 40 works of Canonical TRAIN
+ * (including these 3 plays), so Elder-H is NEVER scored on the Sealed Test set.
+ */
+export const SEALED_TEST_SPLIT = {
+  id: 'shakespeare-sealed-3play-v1',
+  seed: 42,
+  tokenizerId: CANONICAL_TOKENIZER_ID,
+  works: SEALED_TEST_WORKS,
+  chars: 421565,
+  tokens: 180159,
+  charsPerToken: 2.34,
+  bytes: 360318,
+  tokensSha256: '0f90b4e31bfaa71fbf167d3de75299d54fd63334b8ed0e850522cb3775c63c51',
+  assetPath: '/assets/sealed_test_0f90b4e3.bin',
+  worldCorpusPath: '/data/world_corpus_37works.txt',
+  worldCorpusChars: 4440703,
+  worldCorpusWorksCount: 37,
+  worldCorpusSha256: '8d856877dd1cbf26e05a256ed9bcc31c62f0e1389cc1f6274122f7f7b9db0a7b',
+  elderTrainedOnSealedTest: true
+} as const;
+
 export const CANONICAL_SPLIT = {
   splitId: CANONICAL_SPLIT_ID,
   edition: 'Project Gutenberg eBook #100',

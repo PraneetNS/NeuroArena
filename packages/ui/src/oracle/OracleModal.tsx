@@ -499,6 +499,10 @@ export const OracleModal: React.FC<OracleModalProps> = ({
                 <span>train: <strong>{(checkpointManifest.trainHash || '').slice(0, 8)}</strong></span>
                 <span>•</span>
                 <span>valHash: <strong>{(checkpointManifest.valHash || '').slice(0, 8)}</strong></span>
+                <span>•</span>
+                <span title="Shipped Elder-H was pretrained on all 40 Canonical TRAIN works (which include Hamlet, Henry IV Part 1, and Two Gentlemen of Verona), so Elder-H is never scored on the Sealed Test set.">
+                  sealed test: <strong style={{ color: 'var(--na-warning)' }}>excluded (trained on 40 works)</strong>
+                </span>
               </div>
             )}
 

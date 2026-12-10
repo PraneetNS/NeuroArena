@@ -275,9 +275,9 @@ export class NeuroArenaGame {
         this.shippedBpe = tokenizer;
         this.shippedValTokens = valTokens;
         if (this.isLoomOpen) this.renderLoom();
-        // Lazily stream the full 40-work canonical TRAIN corpus AFTER tokenizer + VAL
-        // so it never competes with boot or blocks first harvestable page / Loom / Workbench.
-        mlCore.fetchValidatedAsset('/data/train_corpus_canonical.txt')
+        // Lazily stream the 37-work World TRAIN corpus (excluding 4 General VAL + 3 Sealed Test plays)
+        // AFTER tokenizer + VAL so it never competes with boot or leaks sealed test plays into the world.
+        mlCore.fetchValidatedAsset('/data/world_corpus_37works.txt')
           .then((res) => res.text())
           .then((fullTrainText) => {
             if (fullTrainText && fullTrainText.length > 4000000) {
@@ -285,7 +285,7 @@ export class NeuroArenaGame {
             }
           })
           .catch((err) => {
-            console.warn('[NeuroArena] Failed to lazily load canonical TRAIN corpus:', err);
+            console.warn('[NeuroArena] Failed to lazily load 37-work world corpus:', err);
           });
       })
       .catch((err) => {
