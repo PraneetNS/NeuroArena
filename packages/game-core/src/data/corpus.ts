@@ -3,6 +3,13 @@ import { SHAKESPEARE_TEXT, BROWSER_VAL_TEXT } from './shakespeareCorpus.js';
 import { PRIDE_AND_PREJUDICE_TEXT } from './prideAndPrejudiceCorpus.js';
 import { TRAIN_VAL_SPLIT_RATIO } from '../types.js';
 
+/**
+ * World corpus version stamp written into all saved profiles & Vault exports.
+ * Incremented whenever world shard page IDs or canonical text offsets change
+ * (e.g., removing the 3 Sealed Test plays from the 40-work corpus -> 37-work world).
+ */
+export const WORLD_CORPUS_VERSION = 'shakespeare-world-37works-v1' as const;
+
 // Browser starter corpus: exact prefix [0..1204742] (first 500 canonical ShardGenerator pages)
 // of world_corpus_37works.txt (4,440,703 chars; excludes both 4 General VAL plays and 3 Sealed Test plays).
 const browserCleanTrain = SHAKESPEARE_TEXT;

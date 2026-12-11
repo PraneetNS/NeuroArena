@@ -14,8 +14,11 @@ export interface StorageEstimateInfo {
   formattedTotal: string;
 }
 
+import { WORLD_CORPUS_VERSION } from '@na/game-core';
+
 export interface SaveBundle {
   version: number;
+  worldVersion?: string;
   exportedAt: string;
   app: 'NeuroArena';
   data: Record<string, string>;
@@ -121,6 +124,7 @@ export function exportSaveFile(): void {
 
   const bundle: SaveBundle = {
     version: 1,
+    worldVersion: WORLD_CORPUS_VERSION,
     exportedAt: new Date().toISOString(),
     app: 'NeuroArena',
     data: saveMap
@@ -143,13 +147,23 @@ export function exportSaveFile(): void {
 /**
  * Validate and restore a save bundle from a selected JSON file.
  */
-export async function importSaveFile(file: File): Promise<{ success: boolean; keyCount: number; error?: string }> {
+export async function importSaveFile(file: File): Promise<{ success: boolean; keyCount: number; worldVersionMismatch?: boolean; error?: string }> {
   try {
     const text = await file.text();
     const parsed = JSON.parse(text) as SaveBundle;
 
     if (!parsed || parsed.app !== 'NeuroArena' || !parsed.data) {
       return { success: false, keyCount: 0, error: 'Invalid NeuroArena save file format.' };
+    }
+
+    const foundVersion = parsed.worldVersion || parsed.data['na_world_version'] || 'legacy-40works-v0';
+    if (foundVersion !== WORLD_CORPUS_VERSION) {
+      return {
+        success: false,
+        keyCount: 0,
+        worldVersionMismatch: true,
+        error: `World version mismatch: save file is from "${foundVersion}", but current world is "${WORLD_CORPUS_VERSION}". Removing the 3 Sealed Test plays changed world page IDs; reset your profile before importing.`
+      };
     }
 
     let restoredCount = 0;

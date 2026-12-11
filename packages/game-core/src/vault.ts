@@ -7,7 +7,7 @@
  */
 
 import { Shard, VaultEntry, VaultStats, VaultState, CapacityTier, VAULT_CAPACITY_TIERS } from './types.js';
-import { VALIDATION_CORPUS_TEXT } from './data/corpus.js';
+import { VALIDATION_CORPUS_TEXT, WORLD_CORPUS_VERSION } from './data/corpus.js';
 import { BASELINES } from '@na/ml-core/baselines';
 
 const DB_NAME = 'NeuroArenaVault';
@@ -49,6 +49,7 @@ export class VaultManager {
   private hasPerformedAutopsy = false;
   private bestValLoss = Infinity;
   private cachedStats: VaultStats | null = null;
+  public worldVersionNotice: string | null = null;
 
   private invalidateCache(): void {
     this.cachedStats = null;
@@ -99,12 +100,27 @@ export class VaultManager {
   constructor() {
     if (typeof localStorage !== 'undefined') {
       try {
-        const savedLoss = localStorage.getItem('na_vault_best_val_loss');
-        if (savedLoss) this.bestValLoss = parseFloat(savedLoss);
-        const savedRuns = localStorage.getItem('na_vault_completed_runs');
-        if (savedRuns) this.completedRunsCount = parseInt(savedRuns, 10);
-        const savedAutopsy = localStorage.getItem('na_vault_autopsy_performed');
-        if (savedAutopsy) this.hasPerformedAutopsy = savedAutopsy === 'true';
+        const savedWorldVer = localStorage.getItem('na_world_version');
+        const hasLegacyProgress =
+          localStorage.getItem('na_vault_best_val_loss') !== null ||
+          localStorage.getItem('na_vault_completed_runs') !== null;
+        if (hasLegacyProgress && savedWorldVer !== WORLD_CORPUS_VERSION) {
+          this.worldVersionNotice = `World version mismatch: found saved profile from "${savedWorldVer || 'legacy-40works-v0'}" (current world is "${WORLD_CORPUS_VERSION}"). Legacy vault data was reset because removing the 3 Sealed Test plays shifted world page IDs.`;
+          localStorage.removeItem('na_vault_best_val_loss');
+          localStorage.removeItem('na_vault_completed_runs');
+          localStorage.removeItem('na_vault_autopsy_performed');
+          localStorage.setItem('na_world_version', WORLD_CORPUS_VERSION);
+        } else {
+          if (!savedWorldVer) {
+            localStorage.setItem('na_world_version', WORLD_CORPUS_VERSION);
+          }
+          const savedLoss = localStorage.getItem('na_vault_best_val_loss');
+          if (savedLoss) this.bestValLoss = parseFloat(savedLoss);
+          const savedRuns = localStorage.getItem('na_vault_completed_runs');
+          if (savedRuns) this.completedRunsCount = parseInt(savedRuns, 10);
+          const savedAutopsy = localStorage.getItem('na_vault_autopsy_performed');
+          if (savedAutopsy) this.hasPerformedAutopsy = savedAutopsy === 'true';
+        }
       } catch {}
     }
     this.initDb();
@@ -378,6 +394,7 @@ export class VaultManager {
     const state = this.getState();
     const payload = {
       version: 1,
+      worldVersion: WORLD_CORPUS_VERSION,
       exportedAt: new Date().toISOString(),
       fingerprint: state.stats.fingerprint,
       stats: state.stats,
@@ -388,6 +405,8 @@ export class VaultManager {
 
   /**
    * Imports vault entries from a JSON file string.
+   * Rejects and resets on worldVersion mismatch so legacy 40-work saves
+   * (which contained the 3 Sealed Test plays) cannot contaminate the 37-work world.
    */
   public async importFromJson(jsonStr: string): Promise<VaultState> {
     const payload = JSON.parse(jsonStr);
@@ -395,6 +414,14 @@ export class VaultManager {
       throw new Error('Invalid vault JSON payload: missing entries array');
     }
 
+    const foundVersion = typeof payload.worldVersion === 'string' ? payload.worldVersion : 'legacy-40works-v0';
+    if (foundVersion !== WORLD_CORPUS_VERSION) {
+      this.worldVersionNotice = `World version mismatch: save was created on "${foundVersion}" while current world is "${WORLD_CORPUS_VERSION}". Vault reset required because removing the 3 Sealed Test plays changed world page IDs and text.`;
+      this.clear();
+      throw new Error(this.worldVersionNotice);
+    }
+
+    this.worldVersionNotice = null;
     this.entries = payload.entries;
     if (this.db && this.isDbReady) {
       try {
