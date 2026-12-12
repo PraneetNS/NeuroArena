@@ -1,0 +1,5 @@
+{"title":"Hamlet Act V","startLine0":39817,"endLine0":41106,"tokens":14158,"includesCanonicalExcerpt":true}
+{"title":"The Merchant of Venice Act IV","startLine0":107853,"endLine0":108661,"tokens":9212,"includesCanonicalExcerpt":true}
+{"title":"Othello Act V","startLine0":127226,"endLine0":128426,"tokens":11510,"includesCanonicalExcerpt":true}
+{"title":"The Tempest Act V","startLine0":156724,"endLine0":157313,"tokens":7044,"includesCanonicalExcerpt":true}
+{"type":"unseen units","chars":96003,"tokens":41929,"sha256":"e08f23834d77fa41bb1a2ce92952cf3d446e0d131668d535cb540c82577d20f2","overlaps":[{"name":"clean test vault","tokens":202515,"score":0,"matchedCount":0,"totalNgrams":41914},{"name":"leaked test vault","tokens":202228,"score":0,"matchedCount":0,"totalNgrams":41914},{"name":"canonical TRAIN","tokens":2080093,"score":0.9984969222694088,"matchedCount":41851,"totalNgrams":41914}]}
