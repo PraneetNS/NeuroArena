@@ -1,0 +1,9 @@
+Packages/ui/src/workbench/RealRuntime.ts:71:  loadSealedTestTokens,
+Packages/ui/src/workbench/RealRuntime.ts:423:      text: activeBpe.decode([id]),
+Packages/ui/src/workbench/RealRuntime.ts:961:      const tokStr = this.tokenizer.decode([tokId]);
+Packages/ui/src/workbench/RealRuntime.ts:1208:    const sealedTokens = await loadSealedTestTokens();
+Packages/ui/src/workbench/RealRuntime.ts:1209:    const evalRes = await this.client.evaluateSealedTest(sealedTokens, 20);
+Packages/ml-core/src/data/validation.ts:302:      const valText = tokenizer.decode(valTokens);
+Packages/ml-core/src/data/validation.ts:383:export async function loadSealedTestTokens(baseUrl = ''): Promise<Uint16Array> {
+Packages/ml-core/src/gpu/trainer.worker.ts:124:        await this.evaluateSealedTest(msg.requestId, msg.sealedTokens, msg.valBatches);
+Packages/ml-core/src/gpu/trainer.worker.ts:573:  private async evaluateSealedTest(
