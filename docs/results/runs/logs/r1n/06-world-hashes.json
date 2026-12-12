@@ -1,0 +1,69 @@
+{
+ "t8": {
+  "el": 8,
+  "n": 2280,
+  "r1Count": 400,
+  "r1Hash": "85af062185441881ff2c9cae34e777630b81327e59f15648b4ff20a7ef6e606f",
+  "allHash": "6f4fc522c9613e991a8b650b987fb4d955ff5845165c53da303ebdc32f240cfb"
+ },
+ "t27": {
+  "el": 27.01,
+  "n": 2280,
+  "r1Count": 400,
+  "r1Hash": "85af062185441881ff2c9cae34e777630b81327e59f15648b4ff20a7ef6e606f",
+  "allHash": "6f4fc522c9613e991a8b650b987fb4d955ff5845165c53da303ebdc32f240cfb"
+ },
+ "t45": {
+  "el": 45.01,
+  "n": 2280,
+  "r1Count": 400,
+  "r1Hash": "85af062185441881ff2c9cae34e777630b81327e59f15648b4ff20a7ef6e606f",
+  "allHash": "6f4fc522c9613e991a8b650b987fb4d955ff5845165c53da303ebdc32f240cfb"
+ },
+ "shardsChanged_8_to_27": 0,
+ "shardsChanged_27_to_45": 0,
+ "shardsChanged_8_to_45": 0,
+ "r1Duplicates": [
+  [
+   "shard-0001:clean",
+   "shard-0004:duplicate"
+  ],
+  [
+   "shard-0002:clean",
+   "shard-0087:duplicate"
+  ],
+  [
+   "shard-0007:clean",
+   "shard-0227:duplicate",
+   "shard-0245:duplicate"
+  ],
+  [
+   "shard-0010:clean",
+   "shard-0270:duplicate"
+  ],
+  [
+   "shard-0011:clean",
+   "shard-0319:duplicate"
+  ],
+  [
+   "shard-0022:duplicate",
+   "shard-0071:duplicate"
+  ],
+  [
+   "shard-0147:duplicate",
+   "shard-0159:duplicate"
+  ],
+  [
+   "shard-0161:duplicate",
+   "shard-0174:duplicate"
+  ],
+  [
+   "shard-0259:duplicate",
+   "shard-0263:duplicate"
+  ],
+  [
+   "shard-0291:duplicate",
+   "shard-0367:duplicate"
+  ]
+ ]
+}
