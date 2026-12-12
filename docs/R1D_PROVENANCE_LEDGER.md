@@ -128,7 +128,9 @@ Built through `ShardGenerator` (200 pages, ~202k tokens) comparing Clean (`0` `l
 | Condition | `leakageScore` (16-gram) | `train-val-leakage` Finding | Mean General VAL | Mean Unseen Units |
 | :--- | :---: | :---: | :---: | :---: |
 | **Clean Vault (200 clean)** | `0.0223%` | `null` | `4.2060` | `4.2379` |
-| **20%-Leaked Vault (160 clean + 40 `leaked_val`)** | `19.0873%` | **critical** (`valLoss: 3.82 vs probeLoss: 4.20`) | `3.8338` (`-0.3722`) | `4.2257` (`-0.0122`, noise) |
+| **20%-Leaked Vault (160 clean + 40 `leaked_val`)** | `19.0873%` | **critical** (`valLoss: 3.82 vs probeLoss: 4.20`) | `3.8338` | `4.2257` |
+
+The later ten-draw browser-harvested experiment measured a mean paired General VAL change of −0.2724 nats/token (nominal 95% interval [−0.2872, −0.2577]) and a Sealed Test change of +0.0089 nats/token ([−0.0061, +0.0240]). The rows above record the earlier 200-page experiment and its distinct evaluation set. [Ten-draw results](results/runs/logs/l1b/01-statistics.txt)
 
 ### Fast 4G Cold-Cache Load Profile (`1.5 Mbps`, `40 ms RTT`, Real Brotli, 3 Repeats)
 - **Controllable character**: mean `7.81 s` (`7.82, 7.81, 7.80 s`), `1,394,340 B` (`1.33 MB`) wire bytes.
