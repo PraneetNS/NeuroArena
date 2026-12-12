@@ -129,6 +129,7 @@ export class World {
       canvas,
       antialias: true,
       alpha: false,
+      forceWebGL: true,
       powerPreference: targetPowerPreference
     });
     this.renderer.setSize(container.clientWidth, container.clientHeight);

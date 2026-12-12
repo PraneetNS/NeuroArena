@@ -1,0 +1,35 @@
+{
+  "chromeVersion": "Chrome/158.0.8127.109",
+  "adapterInfo": {
+    "vendor": "nvidia",
+    "architecture": "ampere",
+    "device": "0x25a2",
+    "description": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "isFallbackAdapter": false
+  },
+  "headed": true,
+  "viewport": "1920x1080",
+  "qualityTier": "high",
+  "files": [
+    {
+      "path": "docs/screenshots/contact_sheet.png",
+      "bytes": 1990443
+    },
+    {
+      "path": "docs/screenshots/ridge_sunrise.png",
+      "bytes": 1303685
+    },
+    {
+      "path": "docs/screenshots/meadow_golden_hour.png",
+      "bytes": 753184
+    },
+    {
+      "path": "docs/screenshots/fen_loom.png",
+      "bytes": 1802145
+    },
+    {
+      "path": "docs/screenshots/camp_training.png",
+      "bytes": 237981
+    }
+  ]
+}
