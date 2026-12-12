@@ -123,12 +123,12 @@ The provenance generator (`pnpm results`) validates all candidate training logs 
 ## 7. Measured Leak Lesson & Fast 4G Cold-Cache Load Evidence (R1k)
 
 ### Train/Val Leak Lesson (Scout 1,500 Steps, 3 Seeds: 42, 101, 202)
-Built through `ShardGenerator` (200 pages, ~202k tokens) comparing Clean (`0` `leaked_val`) vs 20%-Leaked (`40/200` pages replaced by `leaked_val` from General VAL), evaluated on General VAL (`214,980` tok) and an **Unseen Units** evaluation set (`41,929` tok across **Hamlet Act V**, **The Merchant of Venice Act IV**, **Othello Act V**, and **The Tempest Act V** — held out only from the 200-page test vaults with verified `0.0000%` overlap against those test vaults):
+Built through `ShardGenerator` (200 pages, ~202k tokens) comparing Clean (`0` `leaked_val`) vs 20%-Leaked (`40/200` pages replaced by `leaked_val` from General VAL), evaluated on General VAL (`214,980` tok) and an **Unseen Units** evaluation set. **R1n correction:** the set originally measured here had `41,929` tok and included **Hamlet Act V**, which belongs to the sealed Hamlet (33.7% of that set's 16-grams match the Sealed Test; Hamlet Act V alone 99.99%). It was therefore not independent of the sealed test and is retracted. The corrected set is **The Merchant of Venice Act IV**, **Othello Act V**, **The Tempest Act V**: `27,769` tok, `63,444` chars, sha256 `5452c6c5...`, 0/27,754 16-gram matches against the Sealed Test and General VAL ([raw](results/runs/logs/r1n/07-unseen-units-recomputed.jsonl)). It is held out only from the 200-page test vaults, not from canonical TRAIN.
 
-| Condition | `leakageScore` (16-gram) | `train-val-leakage` Finding | Mean General VAL | Mean Unseen Units |
-| :--- | :---: | :---: | :---: | :---: |
-| **Clean Vault (200 clean)** | `0.0223%` | `null` | `4.2060` | `4.2379` |
-| **20%-Leaked Vault (160 clean + 40 `leaked_val`)** | `19.0873%` | **critical** (`valLoss: 3.82 vs probeLoss: 4.20`) | `3.8338` | `4.2257` |
+| Condition | `leakageScore` (16-gram) | `train-val-leakage` Finding | Mean General VAL | Mean Unseen Units (old 4-unit set, retracted) | Mean Unseen Units (corrected 3-unit set) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Clean Vault (200 clean)** | `0.0223%` | `null` | `4.2060` | `4.2379` | NOT MEASURED |
+| **20%-Leaked Vault (160 clean + 40 `leaked_val`)** | `19.0873%` | **critical** (`valLoss: 3.82 vs probeLoss: 4.20`) | `3.8338` | `4.2257` | NOT MEASURED |
 
 The later ten-draw browser-harvested experiment measured a mean paired General VAL change of −0.2724 nats/token (nominal 95% interval [−0.2872, −0.2577]) and a Sealed Test change of +0.0089 nats/token ([−0.0061, +0.0240]). The rows above record the earlier 200-page experiment and its distinct evaluation set. [Ten-draw results](results/runs/logs/l1b/01-statistics.txt)
 

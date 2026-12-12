@@ -156,7 +156,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     paragraphs: [
       'Data leakage happens when validation sequences contaminate the training corpus—for example, harvesting Archive test pages in the Fen that look identical to clean verse under text-quality Lens signals.',
       'Leaked pages make General VAL drop sharply while the Sealed Test set barely moves, exposing that the model memorized evaluation targets rather than improving genuine generalization. Autopsy reveals the leaked pages so you can purge them and retrain.',
-      'The 41,929-token unseen units probe uses Hamlet Act V, The Merchant of Venice Act IV, Othello Act V, and The Tempest Act V. The two 200-page test vaults excluded these units. They appear in the broader canonical Shakespeare training corpus.'
+      'The 27,769-token unseen units probe uses The Merchant of Venice Act IV, Othello Act V, and The Tempest Act V. It has 0 of 27,754 16-gram matches against the Sealed Test set and against General VAL, and the two 200-page test vaults excluded it. These acts appear in the broader canonical Shakespeare training corpus, so the probe is held out only from those test vaults. An earlier probe that also included Hamlet Act V was retracted: Hamlet is one of the three sealed plays, and that version matched the Sealed Test on 33.7% of its 16-grams.'
     ],
     formulaPlain: 'Leakage_Signature: ΔVal_Loss ≪ 0  while  ΔSealed_Test_Loss ≈ 0',
     widgetType: 'leakage_widget'
