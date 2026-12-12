@@ -168,7 +168,8 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'workbench_train_scout',
     paragraphs: [
       'Even without literal data leakage, repeatedly picking hyperparameters, stopping steps, or data filters to minimize the same validation set leaks information through selection.',
-      'Over many iterations, General VAL loss can drift downward faster than Sealed Test loss, widening the Test − Val gap. Rationing Verdicts forces disciplined hypothesis testing rather than hill-climbing on the test judge.'
+      'Over many iterations, General VAL loss can drift downward faster than Sealed Test loss, widening the Test − Val gap. Rationing Verdicts forces disciplined hypothesis testing rather than hill-climbing on the test judge.',
+      'For ten clean-vault Scout runs, we picked the lowest sealed loss in every group of 1, 3, or 5 runs and scored the same checkpoints on a separate 42,911-token excerpt from The Winter’s Tale. The picked sealed score understated the excerpt loss by 0.0798, 0.0929, and 0.0974 nats per token, respectively. Going from one candidate to five lowered the average sealed score by 0.0356 nats per token. The excerpt score fell by 0.0180.'
     ],
     formulaPlain: 'Selection_Overfit = (Sealed_Test_Loss - Best_Val_Loss) across iterative runs',
     widgetType: 'tuning_on_val_widget'

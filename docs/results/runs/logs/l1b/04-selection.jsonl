@@ -1,0 +1,14 @@
+{"evalText":"The Winter's Tale","offset":4117514,"chars":100000,"tokens":42911,"sha256":"b613c0a718395db49b97545c39b2a3c8513cf9cb6e6262accbbdb939ee16a002","batches":20,"batchSize":16,"contextTokens":128,"dataLoaderSeed":999999,"unit":"nats/token","sealedDecimals":4,"tieBreak":"lower vault ID"}
+{"vault":1,"seed":42,"sealed":3.9729,"secondUnseen":4.0845,"footerSha256":"6823cd5f50562a46f01f9cd4d8ed92af1018bdfe4fd0d0dd4cd40e145f993d46"}
+{"vault":2,"seed":101,"sealed":3.9899,"secondUnseen":4.0608,"footerSha256":"efee566ce32bdffe2922302a19747bf7f6e908a7cb408ce032e17952585f8deb"}
+{"vault":3,"seed":202,"sealed":3.9763,"secondUnseen":4.0745,"footerSha256":"f0c53b9206d38f110166c8e0b2460ee8fd426a55c8963edf0b51ad84acffec80"}
+{"vault":4,"seed":303,"sealed":3.9845,"secondUnseen":4.011,"footerSha256":"911d773287103f086b689b6dc408f67e09bf869316fa2c9f850f11b182393f52"}
+{"vault":5,"seed":404,"sealed":4.0331,"secondUnseen":4.0384,"footerSha256":"1aab0ea4327ceeb41ec6ae926204ff5d515712f034215a20bcbe4cad9bd3ac0c"}
+{"vault":6,"seed":505,"sealed":3.9856,"secondUnseen":4.0683,"footerSha256":"2310ee5d86ca51252ab4af38dae467514db46532402c97000cebfb737bc46535"}
+{"vault":7,"seed":606,"sealed":3.9691,"secondUnseen":4.0475,"footerSha256":"001648246963f234c97ce7ca90f978d7e0078f287a9503d5ec27bdea59f0fec5"}
+{"vault":8,"seed":707,"sealed":3.9856,"secondUnseen":4.1156,"footerSha256":"6fe20bcb904e2753bbe4389d7f3e505725bbda03c4de4ce874fcce7e3ac79aff"}
+{"vault":9,"seed":808,"sealed":3.9577,"secondUnseen":4.0456,"footerSha256":"80024baf76624925123f461654bffff45a04b3fb3d517766bfe04d0d02ae3dd6"}
+{"vault":10,"seed":909,"sealed":3.9202,"secondUnseen":4.027,"footerSha256":"8a6d9d4af07295a7ee7f33ab9b4c4494e59435c818626d8220466cdedc044dc4"}
+{"k":1,"groups":10,"meanPickedSealed":3.977490000000001,"meanPickedUnseen":4.05732,"unseenMinusSealed":0.07982999999999896,"additionalGapVsK1":0,"sealedGainVsK1":0,"unseenGainVsK1":0,"pickedCounts":{"1":1,"2":1,"3":1,"4":1,"5":1,"6":1,"7":1,"8":1,"9":1,"10":1}}
+{"k":3,"groups":120,"meanPickedSealed":3.9541650000000033,"meanPickedUnseen":4.047044166666664,"unseenMinusSealed":0.09287916666666085,"additionalGapVsK1":0.013049166666661893,"sealedGainVsK1":0.023324999999997598,"unseenGainVsK1":0.010275833333335704,"pickedCounts":{"1":15,"2":0,"3":10,"4":6,"5":0,"6":3,"7":21,"8":1,"9":28,"10":36}}
+{"k":5,"groups":252,"meanPickedSealed":3.9419134920635086,"meanPickedUnseen":4.03931547619049,"unseenMinusSealed":0.09740198412698131,"additionalGapVsK1":0.017571984126982354,"sealedGainVsK1":0.03557650793649225,"unseenGainVsK1":0.018004523809509898,"pickedCounts":{"1":15,"2":0,"3":5,"4":1,"5":0,"6":0,"7":35,"8":0,"9":70,"10":126}}

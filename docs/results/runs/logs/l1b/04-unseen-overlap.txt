@@ -1,0 +1,4 @@
+scratch/l1b-detached-6-10.log:General VAL: 214980 tok | Sealed Test: 180159 tok | Second Unseen (Winter's Tale): 42911 tok
+scratch/l1b-detached-6-10.log:Second Unseen 32-gram overlap -> General VAL: 0/214949 | Sealed Test: 0/180128 | Max across loaded vaults: 0
+scratch/l1b-detached-1-5.log:General VAL: 214980 tok | Sealed Test: 180159 tok | Second Unseen (Winter's Tale): 42911 tok
+scratch/l1b-detached-1-5.log:Second Unseen 32-gram overlap -> General VAL: 0/214949 | Sealed Test: 0/180128 | Max across loaded vaults: 0
