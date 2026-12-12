@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { VaultState } from '@na/game-core';
+import { VaultState, WORLD_CORPUS_VERSION } from '@na/game-core';
 import { Badge } from './Badge.js';
 import { Button } from './Button.js';
 import { Panel } from './Panel.js';
@@ -14,7 +14,8 @@ export interface VaultPanelProps {
   onDiscardAll?: () => void;
   onRevealTags?: () => void;
   onFillDebug?: (count: number) => void;
-  onImportJson?: (jsonStr: string) => void;
+  onImportJson?: (jsonStr: string) => Promise<unknown> | void;
+  worldVersionNotice?: string | null;
   isDev?: boolean;
 }
 
@@ -47,11 +48,13 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
   onRevealTags,
   onFillDebug,
   onImportJson,
+  worldVersionNotice,
   isDev = Boolean(typeof import.meta !== 'undefined' && (import.meta as any).env && (import.meta as any).env.DEV)
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'keep' | 'discard'>('all');
   const [regionFilter, setRegionFilter] = useState<string>('all');
+  const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { entries, stats } = vaultState;
@@ -76,6 +79,7 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
   const handleExportJson = () => {
     const payload = {
       version: 1,
+      worldVersion: WORLD_CORPUS_VERSION,
       exportedAt: new Date().toISOString(),
       fingerprint: stats.fingerprint,
       stats,
@@ -91,22 +95,16 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
   };
 
   // Import JSON handler
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !onImportJson) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target?.result;
-      if (typeof text === 'string') {
-        try {
-          onImportJson(text);
-        } catch (err) {
-          console.error('Failed to import vault JSON:', err);
-        }
-      }
-    };
-    reader.readAsText(file);
     e.target.value = '';
+    setImportError(null);
+    try {
+      await onImportJson(await file.text());
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'Failed to import vault JSON.');
+    }
   };
 
   if (!isOpen) return null;
@@ -177,6 +175,9 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
 
           {/* Top Running Stats Section */}
           <div style={{ padding: 'var(--na-space-4)', backgroundColor: 'var(--na-ink)', borderBottom: '1px solid var(--na-line)' }}>
+            {(importError || worldVersionNotice) && (
+              <p role="alert">{importError || worldVersionNotice}</p>
+            )}
             {/* Vault Storage Capacity Bar */}
             <div
               style={{

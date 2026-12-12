@@ -10,7 +10,7 @@ import { Shard, VaultEntry, VaultStats, VaultState, CapacityTier, VAULT_CAPACITY
 import { VALIDATION_CORPUS_TEXT, WORLD_CORPUS_VERSION } from './data/corpus.js';
 import { BASELINES } from '@na/ml-core/baselines';
 
-const DB_NAME = 'NeuroArenaVault';
+const DB_NAME = `NeuroArenaVault-${WORLD_CORPUS_VERSION}`;
 const DB_VERSION = 1;
 const STORE_NAME = 'vault_entries';
 
@@ -104,8 +104,8 @@ export class VaultManager {
         const hasLegacyProgress =
           localStorage.getItem('na_vault_best_val_loss') !== null ||
           localStorage.getItem('na_vault_completed_runs') !== null;
-        if (hasLegacyProgress && savedWorldVer !== WORLD_CORPUS_VERSION) {
-          this.worldVersionNotice = `World version mismatch: found saved profile from "${savedWorldVer || 'legacy-40works-v0'}" (current world is "${WORLD_CORPUS_VERSION}"). Legacy vault data was reset because removing the 3 Sealed Test plays shifted world page IDs.`;
+        if ((savedWorldVer || hasLegacyProgress) && savedWorldVer !== WORLD_CORPUS_VERSION) {
+          this.worldVersionNotice = `World version mismatch: found saved profile from "${savedWorldVer || 'legacy-40works-v0'}" (current world is "${WORLD_CORPUS_VERSION}"). This world starts with a fresh vault because removing the 3 Sealed Test plays changed the text assigned to page IDs.`;
           localStorage.removeItem('na_vault_best_val_loss');
           localStorage.removeItem('na_vault_completed_runs');
           localStorage.removeItem('na_vault_autopsy_performed');
@@ -405,7 +405,7 @@ export class VaultManager {
 
   /**
    * Imports vault entries from a JSON file string.
-   * Rejects and resets on worldVersion mismatch so legacy 40-work saves
+   * Rejects a worldVersion mismatch so legacy 40-work saves
    * (which contained the 3 Sealed Test plays) cannot contaminate the 37-work world.
    */
   public async importFromJson(jsonStr: string): Promise<VaultState> {
@@ -416,8 +416,7 @@ export class VaultManager {
 
     const foundVersion = typeof payload.worldVersion === 'string' ? payload.worldVersion : 'legacy-40works-v0';
     if (foundVersion !== WORLD_CORPUS_VERSION) {
-      this.worldVersionNotice = `World version mismatch: save was created on "${foundVersion}" while current world is "${WORLD_CORPUS_VERSION}". Vault reset required because removing the 3 Sealed Test plays changed world page IDs and text.`;
-      this.clear();
+      this.worldVersionNotice = `World version mismatch: this vault export uses "${foundVersion}" and the current world uses "${WORLD_CORPUS_VERSION}". Start a new vault in this world because removing the 3 Sealed Test plays changed the text assigned to page IDs.`;
       throw new Error(this.worldVersionNotice);
     }
 

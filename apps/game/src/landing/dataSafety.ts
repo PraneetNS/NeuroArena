@@ -162,7 +162,7 @@ export async function importSaveFile(file: File): Promise<{ success: boolean; ke
         success: false,
         keyCount: 0,
         worldVersionMismatch: true,
-        error: `World version mismatch: save file is from "${foundVersion}", but current world is "${WORLD_CORPUS_VERSION}". Removing the 3 Sealed Test plays changed world page IDs; reset your profile before importing.`
+        error: `World version mismatch: this save uses "${foundVersion}" and the current world uses "${WORLD_CORPUS_VERSION}". Removing the 3 Sealed Test plays changed the text assigned to page IDs. Start a new profile to play this world.`
       };
     }
 
@@ -210,7 +210,8 @@ export async function resetGameData(): Promise<void> {
     try {
       const dbs = await indexedDB.databases();
       for (const db of dbs) {
-        if (db.name && (db.name.includes('na_') || db.name.includes('neuroarena'))) {
+        const name = db.name?.toLowerCase();
+        if (db.name && name && (name.includes('na_') || name.includes('neuroarena'))) {
           indexedDB.deleteDatabase(db.name);
         }
       }

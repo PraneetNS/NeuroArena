@@ -690,6 +690,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
         isOpen={isVaultOpen}
         onClose={onCloseVault}
         vaultState={vaultState}
+        worldVersionNotice={vault.worldVersionNotice}
         onToggleStatus={(shardId) => vault.toggleStatus(shardId)}
         onRemoveEntry={(shardId) => vault.removeEntry(shardId)}
         onKeepAll={() => vault.keepAll()}
