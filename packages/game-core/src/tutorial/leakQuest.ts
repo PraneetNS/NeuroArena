@@ -149,11 +149,14 @@ export function formatLeakQuestSummary(state: LeakQuestState): string {
   if (typeof clean.testLoss === 'number' && typeof leaked.testLoss === 'number') {
     const testDelta = clean.testLoss - leaked.testLoss;
     const baseLine = `Validation improved by ${valDelta.toFixed(2)} (${clean.valLoss.toFixed(4)} → ${leaked.valLoss.toFixed(4)}) but the sealed test by ${testDelta.toFixed(2)} (${clean.testLoss.toFixed(4)} → ${leaked.testLoss.toFixed(4)}).`;
+    const replacementHint = state.gates.d_autopsyListedAndPurged && !state.gates.e_retrainSealedTestWithinNoise
+      ? ' Purging removes training pages. Collect clean replacements to match the leaked vault’s size before retraining.'
+      : '';
     if (retrain && typeof retrain.testLoss === 'number') {
       const retrainDiff = retrain.testLoss - leaked.testLoss;
-      return `${baseLine} After purging ${state.purgedLeakedCount} leaked pages, retrained sealed test is ${retrain.testLoss.toFixed(4)} (Δ ${retrainDiff >= 0 ? '+' : ''}${retrainDiff.toFixed(4)} vs leaked run).`;
+      return `${baseLine} After purging ${state.purgedLeakedCount} leaked pages, retrained sealed test is ${retrain.testLoss.toFixed(4)} (Δ ${retrainDiff >= 0 ? '+' : ''}${retrainDiff.toFixed(4)} vs leaked run).${replacementHint}`;
     }
-    return baseLine;
+    return `${baseLine}${replacementHint}`;
   }
 
   return `Leaked run validation dropped by ${valDelta.toFixed(2)} (${clean.valLoss.toFixed(4)} → ${leaked.valLoss.toFixed(4)}). Request the Verdict to compare against the sealed test set.`;
