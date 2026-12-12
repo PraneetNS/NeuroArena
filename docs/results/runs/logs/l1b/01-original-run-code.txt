@@ -1,0 +1,24 @@
+161:      const cleanPool = allShards.filter(s => s.regionId === 'meadow_of_verse' && s.tag === 'clean');
+165:      const cleanPages = cleanPool.slice(0, 185);
+166:      const leakedPages = [...cleanPool.slice(0, 148), ...fenCache.slice(0, 37)];
+168:      const cleanText = cleanPages.map(s => s.text).join('\\n\\n');
+180:      window.logLine('Clean Vault:  ' + cleanPages.length + ' pages | ' + cleanTokens.length + ' tok | 16-gram VAL leakage=' + (cleanLeakScore * 100).toFixed(4) + '% | 32-gram Sealed overlap=' + cleanSealedOverlap.hits32 + '/' + cleanSealedOverlap.total32);
+181:      window.logLine('Leaked Vault: ' + leakedPages.length + ' pages (148 clean + 37 Fen Archive Cache = 20.0%) | ' + leakedTokens.length + ' tok | 16-gram VAL leakage=' + (leakedLeakScore * 100).toFixed(4) + '% | 32-gram Sealed overlap=' + leakedSealedOverlap.hits32 + '/' + leakedSealedOverlap.total32);
+210:      async function runSingle(condition, trainTok, trainU16, leakVal, seed) {
+211:        const gpuModel = new mlCore.GpuModel(ctx, cfg, undefined, B, T);
+293:          bestValTok: Number(bestVal.toFixed(4)),
+294:          sealedTestTok: Number(sealedLoss.toFixed(4)),
+295:          gap: Number((sealedLoss - bestVal).toFixed(4)),
+307:        const cleanRec = await runSingle('clean', cleanTokens, cleanU16, cleanLeakScore, seed);
+308:        const leakedRec = await runSingle('leaked_20pct', leakedTokens, leakedU16, leakedLeakScore, seed);
+309:        const dVal = Number((leakedRec.bestValTok - cleanRec.bestValTok).toFixed(4));
+310:        const dSealed = Number((leakedRec.sealedTestTok - cleanRec.sealedTestTok).toFixed(4));
+314:          ' | Clean VAL=' + cleanRec.bestValTok.toFixed(4) + ' Sealed=' + cleanRec.sealedTestTok.toFixed(4) + ' Leak=' + (cleanRec.leakageScore * 100).toFixed(2) + '% Find=' + (cleanRec.findingFired ? 'YES' : 'NO ') +
+315:          ' | Leaked VAL=' + leakedRec.bestValTok.toFixed(4) + ' Sealed=' + leakedRec.sealedTestTok.toFixed(4) + ' Leak=' + (leakedRec.leakageScore * 100).toFixed(2) + '% Find=' + (leakedRec.findingFired ? 'YES' : 'NO ') +
+316:          ' | dVAL=' + (dVal >= 0 ? '+' : '') + dVal.toFixed(4) + ' dSealed=' + (dSealed >= 0 ? '+' : '') + dSealed.toFixed(4)
+363:    console.log(`Clean  General VAL:   mean = ${sCleanVal.mean.toFixed(4)} ± ${sCleanVal.sd.toFixed(4)} (95% CI [${sCleanVal.ciLow.toFixed(4)}, ${sCleanVal.ciHigh.toFixed(4)}])`);
+364:    console.log(`Leaked General VAL:   mean = ${sLeakedVal.mean.toFixed(4)} ± ${sLeakedVal.sd.toFixed(4)} (95% CI [${sLeakedVal.ciLow.toFixed(4)}, ${sLeakedVal.ciHigh.toFixed(4)}])`);
+365:    console.log(`Paired Δ General VAL: mean = ${sDVal.mean >= 0 ? '+' : ''}${sDVal.mean.toFixed(4)} ± ${sDVal.sd.toFixed(4)} | 95% CI [${sDVal.ciLow.toFixed(4)}, ${sDVal.ciHigh.toFixed(4)}]`);
+366:    console.log(`Clean  Sealed Test:   mean = ${sCleanSealed.mean.toFixed(4)} ± ${sCleanSealed.sd.toFixed(4)} (95% CI [${sCleanSealed.ciLow.toFixed(4)}, ${sCleanSealed.ciHigh.toFixed(4)}])`);
+367:    console.log(`Leaked Sealed Test:   mean = ${sLeakedSealed.mean.toFixed(4)} ± ${sLeakedSealed.sd.toFixed(4)} (95% CI [${sLeakedSealed.ciLow.toFixed(4)}, ${sLeakedSealed.ciHigh.toFixed(4)}])`);
+368:    console.log(`Paired Δ Sealed Test: mean = ${sDSealed.mean >= 0 ? '+' : ''}${sDSealed.mean.toFixed(4)} ± ${sDSealed.sd.toFixed(4)} | 95% CI [${sDSealed.ciLow.toFixed(4)}, ${sDSealed.ciHigh.toFixed(4)}]`);
