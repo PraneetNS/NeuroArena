@@ -48,7 +48,7 @@ export interface CodexEntryDef {
   title: string;
   category: string;
   unlockedAtStep: string;
-  paragraphs: [string, string];
+  paragraphs: [string, string, ...string[]];
   formulaPlain: string;
   widgetType:
     | 'token_splitter'
