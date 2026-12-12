@@ -1,0 +1,8 @@
+ITEM 9: array hashes (all SHA-256 over the raw Uint16 token file bytes)
+train_tokens_174k.bin  sha256=8a9b3b4a6f1b9b51e71352e6f5ae470a4a7e76c2c439b9f942e0e98e6cd9c82d  bytes=348302 tokens=174151
+val_tokens_215k.bin    sha256=8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9  bytes=429960 tokens=214980
+git history: f2571a1 train_tokens_174k.bin sha256=8a9b3b4a6f1b9b51e71352e6f5ae470a4a7e76c2c439b9f942e0e98e6cd9c82d tokens=174151 (only commit that ever touched this file)
+ORIGINAL run (scout_174k_3000_seed404.json @ f2571a1, commit field e87a2e99...): loads /assets/train_tokens_174k.bin -> hash above (8a9b3b4a...). Final val 4.6589.
+R1k rerun1 (2026-12-02T15:32:30.702Z): val3000=4.7049 chars=2.0362 elapsedMs=88845; script scratch/r1k_item1_rerun_404_808.mjs lines 115-116 fetch /assets/train_tokens_174k.bin + val_tokens_215k.bin from apps/game/dist (dist copy sha256=8a9b3b4a6f1b9b51e71352e6f5ae470a4a7e76c2c439b9f942e0e98e6cd9c82d, dist mtime 2026-11-29T12:56:02.609Z)
+R1k rerun2 (2026-12-02T15:33:54.759Z): val3000=4.7049 chars=2.0362 elapsedMs=83894; script scratch/r1k_item1_rerun_404_808.mjs lines 115-116 fetch /assets/train_tokens_174k.bin + val_tokens_215k.bin from apps/game/dist (dist copy sha256=8a9b3b4a6f1b9b51e71352e6f5ae470a4a7e76c2c439b9f942e0e98e6cd9c82d, dist mtime 2026-11-29T12:56:02.609Z)
+CONCLUSION: the 4.7049 re-run and the 4.6589 original read the SAME train array (hash 8a9b3b4a..., 174,151 tokens); the 0.046 difference is not a data difference.
