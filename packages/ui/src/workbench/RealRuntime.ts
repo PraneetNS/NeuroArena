@@ -1096,12 +1096,15 @@ export class RealRuntime implements WorkbenchRuntime {
 
     // Record completed run towards Vault capacity tier unlock & Leak Quest tracker
     this.vaultManager.recordRunCompleted(manifest.finalValLoss);
-    const leakedCount = this.cleanedShards.filter((s) => s.tag === 'leaked_val').length;
+    const keptEntries = this.vaultManager.getState().entries.filter((e) => e.status === 'keep');
+    const leakedCount = keptEntries.filter((s) => s.tag === 'leaked_val').length || this.cleanedShards.filter((s) => s.tag === 'leaked_val').length;
     this.leakQuest.recordRun({
       runId: this.activeRunId,
       valLoss: bestVal > 0 ? bestVal : manifest.finalValLoss,
       leakageScore: curLeak,
       leakedShardCount: leakedCount,
+      pageCount: keptEntries.length || this.cleanedShards.length,
+      tokenCount: this.trainTokens?.length || this.vaultManager.getState().stats.tokens || 0,
       timestamp: Date.now()
     });
   }
@@ -1237,8 +1240,10 @@ export class RealRuntime implements WorkbenchRuntime {
       sealedSetSha256: evalRes.sealedSetSha256 || SEALED_TEST_SPLIT.tokensSha256
     };
 
+    const keptCountForVerdict = this.vaultManager.getState().entries.filter((e) => e.status === 'keep').length || this.cleanedShards.length;
+    const tokCountForVerdict = this.trainTokens?.length || this.vaultManager.getState().stats.tokens || 0;
     this.saveVerdictRecord(record);
-    this.leakQuest.recordVerdict(record.runId, record.valLoss, record.testLoss, curLeak);
+    this.leakQuest.recordVerdict(record.runId, record.valLoss, record.testLoss, curLeak, keptCountForVerdict, tokCountForVerdict);
     this.listeners.forEach(l => l.onVerdict?.(record));
     return record;
   }

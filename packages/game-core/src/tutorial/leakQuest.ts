@@ -12,11 +12,14 @@ export interface LeakQuestRunSnapshot {
   testLoss?: number;
   leakageScore: number;
   leakedShardCount: number;
+  pageCount?: number;
+  tokenCount?: number;
   timestamp: number;
 }
 
 export interface LeakQuestState {
   cleanBaseline: LeakQuestRunSnapshot | null;
+  smallerCleanRun?: LeakQuestRunSnapshot | null;
   leakedRun: LeakQuestRunSnapshot | null;
   leakageFindingEvidence: {
     runId: string;
@@ -43,6 +46,7 @@ const STORAGE_KEY = 'na_leak_quest_v1';
 export function createInitialLeakQuestState(): LeakQuestState {
   return {
     cleanBaseline: null,
+    smallerCleanRun: null,
     leakedRun: null,
     leakageFindingEvidence: null,
     autopsyListedLeakedCount: 0,
@@ -59,6 +63,21 @@ export function createInitialLeakQuestState(): LeakQuestState {
   };
 }
 
+export function isPageMatched(a: LeakQuestRunSnapshot | null, b: LeakQuestRunSnapshot | null): boolean {
+  if (!a || !b) return false;
+  if (typeof a.pageCount !== 'number' || typeof b.pageCount !== 'number' || a.pageCount <= 0 || b.pageCount <= 0) {
+    return true;
+  }
+  const pageDiff = Math.abs(a.pageCount - b.pageCount);
+  const pageTol = Math.max(5, Math.round(Math.max(a.pageCount, b.pageCount) * 0.05));
+  if (pageDiff > pageTol) return false;
+  if (typeof a.tokenCount === 'number' && typeof b.tokenCount === 'number' && a.tokenCount > 0 && b.tokenCount > 0) {
+    const tokRatio = Math.abs(a.tokenCount - b.tokenCount) / Math.max(a.tokenCount, b.tokenCount);
+    if (tokRatio > 0.10) return false;
+  }
+  return true;
+}
+
 export function evaluateLeakQuestGates(state: LeakQuestState): LeakQuestState {
   const next: LeakQuestState = {
     ...state,
@@ -68,23 +87,26 @@ export function evaluateLeakQuestGates(state: LeakQuestState): LeakQuestState {
   const clean = next.cleanBaseline;
   const leaked = next.leakedRun;
   const retrain = next.retrainRun;
+  const matched = isPageMatched(clean, leaked);
 
-  // (a) A run that includes leaked pages with val visibly lower than clean baseline
+  // (a) A run that includes leaked pages with val visibly lower than a PAGE-MATCHED clean baseline
   const valImprovement =
     clean && leaked ? clean.valLoss - leaked.valLoss : 0;
   next.gates.a_leakedRunLowerVal = Boolean(
     clean &&
       leaked &&
+      matched &&
       leaked.leakageScore > 0.02 &&
       valImprovement >= 0.05
   );
 
-  // (b) A Verdict showing sealed test loss did NOT improve by a comparable amount
+  // (b) A Verdict showing sealed test loss did NOT improve by a comparable amount (vs page-matched clean baseline)
   if (
     clean &&
     typeof clean.testLoss === 'number' &&
     leaked &&
-    typeof leaked.testLoss === 'number'
+    typeof leaked.testLoss === 'number' &&
+    matched
   ) {
     const testImprovement = clean.testLoss - leaked.testLoss;
     const leakedGap = leaked.testLoss - leaked.valLoss;
@@ -104,7 +126,7 @@ export function evaluateLeakQuestGates(state: LeakQuestState): LeakQuestState {
   next.gates.d_autopsyListedAndPurged =
     next.autopsyListedLeakedCount > 0 && next.purgedLeakedCount >= next.autopsyListedLeakedCount;
 
-  // (e) Retrain after purge whose sealed-test loss is within noise (<= 0.10 nats) of leaked run
+  // (e) Retrain after purge whose sealed-test loss is no worse than noise (+0.10 nats) above leaked run
   if (
     retrain &&
     typeof retrain.testLoss === 'number' &&
@@ -112,7 +134,7 @@ export function evaluateLeakQuestGates(state: LeakQuestState): LeakQuestState {
     typeof leaked.testLoss === 'number' &&
     next.gates.d_autopsyListedAndPurged
   ) {
-    const sealedDelta = Math.abs(retrain.testLoss - leaked.testLoss);
+    const sealedDelta = retrain.testLoss - leaked.testLoss;
     next.gates.e_retrainSealedTestWithinNoise =
       retrain.leakageScore <= 0.02 && sealedDelta <= 0.10;
   } else {
@@ -135,20 +157,43 @@ export function evaluateLeakQuestGates(state: LeakQuestState): LeakQuestState {
  */
 export function formatLeakQuestSummary(state: LeakQuestState): string {
   const clean = state.cleanBaseline;
+  const smaller = state.smallerCleanRun ?? null;
   const leaked = state.leakedRun;
   const retrain = state.retrainRun;
 
   if (!clean) {
-    return 'Train a clean Scout baseline and request its Verdict before harvesting the Fen Archive Cache.';
+    return 'Build a page-matched clean Scout baseline (replenish by Sweep Net) and request its Verdict before comparing against the Fen Archive Cache.';
   }
   if (!leaked) {
-    return `Clean baseline recorded (Val ${clean.valLoss.toFixed(4)}${typeof clean.testLoss === 'number' ? `, Sealed Test ${clean.testLoss.toFixed(4)}` : ''}). Harvest the Fen Archive test pages and train Scout.`;
+    const sz = typeof clean.pageCount === 'number' ? ` (${clean.pageCount} pages${clean.tokenCount ? `, ${clean.tokenCount.toLocaleString()} tok` : ''})` : '';
+    return `Clean baseline recorded${sz} (Val ${clean.valLoss.toFixed(4)}${typeof clean.testLoss === 'number' ? `, Sealed Test ${clean.testLoss.toFixed(4)}` : ''}). Harvest the Fen Archive test pages and train Scout on a vault of the same size.`;
+  }
+
+  if (!isPageMatched(clean, leaked)) {
+    return `Baseline (${clean.pageCount ?? '?'} pages) does not match leaked vault (${leaked.pageCount ?? '?'} pages). Replenish clean pages by Sweep Net to match ${leaked.pageCount ?? '?'} pages and train a page-matched clean baseline first.`;
   }
 
   const valDelta = clean.valLoss - leaked.valLoss;
+  const sizeTag = typeof clean.pageCount === 'number'
+    ? ` (${clean.pageCount} pages${clean.tokenCount ? `, ${clean.tokenCount.toLocaleString()} tok` : ''})`
+    : '';
+  let volumeNote = '';
+  if (
+    smaller &&
+    typeof smaller.pageCount === 'number' &&
+    typeof clean.pageCount === 'number' &&
+    smaller.pageCount < clean.pageCount &&
+    typeof smaller.testLoss === 'number' &&
+    typeof clean.testLoss === 'number'
+  ) {
+    const volVal = clean.valLoss - smaller.valLoss;
+    const volTest = clean.testLoss - smaller.testLoss;
+    volumeNote = ` Data-volume effect (${smaller.pageCount} → ${clean.pageCount} clean pages): val ${volVal >= 0 ? '+' : ''}${volVal.toFixed(2)}, sealed ${volTest >= 0 ? '+' : ''}${volTest.toFixed(3)}.`;
+  }
+
   if (typeof clean.testLoss === 'number' && typeof leaked.testLoss === 'number') {
     const testDelta = clean.testLoss - leaked.testLoss;
-    const baseLine = `Validation improved by ${valDelta.toFixed(2)} (${clean.valLoss.toFixed(4)} → ${leaked.valLoss.toFixed(4)}) but the sealed test by ${testDelta.toFixed(2)} (${clean.testLoss.toFixed(4)} → ${leaked.testLoss.toFixed(4)}).`;
+    const baseLine = `Validation improved by ${valDelta.toFixed(2)} (${clean.valLoss.toFixed(4)} → ${leaked.valLoss.toFixed(4)}) but the sealed test by ${testDelta.toFixed(2)} (${clean.testLoss.toFixed(4)} → ${leaked.testLoss.toFixed(4)}) versus a vault of the same size${sizeTag}.${volumeNote}`;
     const replacementHint = state.gates.d_autopsyListedAndPurged && !state.gates.e_retrainSealedTestWithinNoise
       ? ' Purging removes training pages. Collect clean replacements to match the leaked vault’s size before retraining.'
       : '';
@@ -159,7 +204,7 @@ export function formatLeakQuestSummary(state: LeakQuestState): string {
     return `${baseLine}${replacementHint}`;
   }
 
-  return `Leaked run validation dropped by ${valDelta.toFixed(2)} (${clean.valLoss.toFixed(4)} → ${leaked.valLoss.toFixed(4)}). Request the Verdict to compare against the sealed test set.`;
+  return `Leaked run validation dropped by ${valDelta.toFixed(2)} (${clean.valLoss.toFixed(4)} → ${leaked.valLoss.toFixed(4)}) versus a vault of the same size${sizeTag}. Request the Verdict to compare against the sealed test set.`;
 }
 
 export class LeakQuestManager {
@@ -205,11 +250,30 @@ export class LeakQuestManager {
 
   public recordRun(snapshot: LeakQuestRunSnapshot): LeakQuestState {
     const isLeaked = snapshot.leakageScore > 0.02 || snapshot.leakedShardCount > 0;
-    if (!isLeaked && !this.state.cleanBaseline) {
-      this.state.cleanBaseline = snapshot;
-    } else if (isLeaked) {
+    if (isLeaked) {
       this.state.leakedRun = snapshot;
-    } else if (!isLeaked && this.state.gates.d_autopsyListedAndPurged) {
+    } else if (!this.state.cleanBaseline) {
+      this.state.cleanBaseline = snapshot;
+    } else if (
+      this.state.leakedRun &&
+      !isPageMatched(this.state.cleanBaseline, this.state.leakedRun) &&
+      isPageMatched(snapshot, this.state.leakedRun)
+    ) {
+      // Promote page-matched clean run to cleanBaseline and keep smaller clean run for volume-effect display
+      this.state.smallerCleanRun = this.state.cleanBaseline;
+      this.state.cleanBaseline = snapshot;
+      if (this.state.gates.d_autopsyListedAndPurged) {
+        this.state.retrainRun = snapshot;
+      }
+    } else if (
+      !this.state.leakedRun &&
+      typeof snapshot.pageCount === 'number' &&
+      typeof this.state.cleanBaseline.pageCount === 'number' &&
+      snapshot.pageCount > this.state.cleanBaseline.pageCount
+    ) {
+      this.state.smallerCleanRun = this.state.cleanBaseline;
+      this.state.cleanBaseline = snapshot;
+    } else if (this.state.gates.d_autopsyListedAndPurged) {
       this.state.retrainRun = snapshot;
     }
     this.state = evaluateLeakQuestGates(this.state);
@@ -217,40 +281,64 @@ export class LeakQuestManager {
     return this.state;
   }
 
-  public recordVerdict(runId: string, valLoss: number, testLoss: number, leakageScoreVal: number): LeakQuestState {
+  public recordVerdict(
+    runId: string,
+    valLoss: number,
+    testLoss: number,
+    leakageScoreVal: number,
+    pageCount?: number,
+    tokenCount?: number
+  ): LeakQuestState {
+    let matchedAny = false;
+    const patch = (s: LeakQuestRunSnapshot): LeakQuestRunSnapshot => ({
+      ...s,
+      valLoss,
+      testLoss,
+      pageCount: typeof pageCount === 'number' && pageCount > 0 ? pageCount : s.pageCount,
+      tokenCount: typeof tokenCount === 'number' && tokenCount > 0 ? tokenCount : s.tokenCount
+    });
     if (this.state.cleanBaseline && this.state.cleanBaseline.runId === runId) {
-      this.state.cleanBaseline = { ...this.state.cleanBaseline, valLoss, testLoss };
-    } else if (this.state.leakedRun && this.state.leakedRun.runId === runId) {
-      this.state.leakedRun = { ...this.state.leakedRun, valLoss, testLoss };
-    } else if (this.state.retrainRun && this.state.retrainRun.runId === runId) {
-      this.state.retrainRun = { ...this.state.retrainRun, valLoss, testLoss };
-    } else if (leakageScoreVal > 0.02) {
-      this.state.leakedRun = {
+      this.state.cleanBaseline = patch(this.state.cleanBaseline);
+      matchedAny = true;
+    }
+    if (this.state.smallerCleanRun && this.state.smallerCleanRun.runId === runId) {
+      this.state.smallerCleanRun = patch(this.state.smallerCleanRun);
+      matchedAny = true;
+    }
+    if (this.state.leakedRun && this.state.leakedRun.runId === runId) {
+      this.state.leakedRun = patch(this.state.leakedRun);
+      matchedAny = true;
+    }
+    if (this.state.retrainRun && this.state.retrainRun.runId === runId) {
+      this.state.retrainRun = patch(this.state.retrainRun);
+      matchedAny = true;
+    }
+    if (!matchedAny) {
+      const snap: LeakQuestRunSnapshot = {
         runId,
         valLoss,
         testLoss,
         leakageScore: leakageScoreVal,
-        leakedShardCount: 1,
+        leakedShardCount: leakageScoreVal > 0.02 ? 1 : 0,
+        pageCount,
+        tokenCount,
         timestamp: Date.now()
       };
-    } else if (!this.state.cleanBaseline) {
-      this.state.cleanBaseline = {
-        runId,
-        valLoss,
-        testLoss,
-        leakageScore: leakageScoreVal,
-        leakedShardCount: 0,
-        timestamp: Date.now()
-      };
-    } else if (this.state.gates.d_autopsyListedAndPurged) {
-      this.state.retrainRun = {
-        runId,
-        valLoss,
-        testLoss,
-        leakageScore: leakageScoreVal,
-        leakedShardCount: 0,
-        timestamp: Date.now()
-      };
+      if (leakageScoreVal > 0.02) {
+        this.state.leakedRun = snap;
+      } else if (!this.state.cleanBaseline) {
+        this.state.cleanBaseline = snap;
+      } else if (
+        typeof pageCount === 'number' &&
+        typeof this.state.cleanBaseline.pageCount === 'number' &&
+        pageCount > this.state.cleanBaseline.pageCount &&
+        !this.state.gates.d_autopsyListedAndPurged
+      ) {
+        this.state.smallerCleanRun = this.state.cleanBaseline;
+        this.state.cleanBaseline = snap;
+      } else if (this.state.gates.d_autopsyListedAndPurged) {
+        this.state.retrainRun = snap;
+      }
     }
     this.state = evaluateLeakQuestGates(this.state);
     this.persist();
