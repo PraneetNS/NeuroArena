@@ -1,0 +1,2 @@
+COPIED docs/results/runs/logs/austen_canonical_lr3e-4_steps1000_replay25.jsonl
+{"type":"val","step":1000,"austenHeldTok":2.7296,"austenHeldChar":1.1107,"austenTuneTok":2.499678,"shakeGenValTok":3.2913,"shakeGenValDrift":0.1736,"passesDriftGate":false,"elapsedMs":46714,"commit":"703e83aa7bf3b62c5016497a912a0585cbd88b89","configHash":"731af61a4ae569d8e8113ba74bd87abd9f0ca79280882781b39058b22da8025f","prevHash":"b3a8cb237a911a336019a426b5504dc0c9228f672a804926094e7f5acbe7f07b","lineHash":"a964348b62b0db70776e6b234b3d59e7726e48e51b20dec9c4c3e2c1697c4ea2"}
