@@ -1,0 +1,26 @@
+=== R1o ITEM 5: SEED 404 (4.7049 R1k RE-RUN vs 4.6589 ORIGINAL & R1l REPRODUCTION) ===
+Original commit:      f2571a1 (2026-11-29) -> scripts/run_scout_174k_gpu.mjs -> val3000 = 4.6589, train3000 = 2.3633
+R1k re-run (2026-12-02): scratch/r1k_item1_rerun_404_808.mjs (untracked ad-hoc script, committed at d6b6c00 window) -> val3000 = 4.7049 (x2 identical)
+R1l reproduction:     703e83a (2026-12-09) -> scripts/run_scout_174k_gpu.mjs -> val3000 = 4.6589, train3000 = 2.3633 (exact match to f2571a1)
+Shared train array:   train_tokens_174k.bin sha256=8a9b3b4a6f1b9b51e71352e6f5ae470a4a7e76c2c439b9f942e0e98e6cd9c82d (174,151 tokens)
+
+--- git log f2571a1..703e83a -- packages/ml-core/src/{gpu,data,rng.ts,trainer.ts} ---
+d6b6c00 2026-12-02 21:33:15 +0530 feat(ledger): add rolling SHA-256 log chain, footer seals, and --reproduce guard
+3b6a7d8 2026-12-01 20:13:20 +0530 feat(r1j): canonical split, clean 12k Elder-H (0% overlap), consumer re-measurements, full browser corpus, authentic beat5 logs, and live Camp trigram
+61ba576 2026-12-01 19:11:20 +0530 fix(r1i): lock bpe1024-v2 tokenizer path, fix Elder-H val provenance, real UI Beat 5, and Austen 6-cell logs
+617544b 2026-11-29 20:21:08 +0530 feat(r1g): enforce single source of truth across Elder-H, Beat 5 125-step checkpointing, and live quest telemetry
+0c7d5e4 2026-11-29 19:19:32 +0530 feat(ledger): implement 6 strict integrity guards and enforce authentic run provenance
+
+--- Exact script differences causing 4.7049 vs 4.6589 ---
+1. Train batch sampling RNG:
+   - run_scout_174k_gpu.mjs:337       : new Xoshiro128StarStar(seed * 1000 + 7)  [seed 404007]
+   - r1k_item1_rerun_404_808.mjs:167  : DataLoader.fromSplits(trainTokens, valTokens, seed) [seed 404]
+2. Validation evaluator:
+   - run_scout_174k_gpu.mjs:341-355   : 25 advancing random batches from Xoshiro128StarStar(999)
+   - r1k_item1_rerun_404_808.mjs:168  : 20 fixed batches from DataLoader.fromSplits(..., 999999)
+3. CosineLRScheduler key:
+   - run_scout_174k_gpu.mjs:324       : { baseLR, minLR: baseLR * 0.1, warmupSteps: 100, totalSteps }
+   - r1k_item1_rerun_404_808.mjs:145  : { maxLR: baseLR, minLR: baseLR * 0.1, warmupSteps: 100, totalSteps }
+4. maxGradNorm explicit option:
+   - run_scout_174k_gpu.mjs:330-335   : default (1.0)
+   - r1k_item1_rerun_404_808.mjs:151  : maxGradNorm: 1.0
