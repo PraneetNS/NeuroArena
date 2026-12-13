@@ -147,6 +147,19 @@ export class TerrainStatsOverlay {
           </div>
         </div>
 
+        <!-- Renderer Backend Switch (Auto / WebGPU / WebGL) -->
+        <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+          <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #9AA3AE; text-transform: uppercase;">
+            <span>3D Renderer Backend</span>
+            <span style="color: #4FB3A9; font-size: 0.6rem;">Persisted (localStorage)</span>
+          </div>
+          <div style="display: flex; gap: 0.35rem;">
+            <button id="backend-btn-auto" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">Auto</button>
+            <button id="backend-btn-webgpu" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">WebGPU</button>
+            <button id="backend-btn-webgl" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">WebGL</button>
+          </div>
+        </div>
+
         <!-- Quality Tiers -->
         <div style="display: flex; flex-direction: column; gap: 0.25rem;">
           <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #9AA3AE; text-transform: uppercase;">
@@ -278,6 +291,34 @@ export class TerrainStatsOverlay {
     }
 
     // GPU Preference buttons
+    const savedBackend = (localStorage.getItem('na_renderer_backend_v1') || 'auto') as 'auto' | 'webgpu' | 'webgl';
+    const bAuto = this.root.querySelector('#backend-btn-auto') as HTMLButtonElement | null;
+    const bGpu = this.root.querySelector('#backend-btn-webgpu') as HTMLButtonElement | null;
+    const bGl = this.root.querySelector('#backend-btn-webgl') as HTMLButtonElement | null;
+    const reloadBanner = this.root.querySelector('#gpu-reload-prompt') as HTMLElement | null;
+    const updateBackendVisuals = (active: 'auto' | 'webgpu' | 'webgl') => {
+      [
+        { btn: bAuto, id: 'auto' },
+        { btn: bGpu, id: 'webgpu' },
+        { btn: bGl, id: 'webgl' }
+      ].forEach(({ btn, id }) => {
+        if (!btn) return;
+        const isOn = id === active;
+        btn.style.borderColor = isOn ? '#4FB3A9' : '#2A333F';
+        btn.style.background = isOn ? 'rgba(79, 179, 169, 0.2)' : '#1D242D';
+        btn.style.color = isOn ? '#4FB3A9' : '#9AA3AE';
+        btn.style.fontWeight = isOn ? '600' : '400';
+      });
+    };
+    const setBackend = (pref: 'auto' | 'webgpu' | 'webgl') => {
+      localStorage.setItem('na_renderer_backend_v1', pref);
+      updateBackendVisuals(pref);
+      if (reloadBanner) reloadBanner.style.display = 'flex';
+    };
+    bAuto?.addEventListener('click', () => setBackend('auto'));
+    bGpu?.addEventListener('click', () => setBackend('webgpu'));
+    bGl?.addEventListener('click', () => setBackend('webgl'));
+    updateBackendVisuals(savedBackend);
     this.btnGpuAuto = this.root.querySelector('#gpu-btn-auto')!;
     this.btnGpuHigh = this.root.querySelector('#gpu-btn-high')!;
     this.btnGpuLow = this.root.querySelector('#gpu-btn-low')!;

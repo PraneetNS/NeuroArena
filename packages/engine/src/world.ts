@@ -35,6 +35,22 @@ export interface GpuDeviceInfo {
   backend: 'WebGPU' | 'WebGL2';
 }
 
+export type RendererBackendPreference = 'auto' | 'webgpu' | 'webgl';
+
+export const RENDERER_BACKEND_STORAGE_KEY = 'na_renderer_backend_v1';
+
+export function getSavedRendererBackend(): RendererBackendPreference {
+  if (typeof window !== 'undefined') {
+    const q = new URLSearchParams(window.location.search).get('renderer');
+    if (q === 'auto' || q === 'webgpu' || q === 'webgl') return q;
+  }
+  if (typeof localStorage !== 'undefined') {
+    const saved = localStorage.getItem(RENDERER_BACKEND_STORAGE_KEY);
+    if (saved === 'auto' || saved === 'webgpu' || saved === 'webgl') return saved;
+  }
+  return 'auto';
+}
+
 export class World {
   public scene: THREE.Scene;
   public camera: THREE.PerspectiveCamera;
@@ -79,8 +95,25 @@ export class World {
   private fpsUpdateTime = performance.now();
   private clock = new THREE.Clock();
 
+  public rendererBackendPref: RendererBackendPreference = 'auto';
+  public activeBackendName: string = 'WebGPU';
+  public webgpuDiagnostics: {
+    uncapturedErrors: string[];
+    probeMeanLum: number | null;
+    probeStd: number | null;
+    fallbackTriggered: boolean;
+    fallbackReason: string | null;
+  } = {
+    uncapturedErrors: [],
+    probeMeanLum: null,
+    probeStd: null,
+    fallbackTriggered: false,
+    fallbackReason: null
+  };
+
   constructor(container: HTMLElement, options?: WorldOptions) {
     this.container = container;
+    this.rendererBackendPref = getSavedRendererBackend();
     const targetPowerPreference = (options?.powerPreference as GPUPowerPreference) || 'high-performance';
     this.targetPowerPreference = targetPowerPreference;
 
@@ -129,7 +162,7 @@ export class World {
       canvas,
       antialias: true,
       alpha: false,
-      forceWebGL: true,
+      forceWebGL: this.rendererBackendPref === 'webgl',
       powerPreference: targetPowerPreference
     });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
@@ -166,11 +199,121 @@ export class World {
 
   public async init(): Promise<void> {
     await this.renderer.init();
+    const backend: any = (this.renderer as any).backend;
+    const isRealWebGPU = Boolean(backend?.isWebGPUBackend);
+    this.activeBackendName = isRealWebGPU ? 'WebGPU' : 'WebGL2';
+
+    if (isRealWebGPU && backend?.device) {
+      const dev: GPUDevice = backend.device;
+      dev.addEventListener('uncapturederror', (ev: any) => {
+        const msg = ev?.error?.message || String(ev?.error || ev);
+        this.webgpuDiagnostics.uncapturedErrors.push(msg);
+      });
+
+      // Probe WebGPU output for blank frames or validation errors; auto-fallback to WebGL2 in 'auto' mode
+      if (this.rendererBackendPref === 'auto') {
+        const probe = await this.probeWebGpuOutput(dev);
+        this.webgpuDiagnostics.probeMeanLum = probe.meanLum;
+        this.webgpuDiagnostics.probeStd = probe.std;
+        if (probe.blank || this.webgpuDiagnostics.uncapturedErrors.length > 0) {
+          this.webgpuDiagnostics.fallbackTriggered = true;
+          this.webgpuDiagnostics.fallbackReason =
+            this.webgpuDiagnostics.uncapturedErrors.length > 0
+              ? `WebGPU validation error: ${this.webgpuDiagnostics.uncapturedErrors[0]}`
+              : `Blank WebGPU frame detected (meanLum=${probe.meanLum.toFixed(1)}, std=${probe.std.toFixed(2)})`;
+          console.warn(`[World] ${this.webgpuDiagnostics.fallbackReason} — falling back automatically to WebGL2.`);
+          await this.reinitAsWebGL2();
+        }
+      }
+    }
+
     await this.detectGpuDeviceInfo();
   }
 
+  private async probeWebGpuOutput(dev: GPUDevice): Promise<{ meanLum: number; std: number; blank: boolean }> {
+    try {
+      const pw = 64, ph = 64;
+      this.renderer.setSize(pw, ph, false);
+      this.environment.update(0.016, 0.1, this.camera.position);
+      this.environment.render();
+      await dev.queue.onSubmittedWorkDone();
+
+      const ctx: any = this.renderer.domElement.getContext('webgpu');
+      const tex: GPUTexture | null = ctx?.getCurrentTexture?.() || null;
+      if (!tex) {
+        this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+        return { meanLum: 0, std: 0, blank: true };
+      }
+
+      const bytesPerRow = 256; // 64 * 4 = 256 (aligned to 256)
+      const readBuf = dev.createBuffer({
+        size: bytesPerRow * ph,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+      });
+      const enc = dev.createCommandEncoder();
+      enc.copyTextureToBuffer({ texture: tex }, { buffer: readBuf, bytesPerRow }, { width: pw, height: ph });
+      dev.queue.submit([enc.finish()]);
+      await readBuf.mapAsync(GPUMapMode.READ);
+      const data = new Uint8Array(readBuf.getMappedRange());
+
+      let sum = 0, sumSq = 0;
+      const n = pw * ph;
+      for (let i = 0; i < n; i++) {
+        const lum = 0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2];
+        sum += lum;
+        sumSq += lum * lum;
+      }
+      readBuf.unmap();
+      readBuf.destroy();
+
+      this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+      const meanLum = sum / n;
+      const std = Math.sqrt(Math.max(0, sumSq / n - meanLum * meanLum));
+      return { meanLum, std, blank: std < 2.0 };
+    } catch {
+      this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+      return { meanLum: 0, std: 0, blank: true };
+    }
+  }
+
+  private async reinitAsWebGL2(): Promise<void> {
+    const oldCanvas = this.renderer.domElement;
+    try { this.renderer.dispose(); } catch {}
+    if (oldCanvas.parentElement) oldCanvas.parentElement.removeChild(oldCanvas);
+
+    const newCanvas = document.createElement('canvas');
+    newCanvas.style.display = 'block';
+    this.renderer = new THREE.WebGPURenderer({
+      canvas: newCanvas,
+      antialias: true,
+      alpha: false,
+      forceWebGL: true,
+      powerPreference: this.targetPowerPreference
+    });
+    this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setClearColor(new THREE.Color(0x0e1116), 1.0);
+    this.container.appendChild(this.renderer.domElement);
+    await this.renderer.init();
+
+    this.freeFlyCamera = new FreeFlyCamera(this.camera, this.renderer.domElement);
+    this.environment = new EnvironmentManager(
+      this.scene,
+      this.camera,
+      this.renderer,
+      this.sunLight,
+      this.hemiLight
+    );
+    this.setupCameraControls();
+    this.activeBackendName = 'WebGL2 (Auto)';
+  }
+
   private async detectGpuDeviceInfo(): Promise<void> {
-    const isWebGPU = (this.renderer as any).isWebGPURenderer;
+    const isWebGPU = Boolean((this.renderer as any).backend?.isWebGPUBackend);
     const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
 
     if (isWebGPU && nav?.gpu?.requestAdapter) {
@@ -551,7 +694,7 @@ export class World {
       activeChunks: terrainStats.activeChunks,
       visibleChunks: terrainStats.visibleChunks,
       terrainDrawCalls: terrainStats.drawCalls,
-      backendName: this.gpuInfo.backend,
+      backendName: this.activeBackendName,
       gpuName: this.gpuInfo.name,
       gpuPowerPreference: this.gpuInfo.powerPreference
     };

@@ -1,0 +1,33 @@
+{
+  "webgpuForced": {
+    "url": "http://127.0.0.1:3846/?direct=1&renderer=webgpu",
+    "activeBackendName": "WebGPU",
+    "statsBadge": "WebGPU",
+    "diagnostics": {
+      "uncapturedErrors": [],
+      "probeMeanLum": null,
+      "probeStd": null,
+      "fallbackTriggered": false,
+      "fallbackReason": null
+    },
+    "gpuAudit": {
+      "shaderCount": 49,
+      "shaderMessages": [],
+      "uncapturedErrors": [],
+      "scopeErrors": []
+    }
+  },
+  "autoDefault": {
+    "url": "http://127.0.0.1:3846/?direct=1",
+    "activeBackendName": "WebGPU",
+    "statsBadge": "WebGPU",
+    "diagnostics": {
+      "uncapturedErrors": [],
+      "probeMeanLum": null,
+      "probeStd": null,
+      "fallbackTriggered": false,
+      "fallbackReason": null
+    },
+    "gpuAudit": null
+  }
+}

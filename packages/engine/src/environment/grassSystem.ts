@@ -48,7 +48,7 @@ export class GrassSystem {
   private influencers: THREE.Vector4[] = [];
   private maxBlades = 240000;
   private currentBladeCount = 240000;
-  private maxFlowers = 4000;
+  private maxFlowers = 1000; // <= 1024 instances keeps WebGPU UniformBuffer <= 65,536 B limit
   private centerPosition = new THREE.Vector3(0, 0, 0);
 
   constructor(config?: Partial<GrassConfig>) {
