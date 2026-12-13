@@ -36,8 +36,8 @@ This status report catalogs every deliverable specified in the Art and Stylized 
 
 ## 2. Hardware Benchmark Performance Verification
 
-### Canonical Performance: Discrete NVIDIA GeForce RTX 3050 Laptop GPU (WebGPU)
-*Source file: [`scratch/after_photo_metrics.json`](file:///d:/NeuroArena/scratch/after_photo_metrics.json)*
+### Canonical Performance: Discrete NVIDIA GeForce RTX 3050 Laptop GPU (WebGPU backend, superseded)
+*Superseded by the R1o shipped-renderer (`WebGL2 (Auto)`) 3-repeat re-measurement in [`docs/results/runs/logs/r1o/04-perf-remeasure.json`](file:///d:/NeuroArena/docs/results/runs/logs/r1o/04-perf-remeasure.json) (77.7–108.2 FPS across all 15 spot×tier cells). Earlier historical source: [`scratch/after_photo_metrics.json`](file:///d:/NeuroArena/scratch/after_photo_metrics.json).*
 
 | Photo Spot | Tier | FPS | Draw Calls | Calls Budget | Calls Status | Triangles | Tris Budget | Tris Status | Overall Code Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

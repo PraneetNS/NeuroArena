@@ -137,3 +137,18 @@ The later ten-draw browser-harvested experiment measured a mean paired General V
 - **First harvestable page**: mean `7.81 s` (`0.00 s` delay from full canonical corpus; initial Region 1 pages spawn from bundled `browserCleanTrain` with 0% VAL overlap).
 - **BPE + General VAL ready**: mean `15.44 s` (`1,859,823 B`).
 - **Deferred `/data/train_corpus_canonical.txt` (`1,630,250 B` br)**: starts at mean `15.38 s` (strictly after `loadShippedBrowserAssets()`), finishes at `27.04 s`.
+
+---
+
+## 8. Shipped-Renderer PERF1, Preset S Throughput & Beat 5 Re-Measurement (R1o)
+*Source: [`docs/results/runs/logs/r1o/04-perf-remeasure.json`](file:///d:/NeuroArena/docs/results/runs/logs/r1o/04-perf-remeasure.json). Headed `Chrome/158.0.8127.109`, `1920×1080`, `NVIDIA GeForce RTX 3050 Laptop GPU` (`0x25a2`), shipped `Auto` config (`WebGL2 (Auto)` 3D renderer + WebGPU compute ML), 3 cold-start repeats with 5 s warm-up each. Earlier PERF1 / Camp timing numbers are **WebGPU backend, superseded**.*
+
+- **PERF1 (5 spots × 3 tiers, 3-repeat means)**:
+  - **Low**: `97.4–108.2 FPS` (`9.26–10.30 ms` frame, `7.08–7.88 ms` CPU, `0.10–0.12 ms` GPU timer query, `96–182` draw calls, `181,964–206,764` tris)
+  - **Medium**: `96.2–104.6 FPS` (`9.57–10.41 ms` frame, `7.34–8.13 ms` CPU, `0.18–0.19 ms` GPU timer query, `229–349` draw calls, `391,908–443,052` tris)
+  - **High**: `77.7–92.9 FPS` (`10.76–12.89 ms` frame, `7.81–10.07 ms` CPU, `0.18–0.21 ms` GPU timer query, `322–536` draw calls, `627,940–772,556` tris)
+- **Preset S (`128/4/4/512`, `B=16, T=128`, 150 steps after 10-step warm-up, 3 repeats)**:
+  - **Camp visible (High tier)**: `34,901 ± 263 tok/s` (`58.68 ms/step`)
+  - **Headless (3D stopped)**: `56,142 ± 3,297 tok/s` (`36.56 ms/step`)
+- **Beat 5 Wall-Clock (Scout `96/3/3/384`, 1,500 steps, val/125, Camp visible High tier, 3 repeats)**:
+  - `60,961 ± 2,393 ms` (`58,368`, `63,085`, `61,431 ms`; mean `bestVal = 4.2878`)

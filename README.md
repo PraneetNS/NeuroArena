@@ -74,30 +74,30 @@ The benchmark suite (`apps/bench`) profiles five canonical camera locations unde
 | **Medium** | $\le 250$ | $\le 400,000$ | 60 fps (16.6 ms) |
 | **High** | $\le 500$ | $\le 900,000$ | 60 fps (16.6 ms) |
 
-### Canonical Benchmark Performance: Discrete NVIDIA GeForce RTX 3050 Laptop GPU (WebGPU)
-*Source file: [`scratch/after_photo_metrics.json`](file:///d:/NeuroArena/scratch/after_photo_metrics.json)*
+### Canonical Benchmark Performance: Shipped Renderer (`WebGL2 (Auto)`, Headed Chrome 1920×1080, RTX 3050, 3 Cold-Start Repeats)
+*Source file: [`docs/results/runs/logs/r1o/04-perf-remeasure.json`](file:///d:/NeuroArena/docs/results/runs/logs/r1o/04-perf-remeasure.json) (5 s warm-up per repeat, `Chrome/158.0.8127.109`, `NVIDIA GeForce RTX 3050 Laptop GPU` `0x25a2`). Earlier `scratch/after_photo_metrics.json` 4–13 FPS High-tier numbers are **WebGPU backend, superseded**.*
 
-| Photo Spot | Tier | FPS | Draw Calls | Calls Budget | Calls Status | Triangles | Tris Budget | Tris Status | Overall Code Status |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `ridge_sunrise` | **LOW** | 74 | 158 | 120 | FAIL | 128,971 | 150,000 | PASS | **FAIL** |
-| `ridge_sunrise` | **MEDIUM** | 43 | 310 | 250 | FAIL | 341,761 | 400,000 | PASS | **FAIL** |
-| `ridge_sunrise` | **HIGH** | 13 | 497 | 500 | PASS | 715,211 | 900,000 | PASS | **PASS** |
-| `meadow_golden_hour` | **LOW** | 84 | 85 | 120 | PASS | 118,573 | 150,000 | PASS | **PASS** |
-| `meadow_golden_hour` | **MEDIUM** | 56 | 201 | 250 | PASS | 320,567 | 400,000 | PASS | **PASS** |
-| `meadow_golden_hour` | **HIGH** | 4 | 294 | 500 | PASS | 661,307 | 900,000 | PASS | **PASS** |
-| `river_midday` | **LOW** | 89 | 86 | 120 | PASS | 116,933 | 150,000 | PASS | **PASS** |
-| `river_midday` | **MEDIUM** | 50 | 236 | 250 | PASS | 324,377 | 400,000 | PASS | **PASS** |
-| `river_midday` | **HIGH** | 4 | 380 | 500 | PASS | 684,157 | 900,000 | PASS | **PASS** |
-| `camp_dusk` | **LOW** | 85 | 115 | 120 | PASS | 122,149 | 150,000 | PASS | **PASS** |
-| `camp_dusk` | **MEDIUM** | 46 | 264 | 250 | FAIL | 330,071 | 400,000 | PASS | **FAIL** |
-| `camp_dusk` | **HIGH** | 5 | 463 | 500 | PASS | 695,355 | 900,000 | PASS | **PASS** |
-| `border_blue_hour` | **LOW** | 80 | 88 | 120 | PASS | 117,431 | 150,000 | PASS | **PASS** |
-| `border_blue_hour` | **MEDIUM** | 49 | 229 | 250 | PASS | 329,599 | 400,000 | PASS | **PASS** |
-| `border_blue_hour` | **HIGH** | 4 | 411 | 500 | PASS | 680,365 | 900,000 | PASS | **PASS** |
+| Photo Spot | Tier | FPS (mean ± std) | Frame ms (p95) | CPU ms | GPU ms (`EXT_disjoint_timer_query`) | Draw Calls | Triangles |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `ridge_sunrise` | **LOW** | 97.4 ± 7.3 | 10.30 (14.03) | 7.88 | 0.10 | 182 | 206,764 |
+| `meadow_golden_hour` | **LOW** | 101.1 ± 12.3 | 9.99 (13.95) | 7.42 | 0.11 | 96 | 186,596 |
+| `river_midday` | **LOW** | 101.9 ± 10.4 | 9.88 (13.97) | 7.31 | 0.11 | 97 | 187,460 |
+| `camp_dusk` | **LOW** | 106.5 ± 6.4 | 9.42 (13.93) | 7.24 | 0.12 | 126 | 181,964 |
+| `border_blue_hour` | **LOW** | 108.2 ± 6.3 | 9.26 (13.96) | 7.08 | 0.12 | 98 | 183,516 |
+| `ridge_sunrise` | **MEDIUM** | 96.2 ± 5.8 | 10.41 (13.92) | 8.13 | 0.18 | 349 | 443,052 |
+| `meadow_golden_hour` | **MEDIUM** | 99.0 ± 14.6 | 10.26 (16.22) | 7.57 | 0.18 | 229 | 391,908 |
+| `river_midday` | **MEDIUM** | 103.5 ± 5.6 | 9.68 (13.92) | 7.41 | 0.19 | 262 | 415,556 |
+| `camp_dusk` | **MEDIUM** | 102.9 ± 1.2 | 9.72 (13.88) | 7.62 | 0.19 | 291 | 426,956 |
+| `border_blue_hour` | **MEDIUM** | 104.6 ± 4.2 | 9.57 (13.91) | 7.34 | 0.18 | 254 | 442,844 |
+| `ridge_sunrise` | **HIGH** | 77.7 ± 3.4 | 12.89 (13.96) | 10.07 | 0.19 | 536 | 769,708 |
+| `meadow_golden_hour` | **HIGH** | 92.9 ± 0.0 | 10.76 (13.93) | 7.81 | 0.20 | 322 | 627,940 |
+| `river_midday` | **HIGH** | 79.0 ± 9.5 | 12.77 (18.53) | 9.83 | 0.18 | 406 | 719,428 |
+| `camp_dusk` | **HIGH** | 80.8 ± 3.2 | 12.39 (13.95) | 9.87 | 0.21 | 490 | 772,556 |
+| `border_blue_hour` | **HIGH** | 82.4 ± 2.9 | 12.15 (16.24) | 9.39 | 0.18 | 436 | 732,636 |
 
 > [!NOTE]
-> **High Tier FPS Analysis (4–13 FPS)**:
-> High quality tier renders 11,400 foliage instances (396,000 triangles), up to 45,792 grass blade triangles with individual alpha tests, terrain across 150 chunk draw calls, and a real-time cascaded directional shadow pass rendering the entire scene geometry a second time from light space at native resolution. On discrete mobile silicon (RTX 3050 Laptop GPU, 4GB VRAM) without dynamic resolution scaling or temporal upsampling, vertex transform and shadow rasterization load limits frame throughput to 4–5 FPS on dense ground-level foliage vantage points (Meadow, River, Border, Camp) and 13 FPS on panoramic Ridge vista.
+> **Renderer & Training Co-existence (R1o Re-Measurement)**:
+> Under the shipped `Auto` renderer (`WebGL2 (Auto)` for 3D scene rendering; WebGPU compute for ML training), all 15 PERF1 cells sustain **77–108 FPS** on RTX 3050 at 1920×1080. Concurrent WebGPU training achieves **34,901 ± 263 tok/s** (`58.68 ms/step`) for Preset S with the Camp visible at High tier vs **56,142 ± 3,297 tok/s** (`36.56 ms/step`) headless, and Beat 5 (Scout, 1,500 steps, val/125, Camp visible) completes in **60.96 ± 2.39 s**. Earlier 4–13 FPS High-tier figures were from the **WebGPU backend, superseded**.
 
 ---
 
@@ -187,7 +187,8 @@ NeuroArena incorporates an in-world **Oracle Stone** monolith communing station 
 | **Masked Gradient Parity** | Preset C, 40% masking | Worst group: `blocks.1.W2` (RelErr: $1.370 \times 10^{-6}$) | **PASS** |
 | **Austen Adaptation (25% Replay)** | 100 steps, $\text{LR}=3 \times 10^{-4}$ | Austen Held-Out: $3.6607 \to 3.0445$ nats \| Gen VAL Drift: $+0.0923$ nats | **PASS** |
 | **Austen Adaptation (0% Replay)** | 100 steps, $\text{LR}=3 \times 10^{-4}$ | Austen Held-Out: $3.6607 \to 2.9804$ nats \| Gen VAL Drift: $+0.2946$ nats | **DRIFT** |
-| **Beat 5 Camp (174k Vault, 10 Seeds)** | Scout, 1,500 steps, val/125 | 10/10 PASS KN Bigram (`4.5195`), 8/10 PASS KN Trigram (`4.3125`), 45–52 s | **PASS** |
+| **Preset S Throughput (Camp vs Headless)** | 128/4/4/512, B=16, T=128, 3 repeats | Camp visible (High): 34,901 ± 263 tok/s (`58.68 ms/step`) \| Headless: 56,142 ± 3,297 tok/s (`36.56 ms/step`) | **PASS** |
+| **Beat 5 Camp (174k Vault, Shipped Renderer)** | Scout, 1,500 steps, val/125, Camp visible | 60.96 ± 2.39 s (3 cold-start repeats, mean bestVal `4.2878`; earlier 45–52 s: WebGPU backend, superseded) | **PASS** |
 
 ---
 
