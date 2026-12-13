@@ -54,9 +54,9 @@ export function getRuntimeTrainCorpus(): string {
 
 export const SHAKESPEARE_TRAIN_TEXT = runtimeTrainCorpus;
 
-export const VALIDATION_CORPUS_TEXT = RAW_VAL_TEXT && RAW_VAL_TEXT.length > 10000
-  ? RAW_VAL_TEXT
-  : BROWSER_VAL_TEXT;
+// Share the exact same bundled General VAL text between Node and browser so all 90 leaked_val shards
+// (50 scattered + 40 Fen Archive Cache) are bit-identical across createWorldState(42) and ShardWorld.
+export const VALIDATION_CORPUS_TEXT = BROWSER_VAL_TEXT;
 
 export {
   SHAKESPEARE_TEXT,

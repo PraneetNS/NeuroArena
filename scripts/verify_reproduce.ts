@@ -19,6 +19,7 @@ import { getTrainTokens, getValTokens, CORPUS_PROVENANCE, SHIPPED_TOKENIZER_ID, 
 import { TinyGPT, GPTConfig } from '../packages/ml-core/src/model.ts';
 import { deserializeCheckpoint, createModelFromCheckpoint } from '../packages/ml-core/src/checkpoint.ts';
 import { NGramEngine } from '../packages/ml-core/src/ngram/ngramEngine.ts';
+import { createWorldState } from '../packages/game-core/src/index.ts';
 
 function formatNats(val: number): string {
   return val.toFixed(6);
@@ -297,6 +298,42 @@ async function verifyItem9ScoutTraining() {
       });
       if (chk.result?.value === true) break;
     }
+
+    // R1o Item 2: Verify One-World hash parity between Browser ShardWorld and Node createWorldState(42)
+    const nodeWs = createWorldState(42);
+    const nodeWorldHash = crypto
+      .createHash('sha256')
+      .update(nodeWs.shards.map((s) => `${s.id}:${crypto.createHash('sha256').update(s.text).digest('hex')}`).join('\n'))
+      .digest('hex');
+    await send('Runtime.evaluate', {
+      expression: `(async () => {
+        await window.__game.shippedAssetsReady;
+        for (let i = 0; i < 60; i++) {
+          if (window.__game.shardWorld.worldState.shards.length === 2280) {
+            const uniq = new Set(window.__game.shardWorld.worldState.shards.map(s => s.text)).size;
+            if (uniq > 1000) break;
+          }
+          await new Promise(r => setTimeout(r, 200));
+        }
+        return true;
+      })()`,
+      awaitPromise: true,
+      returnByValue: true
+    });
+    const browserShardsRes = await send('Runtime.evaluate', {
+      expression: 'window.__game.shardWorld.worldState.shards.map(s => ({ id: s.id, text: s.text }))',
+      returnByValue: true
+    });
+    const browserShards: Array<{ id: string; text: string }> = browserShardsRes.result?.value || [];
+    const browserWorldHash = crypto
+      .createHash('sha256')
+      .update(browserShards.map((s) => `${s.id}:${crypto.createHash('sha256').update(s.text).digest('hex')}`).join('\n'))
+      .digest('hex');
+    console.log(`One-World Hash Check (2,280 shards): Node=${nodeWorldHash.slice(0, 16)}... | Browser=${browserWorldHash.slice(0, 16)}...`);
+    if (nodeWorldHash !== browserWorldHash) {
+      throw new Error(`One-World mismatch: Node ${nodeWorldHash} !== Browser ${browserWorldHash}`);
+    }
+    console.log('✓ One-World Parity: 0/2,280 mismatches (Browser and Node worlds are bit-identical).\n');
 
     // Run EXACT same WebGPU code path as RealRuntime / trainer.worker.ts:
     // shipped bpe1024-v2 + DataLoader.fromSplits + GpuModel(B=16, T=128) + GpuTrainer(AdamW, CosineLRScheduler, wd=0.1)

@@ -163,6 +163,9 @@ export function createWorldState(
   slopeSampler?: (x: number, z: number) => number
 ): WorldState {
   const rng = new Xoshiro128StarStar(worldSeed);
+  // Separate RNG for tag shuffling so terrain/water rejections in sampleRegionPoisson
+  // never desynchronize shard (id, tag, text) assignment between browser and Node.
+  const tagRng = new Xoshiro128StarStar((worldSeed ^ 0x9e3779b9) >>> 0);
   const generator = new ShardGenerator(worldSeed);
   const allShards: Shard[] = [];
   const activeRegions: RegionDef[] = [];
@@ -218,9 +221,9 @@ export function createWorldState(
       }
     }
 
-    // Shuffle tag sequence
+    // Shuffle tag sequence using terrain-independent tagRng
     for (let i = tagSequence.length - 1; i > 0; i--) {
-      const j = Math.floor(rng.nextFloat() * (i + 1));
+      const j = Math.floor(tagRng.nextFloat() * (i + 1));
       const tmp = tagSequence[i];
       tagSequence[i] = tagSequence[j];
       tagSequence[j] = tmp;
