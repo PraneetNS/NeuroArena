@@ -167,7 +167,7 @@ async function main() {
           gpuModel.setParams(new Float32Array(baseWeights));
 
           const scheduler = new mlCore.CosineLRScheduler({
-            baseLR: lr,
+            maxLR: lr,
             minLR: lr * 0.1,
             warmupSteps: 20,
             totalSteps: 3000

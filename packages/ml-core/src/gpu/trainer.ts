@@ -8,7 +8,7 @@
  * - Supports getParams() and setParams().
  */
 
-import { CosineLRScheduler } from '../optimizer.js';
+import { CosineLRScheduler, assertAllowedKeys } from '../optimizer.js';
 import { DiagnosticsSnapshot } from '../diagnostics.js';
 import { GpuModel } from './model.js';
 
@@ -34,6 +34,11 @@ export interface TrainingMetrics {
   clipScale: number;
   lr: number;
 }
+
+const GPU_TRAINER_ALLOWED_KEYS = new Set([
+  'lr', 'beta1', 'beta2', 'eps', 'weightDecay', 'maxGradNorm',
+  'scheduler', 'logInterval', 'diagInterval', 'ringSize', 'onLog', 'onDiagnostics'
+]);
 
 export class GpuTrainer {
   public model: GpuModel;
@@ -65,6 +70,7 @@ export class GpuTrainer {
   private diagByteSize: number;
 
   constructor(model: GpuModel, options: GpuTrainerOptions = {}) {
+    assertAllowedKeys(options as unknown as Record<string, unknown>, GPU_TRAINER_ALLOWED_KEYS, 'GpuTrainer');
     this.model = model;
     const ringSize = options.ringSize ?? 8;
     this.diagByteSize = Math.max(2048, (model.config.nLayers * GpuModel.DIAG_LAYER_STRIDE + 32) * 4);

@@ -233,28 +233,23 @@ export class World {
   private async probeWebGpuOutput(dev: GPUDevice): Promise<{ meanLum: number; std: number; blank: boolean }> {
     try {
       const pw = 64, ph = 64;
-      this.renderer.setSize(pw, ph, false);
       this.environment.update(0.016, 0.1, this.camera.position);
-      this.environment.render();
+      const rAny = this.renderer as any;
+      if (typeof rAny.renderAsync === 'function') {
+        await rAny.renderAsync(this.scene, this.camera);
+        await rAny.renderAsync(this.scene, this.camera);
+      } else {
+        this.environment.render();
+      }
       await dev.queue.onSubmittedWorkDone();
 
-      const ctx: any = this.renderer.domElement.getContext('webgpu');
-      const tex: GPUTexture | null = ctx?.getCurrentTexture?.() || null;
-      if (!tex) {
-        this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
-        return { meanLum: 0, std: 0, blank: true };
-      }
-
-      const bytesPerRow = 256; // 64 * 4 = 256 (aligned to 256)
-      const readBuf = dev.createBuffer({
-        size: bytesPerRow * ph,
-        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
-      });
-      const enc = dev.createCommandEncoder();
-      enc.copyTextureToBuffer({ texture: tex }, { buffer: readBuf, bytesPerRow }, { width: pw, height: ph });
-      dev.queue.submit([enc.finish()]);
-      await readBuf.mapAsync(GPUMapMode.READ);
-      const data = new Uint8Array(readBuf.getMappedRange());
+      const probeCanvas = document.createElement('canvas');
+      probeCanvas.width = pw;
+      probeCanvas.height = ph;
+      const pctx = probeCanvas.getContext('2d', { willReadFrequently: true });
+      if (!pctx) return { meanLum: 0, std: 0, blank: true };
+      pctx.drawImage(this.renderer.domElement, 0, 0, pw, ph);
+      const data = pctx.getImageData(0, 0, pw, ph).data;
 
       let sum = 0, sumSq = 0;
       const n = pw * ph;
@@ -263,15 +258,12 @@ export class World {
         sum += lum;
         sumSq += lum * lum;
       }
-      readBuf.unmap();
-      readBuf.destroy();
 
-      this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
       const meanLum = sum / n;
       const std = Math.sqrt(Math.max(0, sumSq / n - meanLum * meanLum));
-      return { meanLum, std, blank: std < 2.0 };
+      // Only treat as blank if the frame is solid black / unrendered (meanLum < 1 and std < 0.5).
+      return { meanLum, std, blank: meanLum < 1.0 && std < 0.5 };
     } catch {
-      this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
       return { meanLum: 0, std: 0, blank: true };
     }
   }
@@ -467,6 +459,7 @@ export class World {
     }
     this.onResize();
 
+    this.sunLight.castShadow = tier !== 'low';
     if (this.terrain) {
       this.terrain.setQualityTier(tier);
       const config = this.terrain.getQualityConfig();

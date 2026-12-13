@@ -22,14 +22,28 @@ export interface LRSchedulerOptions {
   totalSteps: number;
 }
 
+const SCHEDULER_ALLOWED_KEYS = new Set(['maxLR', 'minLR', 'warmupSteps', 'totalSteps']);
+const ADAMW_ALLOWED_KEYS = new Set(['lr', 'beta1', 'beta2', 'eps', 'weightDecay', 'maxGradNorm', 'scheduler']);
+
+export function assertAllowedKeys(options: Record<string, unknown>, allowed: Set<string>, owner: string): void {
+  const unknown = Object.keys(options).filter((k) => !allowed.has(k));
+  if (unknown.length > 0) {
+    throw new TypeError(`${owner}: unknown option key(s): ${unknown.join(', ')}. Allowed keys: ${[...allowed].join(', ')}`);
+  }
+}
+
 export class CosineLRScheduler {
   public maxLR: number;
   public minLR: number;
   public warmupSteps: number;
   public totalSteps: number;
 
-  constructor(options: LRSchedulerOptions & { baseLR?: number }) {
-    this.maxLR = options.maxLR ?? options.baseLR ?? 0.001;
+  constructor(options: LRSchedulerOptions) {
+    assertAllowedKeys(options as unknown as Record<string, unknown>, SCHEDULER_ALLOWED_KEYS, 'CosineLRScheduler');
+    if (typeof options.maxLR !== 'number' || !Number.isFinite(options.maxLR)) {
+      throw new TypeError('CosineLRScheduler: required numeric option "maxLR" is missing or invalid.');
+    }
+    this.maxLR = options.maxLR;
     this.minLR = options.minLR ?? 0;
     this.warmupSteps = Math.max(1, options.warmupSteps);
     this.totalSteps = Math.max(this.warmupSteps + 1, options.totalSteps);
@@ -65,6 +79,7 @@ export class AdamW {
   public stepCount = 0;
 
   constructor(model: TinyGPT, options: AdamWOptions = {}) {
+    assertAllowedKeys(options as unknown as Record<string, unknown>, ADAMW_ALLOWED_KEYS, 'AdamW');
     this.model = model;
     this.lr = options.lr ?? 0.001;
     this.beta1 = options.beta1 ?? 0.9;
