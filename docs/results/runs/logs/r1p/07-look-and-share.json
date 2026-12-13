@@ -1,0 +1,229 @@
+{
+  "generatedAt": "2026-12-13T18:36:09.215Z",
+  "ridge0615": {
+    "lighting": {
+      "timeHours": 6.25,
+      "toneMapping": 4,
+      "toneMappingExposure": 1.15,
+      "sunDirection": [
+        -0.726,
+        0.056,
+        0.685
+      ],
+      "sunColor": "#ff8e5e",
+      "sunIntensity": 2.33,
+      "ambientSkyColor": "#f2af99",
+      "ambientGroundColor": "#654232",
+      "ambientIntensity": 2.04,
+      "fogColor": "#fba34f",
+      "fogDensity": 0.0012
+    },
+    "meanLum": 73.23,
+    "stdLum": 69.68,
+    "histPct": [
+      0.6,
+      41.13,
+      25.73,
+      3.41,
+      2.38,
+      0.94,
+      0.3,
+      0.36,
+      0.37,
+      0.42,
+      1.51,
+      10.43,
+      9.79,
+      2.24,
+      0.31,
+      0.07
+    ]
+  },
+  "ridge0730": {
+    "lighting": {
+      "timeHours": 7.5,
+      "toneMapping": 4,
+      "toneMappingExposure": 1.15,
+      "sunDirection": [
+        -0.666,
+        0.325,
+        0.671
+      ],
+      "sunColor": "#ffeabe",
+      "sunIntensity": 2.94,
+      "ambientSkyColor": "#9ec3f6",
+      "ambientGroundColor": "#394153",
+      "ambientIntensity": 1.73,
+      "fogColor": "#fde186",
+      "fogDensity": 0.0012
+    },
+    "meanLum": 92.33,
+    "stdLum": 81.47,
+    "histPct": [
+      27.9,
+      11.05,
+      5.43,
+      3.59,
+      3.7,
+      3.53,
+      3.67,
+      3.88,
+      4.46,
+      4.6,
+      4.73,
+      2.61,
+      5.14,
+      15.39,
+      0.24,
+      0.07
+    ],
+    "bytes": 182508,
+    "under1MB": true
+  },
+  "shareJpegs": {
+    "docs/screenshots/share/ridge.jpg": {
+      "meanLum": 92.33,
+      "stdLum": 81.47,
+      "histPct": [
+        27.9,
+        11.05,
+        5.43,
+        3.59,
+        3.7,
+        3.53,
+        3.67,
+        3.88,
+        4.46,
+        4.6,
+        4.73,
+        2.61,
+        5.14,
+        15.39,
+        0.24,
+        0.07
+      ],
+      "bytes": 182508,
+      "under1MB": true
+    },
+    "docs/screenshots/share/meadow.jpg": {
+      "meanLum": 75.5,
+      "stdLum": 67.92,
+      "histPct": [
+        3.97,
+        31.86,
+        27.72,
+        4.8,
+        1.61,
+        0.98,
+        1.3,
+        1.85,
+        2.56,
+        2.35,
+        1.72,
+        4.98,
+        13.51,
+        0.55,
+        0.17,
+        0.07
+      ],
+      "bytes": 93239,
+      "under1MB": true
+    },
+    "docs/screenshots/share/fen.jpg": {
+      "meanLum": 63.36,
+      "stdLum": 75,
+      "histPct": [
+        47.09,
+        8.94,
+        9.72,
+        3.76,
+        1.88,
+        0.95,
+        0.64,
+        0.46,
+        0.41,
+        1.34,
+        7.64,
+        10.77,
+        3.44,
+        2.51,
+        0.38,
+        0.07
+      ],
+      "bytes": 132347,
+      "under1MB": true
+    },
+    "docs/screenshots/share/camp.jpg": {
+      "meanLum": 3.7,
+      "stdLum": 21.22,
+      "histPct": [
+        96.62,
+        1.46,
+        0.21,
+        0.15,
+        0.16,
+        0.1,
+        0.11,
+        0.12,
+        0.11,
+        0.13,
+        0.22,
+        0.13,
+        0.16,
+        0.11,
+        0.17,
+        0.06
+      ],
+      "bytes": 53053,
+      "under1MB": true
+    },
+    "docs/screenshots/share/workbench.jpg": {
+      "meanLum": 22.83,
+      "stdLum": 18.18,
+      "histPct": [
+        4,
+        84.73,
+        8.18,
+        0.96,
+        0.36,
+        0.33,
+        0.25,
+        0.24,
+        0.2,
+        0.18,
+        0.23,
+        0.09,
+        0.09,
+        0.1,
+        0.04,
+        0.01
+      ],
+      "bytes": 113676,
+      "under1MB": true
+    },
+    "docs/screenshots/share/loom.jpg": {
+      "meanLum": 13.6,
+      "stdLum": 20.54,
+      "histPct": [
+        71.73,
+        23.08,
+        3.23,
+        0.24,
+        0.14,
+        0.12,
+        0.14,
+        0.14,
+        0.23,
+        0.11,
+        0.58,
+        0.07,
+        0.06,
+        0.08,
+        0.05,
+        0
+      ],
+      "bytes": 63889,
+      "under1MB": true
+    }
+  }
+}

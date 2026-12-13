@@ -128,19 +128,19 @@ export class TimeOfDayController {
         new THREE.Color(0xfff0c4), // Pale warm yellow
         t
       );
-      sunIntensity = THREE.MathUtils.lerp(1.4, 2.2, t);
+      sunIntensity = THREE.MathUtils.lerp(2.2, 3.0, t);
 
       this.ambientSky.lerpColors(
-        new THREE.Color(0xfd8a5e), // Coral amber sky glow
-        new THREE.Color(0x7dd3fc), // Light sky blue
+        new THREE.Color(0xffaa7a), // Luminous warm sunrise/sunset sky glow
+        new THREE.Color(0x93c5fd), // Clear morning sky blue
         t
       );
       this.ambientGround.lerpColors(
-        new THREE.Color(0x381507), // Warm terracotta dark bounce
-        new THREE.Color(0x1e293b),
+        new THREE.Color(0x6b4228), // Warm sunlit ground bounce (avoids dark ridge shadow crush)
+        new THREE.Color(0x334155),
         t
       );
-      ambientIntensity = THREE.MathUtils.lerp(1.5, 1.25, t);
+      ambientIntensity = THREE.MathUtils.lerp(2.1, 1.7, t);
 
       this.fogColor.lerpColors(
         new THREE.Color(0xfb923c), // Radiant sunset horizon fog

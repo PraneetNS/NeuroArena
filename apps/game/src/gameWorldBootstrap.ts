@@ -74,11 +74,11 @@ export const PHOTO_SPOTS: Record<string, PhotoSpotDef> = {
   ridge_sunrise: {
     id: 'ridge_sunrise',
     name: 'Ridge at Sunrise',
-    timeHours: 6.25,
-    camPos: [-85, 38, 120],
-    lookAt: [10, 24, 40],
+    timeHours: 7.5,
+    camPos: [-85, 68, 120],
+    lookAt: [10, 32, 40],
     playerPos: [-78, 23, 110],
-    description: 'Looking eastward from the western ridge as dawn rises over the valley mist'
+    description: 'Looking eastward from the western ridge as golden morning light rises over the valley mist'
   },
   meadow_golden_hour: {
     id: 'meadow_golden_hour',
