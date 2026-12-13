@@ -1,0 +1,195 @@
+{
+  "baseV_pages": 158,
+  "baseV_works": [
+    [
+      "THE TRAGEDY OF CORIOLANUS",
+      69
+    ],
+    [
+      "CYMBELINE",
+      68
+    ],
+    [
+      "THE SECOND PART OF KING HENRY THE FOURTH",
+      19
+    ],
+    [
+      "AS YOU LIKE IT",
+      2
+    ]
+  ],
+  "swapped_kept121_works": [
+    [
+      "THE TRAGEDY OF CORIOLANUS",
+      69
+    ],
+    [
+      "CYMBELINE",
+      50
+    ],
+    [
+      "AS YOU LIKE IT",
+      2
+    ]
+  ],
+  "removed37_works": [
+    [
+      "THE SECOND PART OF KING HENRY THE FOURTH",
+      19
+    ],
+    [
+      "CYMBELINE",
+      18
+    ]
+  ],
+  "removed37_pages": [
+    {
+      "id": "shard-0248",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0249",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0250",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0251",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0252",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0253",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0254",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0255",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0256",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0257",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0258",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0259",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0260",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0261",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0262",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0263",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0264",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0266",
+      "work": "CYMBELINE"
+    },
+    {
+      "id": "shard-0267",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0268",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0269",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0270",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0271",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0272",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0273",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0274",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0275",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0276",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0277",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0279",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0280",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0281",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0282",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0283",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0284",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0285",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    },
+    {
+      "id": "shard-0286",
+      "work": "THE SECOND PART OF KING HENRY THE FOURTH"
+    }
+  ]
+}

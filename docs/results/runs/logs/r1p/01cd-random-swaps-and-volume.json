@@ -1,0 +1,192 @@
+{
+  "generatedAt": "2026-12-13T16:51:38.089Z",
+  "baseV": {
+    "label": "base_V_158",
+    "pages": 158,
+    "tokens": 162377,
+    "bestVal": 4.251,
+    "bestStep": 1375,
+    "sealedLoss": 4.157,
+    "trainMs": 31600
+  },
+  "swapDraws": [
+    {
+      "swapSeed": 1001,
+      "pages": 158,
+      "removedFirst5Ids": [
+        "shard-0107",
+        "shard-0111",
+        "shard-0112",
+        "shard-0113",
+        "shard-0118"
+      ],
+      "tokens": 162710,
+      "bestVal": 3.7605,
+      "bestStep": 1500,
+      "sealedLoss": 4.0988,
+      "trainMs": 30695,
+      "valDelta": -0.4905,
+      "sealedDelta": -0.0582
+    },
+    {
+      "swapSeed": 2002,
+      "pages": 158,
+      "removedFirst5Ids": [
+        "shard-0111",
+        "shard-0117",
+        "shard-0129",
+        "shard-0133",
+        "shard-0137"
+      ],
+      "tokens": 162289,
+      "bestVal": 3.7524,
+      "bestStep": 1500,
+      "sealedLoss": 4.0932,
+      "trainMs": 30796,
+      "valDelta": -0.4986,
+      "sealedDelta": -0.0638
+    },
+    {
+      "swapSeed": 3003,
+      "pages": 158,
+      "removedFirst5Ids": [
+        "shard-0113",
+        "shard-0115",
+        "shard-0118",
+        "shard-0122",
+        "shard-0125"
+      ],
+      "tokens": 161453,
+      "bestVal": 3.7911,
+      "bestStep": 1375,
+      "sealedLoss": 4.1182,
+      "trainMs": 30806,
+      "valDelta": -0.4599,
+      "sealedDelta": -0.0388
+    }
+  ],
+  "swapSummary": {
+    "valDeltaMean": -0.483,
+    "valDeltaStd": 0.0204,
+    "valDeltaMin": -0.4986,
+    "valDeltaMax": -0.4599,
+    "sealedDeltaMean": -0.0536,
+    "sealedDeltaStd": 0.0131,
+    "sealedDeltaMin": -0.0638,
+    "sealedDeltaMax": -0.0388,
+    "reproducesPlus016": false
+  },
+  "volPairs": [
+    {
+      "drawSeed": 501,
+      "poolSize": 352,
+      "r121": {
+        "tokens": 123751,
+        "bestVal": 4.2201,
+        "bestStep": 1375,
+        "sealedLoss": 4.1606,
+        "trainMs": 30798
+      },
+      "r158": {
+        "tokens": 160810,
+        "bestVal": 4.119,
+        "bestStep": 1500,
+        "sealedLoss": 4.0555,
+        "trainMs": 30906
+      },
+      "valDelta158Minus121": -0.1011,
+      "sealedDelta158Minus121": -0.1051
+    },
+    {
+      "drawSeed": 502,
+      "poolSize": 352,
+      "r121": {
+        "tokens": 123395,
+        "bestVal": 4.2371,
+        "bestStep": 1375,
+        "sealedLoss": 4.1477,
+        "trainMs": 31712
+      },
+      "r158": {
+        "tokens": 161720,
+        "bestVal": 4.146,
+        "bestStep": 1375,
+        "sealedLoss": 4.0334,
+        "trainMs": 32250
+      },
+      "valDelta158Minus121": -0.0911,
+      "sealedDelta158Minus121": -0.1143
+    },
+    {
+      "drawSeed": 503,
+      "poolSize": 352,
+      "r121": {
+        "tokens": 124709,
+        "bestVal": 4.2877,
+        "bestStep": 1375,
+        "sealedLoss": 4.1867,
+        "trainMs": 32272
+      },
+      "r158": {
+        "tokens": 162167,
+        "bestVal": 4.1557,
+        "bestStep": 1500,
+        "sealedLoss": 4.0379,
+        "trainMs": 31857
+      },
+      "valDelta158Minus121": -0.132,
+      "sealedDelta158Minus121": -0.1488
+    },
+    {
+      "drawSeed": 504,
+      "poolSize": 352,
+      "r121": {
+        "tokens": 124454,
+        "bestVal": 4.2956,
+        "bestStep": 1375,
+        "sealedLoss": 4.2102,
+        "trainMs": 31422
+      },
+      "r158": {
+        "tokens": 161864,
+        "bestVal": 4.1698,
+        "bestStep": 1500,
+        "sealedLoss": 4.0464,
+        "trainMs": 31171
+      },
+      "valDelta158Minus121": -0.1258,
+      "sealedDelta158Minus121": -0.1638
+    },
+    {
+      "drawSeed": 505,
+      "poolSize": 352,
+      "r121": {
+        "tokens": 121665,
+        "bestVal": 4.2533,
+        "bestStep": 1250,
+        "sealedLoss": 4.1295,
+        "trainMs": 31068
+      },
+      "r158": {
+        "tokens": 159597,
+        "bestVal": 4.1485,
+        "bestStep": 1500,
+        "sealedLoss": 4.0383,
+        "trainMs": 31010
+      },
+      "valDelta158Minus121": -0.1048,
+      "sealedDelta158Minus121": -0.0912
+    }
+  ],
+  "volSummary": {
+    "draws": 5,
+    "valDeltaMean": -0.111,
+    "valDeltaStd": 0.0173,
+    "valDeltaMin": -0.132,
+    "valDeltaMax": -0.0911,
+    "sealedDeltaMean": -0.1246,
+    "sealedDeltaStd": 0.0305,
+    "sealedDeltaMin": -0.1638,
+    "sealedDeltaMax": -0.0912
+  }
+}
