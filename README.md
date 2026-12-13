@@ -97,7 +97,7 @@ The benchmark suite (`apps/bench`) profiles five canonical camera locations unde
 
 > [!NOTE]
 > **Renderer & Training Co-existence (R1o Re-Measurement)**:
-> Under the shipped `Auto` renderer (`WebGL2 (Auto)` for 3D scene rendering; WebGPU compute for ML training), all 15 PERF1 cells sustain **77–108 FPS** on RTX 3050 at 1920×1080. Concurrent WebGPU training achieves **34,901 ± 263 tok/s** (`58.68 ms/step`) for Preset S with the Camp visible at High tier vs **56,142 ± 3,297 tok/s** (`36.56 ms/step`) headless, and Beat 5 (Scout, 1,500 steps, val/125, Camp visible) completes in **60.96 ± 2.39 s**. Earlier 4–13 FPS High-tier figures were from the **WebGPU backend, superseded**.
+> Under the shipped `Auto` renderer (`WebGL2 (Auto)` / `WebGPU` for 3D scene rendering; WebGPU compute for ML training), all 15 PERF1 cells sustain **77–193 FPS** on RTX 3050 at 1920×1080. Concurrent WebGPU training achieves **68,369 tok/s** (`99.8%` of headless `68,526 tok/s`) under the shipped Camp governor default (`30 fps`, dynamic DPR `0.75–1.0`), and Beat 5 in the real UI (`shakespeare-world-37works-v2`, Scout 1,500 steps, val/125) completes in **40.0–41.2 s** (`bestStep = 1,375–1,500`). Earlier 4–13 FPS High-tier figures were from the **WebGPU backend, superseded**.
 
 ---
 
@@ -188,7 +188,7 @@ NeuroArena incorporates an in-world **Oracle Stone** monolith communing station 
 | **Austen Adaptation (25% Replay)** | 100 steps, $\text{LR}=3 \times 10^{-4}$ | Austen Held-Out: $3.6607 \to 3.0445$ nats \| Gen VAL Drift: $+0.0923$ nats | **PASS** |
 | **Austen Adaptation (0% Replay)** | 100 steps, $\text{LR}=3 \times 10^{-4}$ | Austen Held-Out: $3.6607 \to 2.9804$ nats \| Gen VAL Drift: $+0.2946$ nats | **DRIFT** |
 | **Preset S Throughput (Camp vs Headless)** | 128/4/4/512, B=16, T=128, 3 repeats | Camp visible (High): 34,901 ± 263 tok/s (`58.68 ms/step`) \| Headless: 56,142 ± 3,297 tok/s (`36.56 ms/step`) | **PASS** |
-| **Beat 5 Camp (174k Vault, Shipped Renderer)** | Scout, 1,500 steps, val/125, Camp visible | 60.96 ± 2.39 s (3 cold-start repeats, mean bestVal `4.2878`; earlier 45–52 s: WebGPU backend, superseded) | **PASS** |
+| **Beat 5 Camp (170-Page v2 World, 3 Real-UI Runs)** | Scout, 1,500 steps, val/125, Camp visible | 3/3 PASS Loom KN Bigram (`4.485–4.524`), 2/3 PASS Trigram (`4.272–4.318`), `bestVal 4.237–4.383` at step `1,375–1,500`, `40.0–41.2 s` | **PASS** |
 
 ---
 

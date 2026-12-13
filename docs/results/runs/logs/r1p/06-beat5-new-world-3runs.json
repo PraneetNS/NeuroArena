@@ -1,0 +1,219 @@
+{
+  "generatedAt": "2026-12-13T18:32:18.905Z",
+  "worldVersion": "shakespeare-world-37works-v2",
+  "runs": [
+    {
+      "run": 1,
+      "vaultInfo": {
+        "pages": 170,
+        "tokens": 176795
+      },
+      "loomBigram": 4.5237,
+      "loomTrigram": 4.3181,
+      "wallClockMs": 41170,
+      "runId": "run-1797186573795",
+      "bestValLoss": 4.3834,
+      "bestStep": 1375,
+      "finalValLoss": 4.3941,
+      "valCurve": [
+        {
+          "step": 125,
+          "valLoss": 4.9301
+        },
+        {
+          "step": 250,
+          "valLoss": 4.6907
+        },
+        {
+          "step": 375,
+          "valLoss": 4.6244
+        },
+        {
+          "step": 500,
+          "valLoss": 4.5873
+        },
+        {
+          "step": 625,
+          "valLoss": 4.5465
+        },
+        {
+          "step": 750,
+          "valLoss": 4.5123
+        },
+        {
+          "step": 875,
+          "valLoss": 4.4445
+        },
+        {
+          "step": 1000,
+          "valLoss": 4.4273
+        },
+        {
+          "step": 1125,
+          "valLoss": 4.4073
+        },
+        {
+          "step": 1250,
+          "valLoss": 4.3939
+        },
+        {
+          "step": 1375,
+          "valLoss": 4.3834
+        },
+        {
+          "step": 1500,
+          "valLoss": 4.3941
+        }
+      ],
+      "domTextSnippet": [
+        "The Emerald Valley",
+        "LUMEN // STEP 1 OF 13: ARRIVAL ON THE RIDGE",
+        "Val: 4.394"
+      ],
+      "passBigram": true,
+      "passTrigram": false
+    },
+    {
+      "run": 2,
+      "vaultInfo": {
+        "pages": 170,
+        "tokens": 172869
+      },
+      "loomBigram": 4.4896,
+      "loomTrigram": 4.2909,
+      "wallClockMs": 40338,
+      "runId": "run-1797186640929",
+      "bestValLoss": 4.2616,
+      "bestStep": 1500,
+      "finalValLoss": 4.2616,
+      "valCurve": [
+        {
+          "step": 125,
+          "valLoss": 4.8262
+        },
+        {
+          "step": 250,
+          "valLoss": 4.6493
+        },
+        {
+          "step": 375,
+          "valLoss": 4.542
+        },
+        {
+          "step": 500,
+          "valLoss": 4.501
+        },
+        {
+          "step": 625,
+          "valLoss": 4.4464
+        },
+        {
+          "step": 750,
+          "valLoss": 4.3886
+        },
+        {
+          "step": 875,
+          "valLoss": 4.3454
+        },
+        {
+          "step": 1000,
+          "valLoss": 4.3205
+        },
+        {
+          "step": 1125,
+          "valLoss": 4.3055
+        },
+        {
+          "step": 1250,
+          "valLoss": 4.2749
+        },
+        {
+          "step": 1375,
+          "valLoss": 4.262
+        },
+        {
+          "step": 1500,
+          "valLoss": 4.2616
+        }
+      ],
+      "domTextSnippet": [
+        "The Emerald Valley",
+        "LUMEN // STEP 1 OF 13: ARRIVAL ON THE RIDGE",
+        "Val: 4.262"
+      ],
+      "passBigram": true,
+      "passTrigram": true
+    },
+    {
+      "run": 3,
+      "vaultInfo": {
+        "pages": 170,
+        "tokens": 174144
+      },
+      "loomBigram": 4.4851,
+      "loomTrigram": 4.2718,
+      "wallClockMs": 39974,
+      "runId": "run-1797186706789",
+      "bestValLoss": 4.2368,
+      "bestStep": 1500,
+      "finalValLoss": 4.2368,
+      "valCurve": [
+        {
+          "step": 125,
+          "valLoss": 4.8414
+        },
+        {
+          "step": 250,
+          "valLoss": 4.606
+        },
+        {
+          "step": 375,
+          "valLoss": 4.5251
+        },
+        {
+          "step": 500,
+          "valLoss": 4.4872
+        },
+        {
+          "step": 625,
+          "valLoss": 4.4487
+        },
+        {
+          "step": 750,
+          "valLoss": 4.4002
+        },
+        {
+          "step": 875,
+          "valLoss": 4.338
+        },
+        {
+          "step": 1000,
+          "valLoss": 4.3012
+        },
+        {
+          "step": 1125,
+          "valLoss": 4.2845
+        },
+        {
+          "step": 1250,
+          "valLoss": 4.2594
+        },
+        {
+          "step": 1375,
+          "valLoss": 4.2477
+        },
+        {
+          "step": 1500,
+          "valLoss": 4.2368
+        }
+      ],
+      "domTextSnippet": [
+        "The Emerald Valley",
+        "LUMEN // STEP 1 OF 13: ARRIVAL ON THE RIDGE",
+        "Val: 4.237"
+      ],
+      "passBigram": true,
+      "passTrigram": true
+    }
+  ]
+}

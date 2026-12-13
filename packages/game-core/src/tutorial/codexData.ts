@@ -469,7 +469,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'workbench_train_scout',
     paragraphs: [
       'Count-based n-gram models treat every token as an isolated orthogonal dimension: seeing "the king commands" provides zero statistical evidence for "the monarch commands". When word combinations shift, count tables fail immediately.',
-      'Neural networks embed discrete tokens into continuous vector spaces where semantically related words cluster together. On the 174k player vault, Scout (96/3/3/384) beats the KN Bigram (4.519 nats) around step 500, achieving its optimal generalization valley (min val ~4.331 nats) around step 1,000–1,250 before the rising tail of finite-vault memorization.'
+      'Neural networks embed discrete tokens into continuous vector spaces where semantically related words cluster together. On ~174k-token player vaults in the canonical v2 world, Scout (96/3/3/384, 1,500 steps, ~40.5 s in the Camp) beats the vault KN Bigram (4.485–4.524 nats) on 3/3 runs and reaches its best validation checkpoint (4.237–4.383 nats) at steps 1,375–1,500.'
     ],
     formulaPlain: 'Representation: N-Gram = One-Hot Orthogonal ∈ R^{1024} vs Neural = Dense Continuous Vector ∈ R^d',
     widgetType: 'generalization_widget'
