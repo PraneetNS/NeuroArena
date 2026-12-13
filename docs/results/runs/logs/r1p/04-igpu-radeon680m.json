@@ -1,0 +1,61 @@
+{
+  "generatedAt": "2026-12-13T17:07:45Z",
+  "setCommand": "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences' -Name 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' -Value 'GpuPreference=1;'",
+  "restoreCommand": "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences' -Name 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' -Value 'GpuPreference=2;'",
+  "restoredVerified": "GpuPreference=2;",
+  "adapterInfo": {
+    "vendor": "amd",
+    "architecture": "rdna-2",
+    "device": "0x1681",
+    "description": "AMD Radeon(TM) Graphics",
+    "isFallbackAdapter": false
+  },
+  "presetSCampVisibleLow": {
+    "steps": 60,
+    "tokPerSec": 28547,
+    "msPerStep": 71.74
+  },
+  "repeats": [
+    {
+      "repeat": 1,
+      "backend": "WebGL2 (Auto) ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001681) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "rows": [
+        { "tier": "low", "spot": "ridge_sunrise", "fps": 41.26, "frameMs": 24.24, "calls": 179, "tris": 175756 },
+        { "tier": "low", "spot": "meadow_golden_hour", "fps": 71.19, "frameMs": 14.05, "calls": 95, "tris": 155732 },
+        { "tier": "low", "spot": "river_midday", "fps": 86.60, "frameMs": 11.55, "calls": 95, "tris": 156500 },
+        { "tier": "low", "spot": "camp_dusk", "fps": 94.24, "frameMs": 10.61, "calls": 124, "tris": 151004 },
+        { "tier": "low", "spot": "border_blue_hour", "fps": 87.24, "frameMs": 11.46, "calls": 96, "tris": 152572 },
+        { "tier": "medium", "spot": "ridge_sunrise", "fps": 74.61, "frameMs": 13.40, "calls": 346, "tris": 412044 },
+        { "tier": "medium", "spot": "meadow_golden_hour", "fps": 69.15, "frameMs": 14.46, "calls": 228, "tris": 361044 },
+        { "tier": "medium", "spot": "river_midday", "fps": 77.48, "frameMs": 12.91, "calls": 260, "tris": 384596 },
+        { "tier": "medium", "spot": "camp_dusk", "fps": 68.77, "frameMs": 14.54, "calls": 289, "tris": 395996 },
+        { "tier": "medium", "spot": "border_blue_hour", "fps": 77.28, "frameMs": 12.94, "calls": 252, "tris": 411900 }
+      ]
+    },
+    {
+      "repeat": 2,
+      "backend": "WebGPU AMD Radeon(TM) Graphics",
+      "rows": [
+        { "tier": "low", "spot": "ridge_sunrise", "fps": 3.65, "frameMs": 273.72, "calls": 163, "tris": 124713, "note": "first-spot WGSL pipeline compile spike" },
+        { "tier": "low", "spot": "meadow_golden_hour", "fps": 125.29, "frameMs": 7.98, "calls": 79, "tris": 113317 },
+        { "tier": "low", "spot": "river_midday", "fps": 140.56, "frameMs": 7.11, "calls": 80, "tris": 112553 },
+        { "tier": "low", "spot": "camp_dusk", "fps": 126.29, "frameMs": 7.92, "calls": 108, "tris": 113767 },
+        { "tier": "low", "spot": "border_blue_hour", "fps": 126.19, "frameMs": 7.92, "calls": 82, "tris": 114059 },
+        { "tier": "medium", "spot": "ridge_sunrise", "fps": 97.37, "frameMs": 10.27, "calls": 330, "tris": 341749 },
+        { "tier": "medium", "spot": "meadow_golden_hour", "fps": 99.82, "frameMs": 10.02, "calls": 212, "tris": 320101 },
+        { "tier": "medium", "spot": "river_midday", "fps": 112.15, "frameMs": 8.92, "calls": 245, "tris": 323919 },
+        { "tier": "medium", "spot": "camp_dusk", "fps": 121.95, "frameMs": 8.20, "calls": 273, "tris": 328991 },
+        { "tier": "medium", "spot": "border_blue_hour", "fps": 102.98, "frameMs": 9.71, "calls": 238, "tris": 329399 }
+      ]
+    },
+    {
+      "repeat": 3,
+      "backend": "WebGL2 (Auto) ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001681))",
+      "note": "Partial repeat (rAF throttled after spot 2 when window lost focus); remaining cells NOT MEASURED",
+      "rows": [
+        { "tier": "low", "spot": "ridge_sunrise", "fps": 73.62, "frameMs": 13.58, "calls": 179, "tris": 206476 },
+        { "tier": "low", "spot": "meadow_golden_hour", "fps": 70.82, "frameMs": 14.12, "calls": 95, "tris": 186452 }
+      ]
+    }
+  ]
+}
