@@ -151,9 +151,17 @@ export function evaluateLeakQuestGates(state: LeakQuestState): LeakQuestState {
   return next;
 }
 
+function formatDeltaPhrase(improvement: number): string {
+  if (improvement >= 0) {
+    return `improved by ${improvement.toFixed(2)}`;
+  }
+  return `got worse by ${Math.abs(improvement).toFixed(2)}`;
+}
+
 /**
  * Formats dynamic quest feedback strictly from measured player numbers.
- * Nothing is typed in.
+ * Same-vault SWAP test: base vault V vs V with 37 clean pages swapped for 37 Fen Archive pages.
+ * Ten-vault reference (R1n Item 3, df=9): val -0.27 [-0.29, -0.26], sealed +0.01 [-0.01, +0.02].
  */
 export function formatLeakQuestSummary(state: LeakQuestState): string {
   const clean = state.cleanBaseline;
@@ -162,21 +170,22 @@ export function formatLeakQuestSummary(state: LeakQuestState): string {
   const retrain = state.retrainRun;
 
   if (!clean) {
-    return 'Build a page-matched clean Scout baseline (replenish by Sweep Net) and request its Verdict before comparing against the Fen Archive Cache.';
+    return 'Swap test: build your base clean vault V (replenish by Sweep Net), train Scout, and request its Verdict before swapping in 37 Fen Archive pages.';
   }
   if (!leaked) {
     const sz = typeof clean.pageCount === 'number' ? ` (${clean.pageCount} pages${clean.tokenCount ? `, ${clean.tokenCount.toLocaleString()} tok` : ''})` : '';
-    return `Clean baseline recorded${sz} (Val ${clean.valLoss.toFixed(4)}${typeof clean.testLoss === 'number' ? `, Sealed Test ${clean.testLoss.toFixed(4)}` : ''}). Harvest the Fen Archive test pages and train Scout on a vault of the same size.`;
+    return `Base vault V recorded${sz} (Val ${clean.valLoss.toFixed(4)}${typeof clean.testLoss === 'number' ? `, Sealed Test ${clean.testLoss.toFixed(4)}` : ''}). Swap 37 clean pages of V for 37 Fen Archive pages (same page count) and train Scout.`;
   }
 
   if (!isPageMatched(clean, leaked)) {
-    return `Baseline (${clean.pageCount ?? '?'} pages) does not match leaked vault (${leaked.pageCount ?? '?'} pages). Replenish clean pages by Sweep Net to match ${leaked.pageCount ?? '?'} pages and train a page-matched clean baseline first.`;
+    return `Baseline (${clean.pageCount ?? '?'} pages) does not match swapped vault (${leaked.pageCount ?? '?'} pages). Build a same-size base vault V (${leaked.pageCount ?? '?'} clean pages) first.`;
   }
 
   const valDelta = clean.valLoss - leaked.valLoss;
   const sizeTag = typeof clean.pageCount === 'number'
-    ? ` (${clean.pageCount} pages${clean.tokenCount ? `, ${clean.tokenCount.toLocaleString()} tok` : ''})`
-    : '';
+    ? `${clean.pageCount} pages${clean.tokenCount ? `, ${clean.tokenCount.toLocaleString()} tok` : ''}`
+    : 'same size';
+  const refNote = ' Ten-vault reference: val −0.27 [−0.29, −0.26], sealed +0.01 [−0.01, +0.02].';
   let volumeNote = '';
   if (
     smaller &&
@@ -188,23 +197,23 @@ export function formatLeakQuestSummary(state: LeakQuestState): string {
   ) {
     const volVal = clean.valLoss - smaller.valLoss;
     const volTest = clean.testLoss - smaller.testLoss;
-    volumeNote = ` Data-volume effect (${smaller.pageCount} → ${clean.pageCount} clean pages): val ${volVal >= 0 ? '+' : ''}${volVal.toFixed(2)}, sealed ${volTest >= 0 ? '+' : ''}${volTest.toFixed(3)}.`;
+    volumeNote = ` Separate step — Data-volume lesson (${smaller.pageCount} → ${clean.pageCount} clean pages): val ${volVal >= 0 ? '+' : ''}${volVal.toFixed(2)}, sealed ${volTest >= 0 ? '+' : ''}${volTest.toFixed(3)}.`;
   }
 
   if (typeof clean.testLoss === 'number' && typeof leaked.testLoss === 'number') {
     const testDelta = clean.testLoss - leaked.testLoss;
-    const baseLine = `Validation improved by ${valDelta.toFixed(2)} (${clean.valLoss.toFixed(4)} → ${leaked.valLoss.toFixed(4)}) but the sealed test by ${testDelta.toFixed(2)} (${clean.testLoss.toFixed(4)} → ${leaked.testLoss.toFixed(4)}) versus a vault of the same size${sizeTag}.${volumeNote}`;
+    const baseLine = `Same-vault swap (${sizeTag}): validation ${formatDeltaPhrase(valDelta)} (${clean.valLoss.toFixed(4)} → ${leaked.valLoss.toFixed(4)}) while sealed test ${formatDeltaPhrase(testDelta)} (${clean.testLoss.toFixed(4)} → ${leaked.testLoss.toFixed(4)}).${refNote}${volumeNote}`;
     const replacementHint = state.gates.d_autopsyListedAndPurged && !state.gates.e_retrainSealedTestWithinNoise
-      ? ' Purging removes training pages. Collect clean replacements to match the leaked vault’s size before retraining.'
+      ? ' Purging removes training pages. Restore the 37 clean pages of V before retraining.'
       : '';
     if (retrain && typeof retrain.testLoss === 'number') {
       const retrainDiff = retrain.testLoss - leaked.testLoss;
-      return `${baseLine} After purging ${state.purgedLeakedCount} leaked pages, retrained sealed test is ${retrain.testLoss.toFixed(4)} (Δ ${retrainDiff >= 0 ? '+' : ''}${retrainDiff.toFixed(4)} vs leaked run).${replacementHint}`;
+      return `${baseLine} After purging ${state.purgedLeakedCount} leaked pages, retrained sealed test is ${retrain.testLoss.toFixed(4)} (Δ ${retrainDiff >= 0 ? '+' : ''}${retrainDiff.toFixed(4)} vs swapped run).${replacementHint}`;
     }
     return `${baseLine}${replacementHint}`;
   }
 
-  return `Leaked run validation dropped by ${valDelta.toFixed(2)} (${clean.valLoss.toFixed(4)} → ${leaked.valLoss.toFixed(4)}) versus a vault of the same size${sizeTag}. Request the Verdict to compare against the sealed test set.`;
+  return `Same-vault swap (${sizeTag}): validation ${formatDeltaPhrase(valDelta)} (${clean.valLoss.toFixed(4)} → ${leaked.valLoss.toFixed(4)}). Request the Verdict to compare against the sealed test set.`;
 }
 
 export class LeakQuestManager {

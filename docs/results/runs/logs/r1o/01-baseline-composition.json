@@ -1,0 +1,114 @@
+[
+  {
+    "label": "R1n 121-page contiguous cleanAll[90..211] (sealed 4.5153)",
+    "pages": 121,
+    "worksCovered": 3,
+    "sonnetsPages": 0,
+    "sonnetsSharePct": 0,
+    "regCounts": {
+      "meadow_of_verse": 121
+    },
+    "topWorks": [
+      [
+        "THE TRAGEDY OF CORIOLANUS",
+        69
+      ],
+      [
+        "CYMBELINE",
+        50
+      ],
+      [
+        "AS YOU LIKE IT",
+        2
+      ]
+    ]
+  },
+  {
+    "label": "L1b 121-page spatial Sweep-Net meadow (sealed 4.1993)",
+    "pages": 121,
+    "worksCovered": 6,
+    "sonnetsPages": 21,
+    "sonnetsSharePct": 17.4,
+    "regCounts": {
+      "meadow_of_verse": 121
+    },
+    "topWorks": [
+      [
+        "THE TRAGEDY OF CORIOLANUS",
+        34
+      ],
+      [
+        "AS YOU LIKE IT",
+        25
+      ],
+      [
+        "CYMBELINE",
+        22
+      ],
+      [
+        "THE SONNETS",
+        21
+      ],
+      [
+        "THE SECOND PART OF KING HENRY THE FOURTH",
+        16
+      ]
+    ]
+  },
+  {
+    "label": "R1o 158-page Swap-Test base V cleanAll[90..248] (sealed 4.1709)",
+    "pages": 158,
+    "worksCovered": 4,
+    "sonnetsPages": 0,
+    "sonnetsSharePct": 0,
+    "regCounts": {
+      "meadow_of_verse": 158
+    },
+    "topWorks": [
+      [
+        "THE TRAGEDY OF CORIOLANUS",
+        69
+      ],
+      [
+        "CYMBELINE",
+        68
+      ],
+      [
+        "THE SECOND PART OF KING HENRY THE FOURTH",
+        19
+      ],
+      [
+        "AS YOU LIKE IT",
+        2
+      ]
+    ]
+  },
+  {
+    "label": "Old L1 185-page meadow[0..185] (sealed 4.2771)",
+    "pages": 185,
+    "worksCovered": 4,
+    "sonnetsPages": 40,
+    "sonnetsSharePct": 21.6,
+    "regCounts": {
+      "meadow_of_verse": 185
+    },
+    "topWorks": [
+      [
+        "THE TRAGEDY OF CORIOLANUS",
+        69
+      ],
+      [
+        "AS YOU LIKE IT",
+        52
+      ],
+      [
+        "THE SONNETS",
+        40
+      ],
+      [
+        "CYMBELINE",
+        24
+      ]
+    ]
+  }
+]
