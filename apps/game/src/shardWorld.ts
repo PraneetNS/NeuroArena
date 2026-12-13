@@ -333,6 +333,16 @@ export class ShardWorld {
   private sweepRingMesh: THREE.Mesh;
 
   private onHarvestCallback?: (shard: Shard) => void;
+  public fullCorpusVerified = false;
+
+  public isShardHarvestable(shard: Shard): boolean {
+    return this.fullCorpusVerified || shard.regionId === 'meadow_of_verse';
+  }
+
+  public tryHarvestShard(shard: Shard): boolean {
+    if (!this.isShardHarvestable(shard)) return false;
+    return Boolean(this.vault.harvest(shard));
+  }
 
   constructor(
     scene: THREE.Scene,
@@ -378,6 +388,12 @@ export class ShardWorld {
         shard.length = updated.length;
       }
     }
+    this.fullCorpusVerified = true;
+    for (const [regionId, mesh] of this.regionMeshes.entries()) {
+      mesh.visible = true;
+      const gMesh = this.regionGlyphMeshes.get(regionId);
+      if (gMesh) gMesh.visible = true;
+    }
     this.scanCache.clear();
     this.scanCacheFingerprint = '';
   }
@@ -421,6 +437,9 @@ export class ShardWorld {
       instancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       instancedMesh.castShadow = false;
       instancedMesh.receiveShadow = false;
+      // Non-R1 shards stay hidden & unharvestable until canonical 4.44M corpus is verified
+      const initiallyVisible = this.fullCorpusVerified || regionId === 'meadow_of_verse';
+      instancedMesh.visible = initiallyVisible;
 
       // Create orbiting text fragment glyph cluster mesh
       const clusterGeo = createClusterGeometry();
@@ -436,6 +455,7 @@ export class ShardWorld {
       glyphMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       glyphMesh.castShadow = false;
       glyphMesh.receiveShadow = false;
+      glyphMesh.visible = initiallyVisible;
 
       // Initialize initial positions
       for (let i = 0; i < count; i++) {
@@ -827,6 +847,7 @@ export class ShardWorld {
           }
 
           for (const shard of this.sweepCandidateShards) {
+            if (!this.isShardHarvestable(shard)) continue;
             const scan = scanShard(shard, vaultState, vault3GramsCache);
             const passes = evaluateLensRule(scan.signals, this.activeRule);
             if (passes) {
@@ -939,6 +960,7 @@ export class ShardWorld {
    */
   private triggerHarvest(shard: Shard, _playerPos: THREE.Vector3): void {
     // 1. Add to vault
+    if (!this.isShardHarvestable(shard)) return;
     this.vault.harvest(shard);
 
     // 2. Spawn pickup mesh with orbiting text fragment glyphs that flies to the player

@@ -1,0 +1,57 @@
+{
+  "mode": "after",
+  "tControllableMs": 13306,
+  "tCorpusMs": 29279,
+  "t0": {
+    "allHash": "1d0d8c8ac89cf25b9eec78b2fef375d58c8b565f6ac5f1573dbadef58886fe79",
+    "count": 2280,
+    "harvestableCount": 400,
+    "fullVerified": false
+  },
+  "t1": {
+    "allHash": "0354bfb63bec3d74cdde4884965e1093d26b95eea4a8f2ec34d77996f9760704",
+    "count": 2280,
+    "harvestableCount": 2280,
+    "fullVerified": true
+  },
+  "t2": {
+    "allHash": "0354bfb63bec3d74cdde4884965e1093d26b95eea4a8f2ec34d77996f9760704",
+    "count": 2280,
+    "harvestableCount": 2280,
+    "fullVerified": true
+  },
+  "diff_t0_to_t1": {
+    "changed": 1174,
+    "byRegion": {
+      "weathered_archive": 118,
+      "echo_hollow": 266,
+      "billboard_flats": 266,
+      "foreign_shore": 266,
+      "the_fen": 258
+    }
+  },
+  "diff_t1_to_t2": {
+    "changed": 0,
+    "byRegion": {}
+  },
+  "nonR1BeforeAttempt": {
+    "found": true,
+    "id": "shard-0401",
+    "regionId": "weathered_archive",
+    "harvestable": false,
+    "harvestResult": false,
+    "vaultCount": 0
+  },
+  "reloadFingerprintTest": {
+    "beforeReload": {
+      "id": "shard-0401",
+      "regionId": "weathered_archive",
+      "entries": 1
+    },
+    "afterReload": {
+      "entries": 1,
+      "worldVersionNotice": null
+    },
+    "fingerprintMatch": true
+  }
+}

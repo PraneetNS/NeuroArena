@@ -162,7 +162,7 @@ export async function importSaveFile(file: File): Promise<{ success: boolean; ke
         success: false,
         keyCount: 0,
         worldVersionMismatch: true,
-        error: `World version mismatch: this save uses "${foundVersion}" and the current world uses "${WORLD_CORPUS_VERSION}". Removing the 3 Sealed Test plays changed the text assigned to page IDs. Start a new profile to play this world.`
+        error: `World version mismatch: this save uses "${foundVersion}" and the current world uses "${WORLD_CORPUS_VERSION}". Unifying shard tags across Node and browser changed shard tag/text assignments. Start a new profile to play this world.`
       };
     }
 

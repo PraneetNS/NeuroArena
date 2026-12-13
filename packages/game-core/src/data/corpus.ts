@@ -1,4 +1,4 @@
-import { VALIDATION_CORPUS_TEXT as RAW_VAL_TEXT, VAL_START_OFFSET, VAL_CHAR_COUNT } from '@na/ml-core/validation';
+import { VAL_START_OFFSET, VAL_CHAR_COUNT } from '@na/ml-core/validation';
 import { SHAKESPEARE_TEXT, BROWSER_VAL_TEXT } from './shakespeareCorpus.js';
 import { PRIDE_AND_PREJUDICE_TEXT } from './prideAndPrejudiceCorpus.js';
 import { TRAIN_VAL_SPLIT_RATIO } from '../types.js';
@@ -8,7 +8,7 @@ import { TRAIN_VAL_SPLIT_RATIO } from '../types.js';
  * Incremented whenever world shard page IDs or canonical text offsets change
  * (e.g., removing the 3 Sealed Test plays from the 40-work corpus -> 37-work world).
  */
-export const WORLD_CORPUS_VERSION = 'shakespeare-world-37works-v1' as const;
+export const WORLD_CORPUS_VERSION = 'shakespeare-world-37works-v2' as const;
 
 // Browser starter corpus: exact prefix [0..1204742] (first 500 canonical ShardGenerator pages)
 // of world_corpus_37works.txt (4,440,703 chars; excludes both 4 General VAL plays and 3 Sealed Test plays).

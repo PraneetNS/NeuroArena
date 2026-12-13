@@ -1,0 +1,101 @@
+[
+  {
+    "label": "FenArchive37",
+    "pages": 37,
+    "expectedSha": "4f6da7cf558033c9",
+    "currentSha": "8145f4e6691cda8a",
+    "exactTextMatch": false,
+    "cleanNow": 0,
+    "leakedNow": 37
+  },
+  {
+    "label": "Vault-1",
+    "pages": 185,
+    "expectedSha": "dbfa91943d5c3002",
+    "currentSha": "d3a893e7df0d01cf",
+    "exactTextMatch": false,
+    "cleanNow": 150,
+    "leakedNow": 4
+  },
+  {
+    "label": "Vault-2",
+    "pages": 185,
+    "expectedSha": "99b669a7a6d125d5",
+    "currentSha": "4bf4e9f6af383ab2",
+    "exactTextMatch": false,
+    "cleanNow": 153,
+    "leakedNow": 3
+  },
+  {
+    "label": "Vault-3",
+    "pages": 185,
+    "expectedSha": "c7f4ac077cf14f41",
+    "currentSha": "feedd5f033f9aab2",
+    "exactTextMatch": false,
+    "cleanNow": 155,
+    "leakedNow": 3
+  },
+  {
+    "label": "Vault-4",
+    "pages": 185,
+    "expectedSha": "3442a163e347905d",
+    "currentSha": "bb9fb573acfadc75",
+    "exactTextMatch": false,
+    "cleanNow": 162,
+    "leakedNow": 1
+  },
+  {
+    "label": "Vault-5",
+    "pages": 185,
+    "expectedSha": "f00c0b233b20df71",
+    "currentSha": "b81527b2552c17d3",
+    "exactTextMatch": false,
+    "cleanNow": 146,
+    "leakedNow": 5
+  },
+  {
+    "label": "Vault-6",
+    "pages": 185,
+    "expectedSha": "97e9a3446ba98f95",
+    "currentSha": "c022ce8441ef7d22",
+    "exactTextMatch": false,
+    "cleanNow": 122,
+    "leakedNow": 11
+  },
+  {
+    "label": "Vault-7",
+    "pages": 185,
+    "expectedSha": "fb42a5eb21349234",
+    "currentSha": "37544a15c6b698f0",
+    "exactTextMatch": false,
+    "cleanNow": 121,
+    "leakedNow": 3
+  },
+  {
+    "label": "Vault-8",
+    "pages": 185,
+    "expectedSha": "5da7e4d79fed3c3d",
+    "currentSha": "caafb31d1e741db7",
+    "exactTextMatch": false,
+    "cleanNow": 122,
+    "leakedNow": 1
+  },
+  {
+    "label": "Vault-9",
+    "pages": 185,
+    "expectedSha": "5b9f168b205d8454",
+    "currentSha": "6702f87d549666c4",
+    "exactTextMatch": false,
+    "cleanNow": 122,
+    "leakedNow": 1
+  },
+  {
+    "label": "Vault-10",
+    "pages": 185,
+    "expectedSha": "6f0abb762ad0f625",
+    "currentSha": "7d0b69c816f4f9d7",
+    "exactTextMatch": false,
+    "cleanNow": 133,
+    "leakedNow": 5
+  }
+]

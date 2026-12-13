@@ -1,0 +1,39 @@
+{
+  "mode": "before",
+  "tControllableMs": 12824,
+  "tCorpusMs": 28728,
+  "t0": {
+    "allHash": "1d0d8c8ac89cf25b9eec78b2fef375d58c8b565f6ac5f1573dbadef58886fe79",
+    "count": 2280,
+    "harvestableCount": 2280,
+    "fullVerified": false
+  },
+  "t1": {
+    "allHash": "0354bfb63bec3d74cdde4884965e1093d26b95eea4a8f2ec34d77996f9760704",
+    "count": 2280,
+    "harvestableCount": 2280,
+    "fullVerified": false
+  },
+  "t2": {
+    "allHash": "0354bfb63bec3d74cdde4884965e1093d26b95eea4a8f2ec34d77996f9760704",
+    "count": 2280,
+    "harvestableCount": 2280,
+    "fullVerified": false
+  },
+  "diff_t0_to_t1": {
+    "changed": 1174,
+    "byRegion": {
+      "weathered_archive": 118,
+      "echo_hollow": 266,
+      "billboard_flats": 266,
+      "foreign_shore": 266,
+      "the_fen": 258
+    }
+  },
+  "diff_t1_to_t2": {
+    "changed": 0,
+    "byRegion": {}
+  },
+  "nonR1BeforeAttempt": null,
+  "reloadFingerprintTest": null
+}

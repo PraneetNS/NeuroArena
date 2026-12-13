@@ -105,7 +105,7 @@ export class VaultManager {
           localStorage.getItem('na_vault_best_val_loss') !== null ||
           localStorage.getItem('na_vault_completed_runs') !== null;
         if ((savedWorldVer || hasLegacyProgress) && savedWorldVer !== WORLD_CORPUS_VERSION) {
-          this.worldVersionNotice = `World version mismatch: found saved profile from "${savedWorldVer || 'legacy-40works-v0'}" (current world is "${WORLD_CORPUS_VERSION}"). This world starts with a fresh vault because removing the 3 Sealed Test plays changed the text assigned to page IDs.`;
+          this.worldVersionNotice = `World version mismatch: found saved profile from "${savedWorldVer || 'legacy-40works-v0'}" (current world is "${WORLD_CORPUS_VERSION}"). This world starts with a fresh vault because unifying shard tags across Node and browser changed shard tag/text assignments.`;
           localStorage.removeItem('na_vault_best_val_loss');
           localStorage.removeItem('na_vault_completed_runs');
           localStorage.removeItem('na_vault_autopsy_performed');
@@ -416,7 +416,7 @@ export class VaultManager {
 
     const foundVersion = typeof payload.worldVersion === 'string' ? payload.worldVersion : 'legacy-40works-v0';
     if (foundVersion !== WORLD_CORPUS_VERSION) {
-      this.worldVersionNotice = `World version mismatch: this vault export uses "${foundVersion}" and the current world uses "${WORLD_CORPUS_VERSION}". Start a new vault in this world because removing the 3 Sealed Test plays changed the text assigned to page IDs.`;
+      this.worldVersionNotice = `World version mismatch: this vault export uses "${foundVersion}" and the current world uses "${WORLD_CORPUS_VERSION}". Start a new vault in this world because unifying shard tags across Node and browser changed shard tag/text assignments.`;
       throw new Error(this.worldVersionNotice);
     }
 
