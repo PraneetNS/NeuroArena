@@ -1,0 +1,100 @@
+{
+  "generatedAt": "2026-12-13T18:24:42.328Z",
+  "shippedCampGovernorConfig": {
+    "fpsCap": "30 fps default (30 / 60 / adaptive)",
+    "dpr": "dynamic 0.75-1.0 (CampScene)",
+    "telemetryRate": "per-25-step worker postMessage (~1.5-2 Hz) + 30 fps Camp HUD render"
+  },
+  "headlessTokPerSecMean": 68526,
+  "headlessTokPerSecStd": 87,
+  "campDefaultTokPerSecMean": 68369,
+  "campDefaultTokPerSecStd": 106,
+  "campDefaultPctOfHeadless": 99.8,
+  "meets75PctTarget": true,
+  "campUncappedHighTokPerSecMean": 66629,
+  "campUncappedHighTokPerSecStd": 3246,
+  "campUncappedHighPctOfHeadless": 97.2,
+  "repeats": [
+    {
+      "repeat": 1,
+      "headless": {
+        "mode": "headless",
+        "steps": 150,
+        "elapsedMs": 4476.4,
+        "msPerStep": 29.84,
+        "tokPerSec": 68626,
+        "campStats": null
+      },
+      "campDefault": {
+        "mode": "camp_default",
+        "steps": 150,
+        "elapsedMs": 4498.8,
+        "msPerStep": 29.99,
+        "tokPerSec": 68285,
+        "campStats": null
+      },
+      "campUncappedHigh": {
+        "mode": "camp_uncapped_high",
+        "steps": 150,
+        "elapsedMs": 4885.4,
+        "msPerStep": 32.57,
+        "tokPerSec": 62881,
+        "campStats": null
+      }
+    },
+    {
+      "repeat": 2,
+      "headless": {
+        "mode": "headless",
+        "steps": 150,
+        "elapsedMs": 4485.5,
+        "msPerStep": 29.9,
+        "tokPerSec": 68488,
+        "campStats": null
+      },
+      "campDefault": {
+        "mode": "camp_default",
+        "steps": 150,
+        "elapsedMs": 4495.6,
+        "msPerStep": 29.97,
+        "tokPerSec": 68334,
+        "campStats": null
+      },
+      "campUncappedHigh": {
+        "mode": "camp_uncapped_high",
+        "steps": 150,
+        "elapsedMs": 4485.4,
+        "msPerStep": 29.9,
+        "tokPerSec": 68489,
+        "campStats": null
+      }
+    },
+    {
+      "repeat": 3,
+      "headless": {
+        "mode": "headless",
+        "steps": 150,
+        "elapsedMs": 4487.1,
+        "msPerStep": 29.91,
+        "tokPerSec": 68464,
+        "campStats": null
+      },
+      "campDefault": {
+        "mode": "camp_default",
+        "steps": 150,
+        "elapsedMs": 4485.4,
+        "msPerStep": 29.9,
+        "tokPerSec": 68489,
+        "campStats": null
+      },
+      "campUncappedHigh": {
+        "mode": "camp_uncapped_high",
+        "steps": 150,
+        "elapsedMs": 4483.6,
+        "msPerStep": 29.89,
+        "tokPerSec": 68517,
+        "campStats": null
+      }
+    }
+  ]
+}
