@@ -3,6 +3,7 @@ import { TutorialDirector, TutorialState } from '@na/game-core';
 
 export type PerformanceQualityTier = 'ultra-low' | 'low' | 'medium' | 'high';
 export type PerformanceOverrideMode = 'auto' | PerformanceQualityTier;
+export type PerformanceTrainerOverride = 'auto' | 'webgpu' | 'cpu';
 
 export interface PerformanceSettingsProps {
   currentTier: PerformanceQualityTier;
@@ -10,7 +11,10 @@ export interface PerformanceSettingsProps {
   recommendedTier: PerformanceQualityTier;
   showFpsCounter: boolean;
   trainingBackend: 'webgpu' | 'cpu-wasm' | 'none';
+  trainerOverride?: PerformanceTrainerOverride;
+  estimatedRunSec?: number;
   onChangeOverride: (mode: PerformanceOverrideMode) => void;
+  onChangeTrainerOverride?: (mode: PerformanceTrainerOverride) => void;
   onToggleFpsCounter: (show: boolean) => void;
 }
 
@@ -415,9 +419,33 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({
                   ))}
                 </div>
 
-                {performanceSettings.trainingBackend !== 'webgpu' && (
+                {performanceSettings.onChangeTrainerOverride && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <span>Training Backend:</span>
+                    {(['auto', 'webgpu', 'cpu'] as const).map((tb) => (
+                      <button
+                        key={tb}
+                        onClick={() => performanceSettings.onChangeTrainerOverride?.(tb)}
+                        style={{
+                          background: (performanceSettings.trainerOverride ?? 'auto') === tb ? 'rgba(232, 163, 61, 0.22)' : 'rgba(255, 255, 255, 0.05)',
+                          border: (performanceSettings.trainerOverride ?? 'auto') === tb ? '1px solid #E8A33D' : '1px solid rgba(255, 255, 255, 0.1)',
+                          color: (performanceSettings.trainerOverride ?? 'auto') === tb ? '#E8A33D' : '#cbd5e1',
+                          borderRadius: '4px',
+                          padding: '2px 8px',
+                          fontSize: '11px',
+                          fontFamily: 'var(--na-font-mono, monospace)',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {tb === 'cpu' ? 'CPU/WASM' : tb.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {(performanceSettings.trainingBackend !== 'webgpu' || performanceSettings.trainerOverride === 'cpu') && (
                   <div
-                    data-testid="settings-no-webgpu-banner"
+                    data-testid="settings-compatibility-mode-banner"
                     style={{
                       background: 'rgba(232, 163, 61, 0.1)',
                       border: '1px solid rgba(232, 163, 61, 0.35)',
@@ -427,7 +455,7 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({
                       color: '#E8A33D'
                     }}
                   >
-                    WebGPU is unavailable on this device (training backend: {performanceSettings.trainingBackend}). Exploration runs on WebGL2; slower CPU/WASM training is planned for a coming update.
+                    <strong>Compatibility Mode (CPU/WASM SIMD128):</strong> Runs smaller models (Pebble, 108k params) in a dedicated background worker (~{Math.max(1, Math.round((performanceSettings.estimatedRunSec ?? 180) / 60))}–{Math.max(2, Math.ceil((performanceSettings.estimatedRunSec ?? 180) / 60) + 1)} min per run). Auto-pauses if the tab is hidden or frame rate dips.
                   </div>
                 )}
               </div>
