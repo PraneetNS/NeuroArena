@@ -83,7 +83,7 @@ export interface TokenizerNodeData {
 }
 
 export interface ModelNodeData {
-  preset: 'Scout' | 'S' | 'M' | 'C' | 'Custom';
+  preset: 'Pebble' | 'Scout' | 'S' | 'M' | 'C' | 'Custom';
   dModel: number;
   nLayers: number;
   nHeads: number;

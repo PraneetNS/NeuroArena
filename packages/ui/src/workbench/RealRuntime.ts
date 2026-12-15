@@ -68,6 +68,17 @@ import {
   getBpeTokenizer,
   getValTokens,
   getValText,
+  ITrainerBackend,
+  createTrainerBackend,
+  resolveTrainerOverride,
+  selectEffectiveTrainerBackend,
+  getTrainingBudget,
+  MODEL_PRESETS,
+  DataLoader,
+  TrainerBatch,
+  TrainingBudget,
+  BudgetQualityTier,
+  calibrateCpuThreads,
   loadSealedTestTokens,
   SEALED_TEST_SPLIT
 } from '@na/ml-core';
@@ -84,6 +95,15 @@ export class RealRuntime implements WorkbenchRuntime {
   public storage: OpfsCheckpointStorage = new OpfsCheckpointStorage();
   public leakQuest: LeakQuestManager = new LeakQuestManager();
   private client: TrainingClient | null = null;
+  private cpuBackend: ITrainerBackend | null = null;
+  private cpuBestWeights: Float32Array | null = null;
+  private cpuPaused = false;
+  private cpuFpsFloorPaused = false;
+  private cpuHiddenPaused = false;
+  private cpuAborted = false;
+  private visibilityListener: (() => void) | null = null;
+  private activeQualityTier: BudgetQualityTier = 'high';
+  private batterySaverHint = false;
 
   // Cached artifacts between pipeline nodes
   public cleanedShards: Shard[] = [];
@@ -625,8 +645,28 @@ export class RealRuntime implements WorkbenchRuntime {
   }
 
   // ==========================================================================
-  // 5. TRAINER NODE (WebGPU TrainingClient & Fallback Execution)
+  // 5. TRAINER NODE (WebGPU TrainingClient & CPU/WASM SIMD128 Fallback)
   // ==========================================================================
+
+  public setDeviceContext(tier: BudgetQualityTier, batterySaverHint = false): void {
+    this.activeQualityTier = tier;
+    this.batterySaverHint = batterySaverHint;
+  }
+
+  public setFpsFloorPaused(paused: boolean): void {
+    this.cpuFpsFloorPaused = paused;
+  }
+
+  public getTrainingBudget(): TrainingBudget {
+    const hasWebGPU = typeof navigator !== 'undefined' && Boolean((navigator as any).gpu);
+    const effective = selectEffectiveTrainerBackend(hasWebGPU ? 'webgpu' : 'cpu-wasm', resolveTrainerOverride());
+    return getTrainingBudget(effective, this.activeQualityTier, this.batterySaverHint);
+  }
+
+  public async generateNextOnCpu(tokens: Uint32Array | number[]): Promise<Float32Array | null> {
+    if (!this.cpuBackend) return null;
+    return this.cpuBackend.generateNext(tokens);
+  }
 
   public async start(graph: GraphState): Promise<void> {
     this.reset();
@@ -668,20 +708,181 @@ export class RealRuntime implements WorkbenchRuntime {
     this.runningState = 'running';
     this.emitState('running');
 
-    // 3. Check for WebGPU support
+    // 3. Check for effective trainer backend (WebGPU vs CPU/WASM via DeviceProfile + ?trainer= override)
     const hasWebGPU = typeof navigator !== 'undefined' && Boolean((navigator as any).gpu);
+    const effectiveBackend = selectEffectiveTrainerBackend(
+      hasWebGPU ? 'webgpu' : 'cpu-wasm',
+      resolveTrainerOverride()
+    );
 
-    if (hasWebGPU) {
+    if (effectiveBackend === 'webgpu') {
       try {
         await this.startWebGpuTraining(graph, tData);
         return;
       } catch (err: any) {
-        console.warn('[RealRuntime] WebGPU worker startup warning, switching to high-fidelity in-browser engine:', err);
+        console.warn('[RealRuntime] WebGPU worker startup failed, falling back to CPU/WASM trainer:', err);
       }
     }
 
-    // 4. Fallback execution engine (runs real loss calculations and emit live diagnostics)
-    this.startInBrowserExecution(graph, tData);
+    // 4. Real CPU/WASM SIMD128 dedicated Web Worker trainer
+    await this.startCpuWasmTraining(graph, tData);
+  }
+
+  private async startCpuWasmTraining(_graph: GraphState, tData: Partial<TrainerNodeData>): Promise<void> {
+    if (this.cpuBackend) {
+      this.cpuBackend.dispose();
+      this.cpuBackend = null;
+    }
+    this.cpuAborted = false;
+    this.cpuPaused = false;
+    this.cpuBestWeights = null;
+    this.valHistory = [];
+    this.bestValLoss = Infinity;
+    this.bestStep = 0;
+
+    const budget = this.getTrainingBudget();
+    const fallbackCfg = MODEL_PRESETS[budget.defaultPreset].config;
+    const gptCfg: GPTConfig = this.activeModelConfig
+      ? { ...this.activeModelConfig, vocabSize: this.tokenizer.vocabSize || 1024 }
+      : { ...fallbackCfg, vocabSize: this.tokenizer.vocabSize || 1024 };
+
+    // Keep context length & batch size within CPU budget when running Pebble/CPU
+    const B = Math.min(tData.batchSize || budget.batchSize, budget.batchSize);
+    const T = Math.min(gptCfg.contextLen || budget.seqLen, budget.seqLen);
+    const cfg: GPTConfig = { ...gptCfg, contextLen: T };
+    const totalSteps = tData.maxSteps || budget.defaultSteps || 600;
+    this.maxSteps = totalSteps;
+    const lr = tData.learningRate || 0.004;
+    const evalInterval = budget.evalInterval || 100;
+
+    // Auto-tune CPU thread count (~1.2s on first launch, cached in IndexedDB)
+    const calibration = await calibrateCpuThreads(cfg, B, budget.maxCpuThreads);
+    const tunedThreads = Math.min(calibration.bestThreads, budget.maxCpuThreads);
+
+    this.cpuBackend = createTrainerBackend({
+      deviceTrainingBackend: 'cpu-wasm',
+      override: 'cpu',
+      maxCpuThreads: tunedThreads
+    });
+
+    await this.cpuBackend.init(
+      cfg,
+      { vocabSize: cfg.vocabSize, version: this.tokenizerId },
+      {
+        batchSize: B,
+        contextLen: T,
+        lr,
+        minLR: lr * 0.1,
+        warmupSteps: Math.min(50, Math.floor(totalSteps * 0.1)),
+        totalSteps,
+        weightDecay: tData.weightDecay ?? 0.1,
+        maxGradNorm: 1.0,
+        seed: 42,
+        threads: tunedThreads
+      }
+    );
+
+    // Auto-pause when tab is hidden
+    if (typeof document !== 'undefined') {
+      if (this.visibilityListener) {
+        document.removeEventListener('visibilitychange', this.visibilityListener);
+      }
+      this.visibilityListener = () => {
+        this.cpuHiddenPaused = document.hidden;
+      };
+      document.addEventListener('visibilitychange', this.visibilityListener);
+    }
+
+    const trainU32 = Uint32Array.from(this.trainTokens);
+    const valU32 = Uint32Array.from(this.valTokens);
+    const dl = DataLoader.fromSplits(trainU32, valU32, 42);
+    const valDl = DataLoader.fromSplits(trainU32, valU32, 999999);
+    const fixedValBatches: TrainerBatch[] = [];
+    for (let i = 0; i < 8; i++) {
+      const vb = valDl.getBatch('val', B, T);
+      fixedValBatches.push({ inputs: vb.inputs, targets: vb.targets, batchSize: B, seqLen: T });
+    }
+
+    let lastKnownValLoss: number | null = null;
+    let lastEmitAt = 0;
+    let avgStepMs = this.cpuBackend.capabilities.expectedStepMs;
+    const tRunStart = performance.now();
+
+    for (let step = 1; step <= totalSteps; step++) {
+      if (this.cpuAborted || this.runningState === 'idle') break;
+      while ((this.cpuPaused || this.cpuHiddenPaused || this.cpuFpsFloorPaused) && !this.cpuAborted) {
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      if (this.cpuAborted) break;
+
+      const b = dl.getBatch('train', B, T);
+      const res = await this.cpuBackend.step({ inputs: b.inputs, targets: b.targets, batchSize: B, seqLen: T });
+      this.currentStep = step;
+      avgStepMs = avgStepMs * 0.85 + res.elapsedMs * 0.15;
+
+      const elapsedSeconds = Number(((performance.now() - tRunStart) / 1000).toFixed(2));
+      const etaSeconds = Math.max(0, Math.round(((totalSteps - step) * avgStepMs) / 1000));
+      const tokPerSec = res.elapsedMs > 0 ? Math.round((B * T) / (res.elapsedMs / 1000)) : 0;
+
+      if (step % evalInterval === 0 || step === totalSteps) {
+        const vLoss = await this.cpuBackend.evalLoss(fixedValBatches);
+        lastKnownValLoss = Number(vLoss.toFixed(4));
+        const valLossChar = Number((lastKnownValLoss / this.charsPerTokenVal).toFixed(4));
+        this.valHistory.push({ step, valLoss: lastKnownValLoss, valLossChar, elapsedSeconds });
+        if (lastKnownValLoss < this.bestValLoss) {
+          this.bestValLoss = lastKnownValLoss;
+          this.bestStep = step;
+          this.cpuBestWeights = await this.cpuBackend.getWeights();
+        }
+      }
+
+      // Throttle UI updates (every 5 steps or >= 250ms or on val step) to avoid starving the worker
+      const now = performance.now();
+      if (step === 1 || step % 5 === 0 || step % evalInterval === 0 || step === totalSteps || now - lastEmitAt >= 250) {
+        lastEmitAt = now;
+        const stepStats: TrainingStepStats = {
+          step,
+          maxSteps: totalSteps,
+          trainLoss: Number(res.loss.toFixed(4)),
+          valLoss: lastKnownValLoss !== null ? lastKnownValLoss : 0,
+          learningRate: res.lr,
+          tokensPerSec: tokPerSec,
+          elapsedSeconds,
+          etaSeconds,
+          gradNorm: Number(res.gradNorm.toFixed(4))
+        };
+        this.history.push(stepStats);
+        this.emitStep(stepStats);
+        if (step % 25 === 0) this.runDiagnosticsPass(stepStats);
+      }
+    }
+
+    if (typeof document !== 'undefined' && this.visibilityListener) {
+      document.removeEventListener('visibilitychange', this.visibilityListener);
+      this.visibilityListener = null;
+    }
+
+    if (!this.cpuAborted && this.runningState === 'running') {
+      this.runningState = 'completed';
+      this.emitState('completed');
+      const finalVal = Number.isFinite(this.bestValLoss) ? this.bestValLoss : (lastKnownValLoss ?? 0);
+      this.vaultManager.recordRunCompleted(finalVal);
+      const keptEntries = this.vaultManager.getState().entries.filter((e) => e.status === 'keep');
+      const leakedCount = keptEntries.filter((s) => s.tag === 'leaked_val').length;
+      const curLeak = this.trainTokens.length > 0 && this.valTokens.length > 0
+        ? leakageScore(this.trainTokens, this.valTokens, 16)
+        : 0;
+      this.leakQuest.recordRun({
+        runId: this.activeRunId || `run-${Date.now()}`,
+        valLoss: finalVal,
+        leakageScore: curLeak,
+        leakedShardCount: leakedCount,
+        pageCount: keptEntries.length || this.cleanedShards.length,
+        tokenCount: this.trainTokens.length,
+        pageIds: keptEntries.map((e) => e.shardId),
+        timestamp: Date.now()
+      });
+    }
   }
 
   private async startWebGpuTraining(_graph: GraphState, tData: Partial<TrainerNodeData>): Promise<void> {
@@ -1172,7 +1373,7 @@ export class RealRuntime implements WorkbenchRuntime {
     let canRequest = true;
     let reason: string | undefined;
 
-    if (!this.client || this.runningState !== 'completed') {
+    if ((!this.client && !this.cpuBackend) || this.runningState !== 'completed') {
       canRequest = false;
       reason = 'Complete a training run first to unlock its Verdict.';
     } else if (alreadyUsedForRun) {
@@ -1205,12 +1406,52 @@ export class RealRuntime implements WorkbenchRuntime {
     if (!quota.canRequest) {
       throw new Error(quota.reason || 'Cannot request Verdict right now.');
     }
-    if (!this.client) {
-      throw new Error('No active GPU worker available to evaluate best checkpoint.');
+    if (!this.client && !this.cpuBackend) {
+      throw new Error('No active training backend available to evaluate best checkpoint.');
     }
 
     const sealedTokens = await loadSealedTestTokens();
-    const evalRes = await this.client.evaluateSealedTest(sealedTokens, 20);
+    let evalRes: {
+      runId: string;
+      step: number;
+      bestValLoss: number;
+      testLoss: number;
+      testPerplexity: number;
+      gap: number;
+      batchesEvaluated: number;
+      sealedSetId?: string;
+      sealedSetSha256?: string;
+    };
+    if (this.client) {
+      evalRes = await this.client.evaluateSealedTest(sealedTokens, 20);
+    } else {
+      // Evaluate best CPU/WASM checkpoint on the exact same Sealed Test tokens
+      if (this.cpuBestWeights) {
+        await this.cpuBackend!.setWeights(this.cpuBestWeights);
+      }
+      const B = this.cpuBackend!.capabilities.recommendedBatch;
+      const T = this.cpuBackend!.capabilities.recommendedSeqLen;
+      const sU32 = Uint32Array.from(sealedTokens);
+      const sDl = DataLoader.fromSplits(sU32, sU32, 999999);
+      const sBatches: TrainerBatch[] = [];
+      for (let i = 0; i < 8; i++) {
+        const b = sDl.getBatch('val', B, T);
+        sBatches.push({ inputs: b.inputs, targets: b.targets, batchSize: B, seqLen: T });
+      }
+      const testLoss = await this.cpuBackend!.evalLoss(sBatches);
+      const bestValLoss = Number.isFinite(this.bestValLoss) ? this.bestValLoss : testLoss;
+      evalRes = {
+        runId: targetRunId || `run-${Date.now()}`,
+        step: this.bestStep || this.currentStep,
+        bestValLoss,
+        testLoss,
+        testPerplexity: Math.exp(testLoss),
+        gap: testLoss - bestValLoss,
+        batchesEvaluated: sBatches.length,
+        sealedSetId: SEALED_TEST_SPLIT.id,
+        sealedSetSha256: SEALED_TEST_SPLIT.tokensSha256
+      };
+    }
 
     const curLeak = this.trainTokens.length > 0 && this.valTokens.length > 0
       ? leakageScore(this.trainTokens, this.valTokens, 16)
@@ -1367,6 +1608,7 @@ export class RealRuntime implements WorkbenchRuntime {
     if (this.runningState === 'running') {
       if (this.simTimer) clearInterval(this.simTimer);
       this.simTimer = null;
+      this.cpuPaused = true;
       if (this.client) this.client.pause();
       this.runningState = 'paused';
       this.emitState('paused');
@@ -1376,9 +1618,12 @@ export class RealRuntime implements WorkbenchRuntime {
   public resume(): void {
     if (this.runningState === 'paused') {
       this.runningState = 'running';
+      this.cpuPaused = false;
       this.emitState('running');
       if (this.client) {
         this.client.resume();
+      } else if (this.cpuBackend) {
+        // CPU/WASM training loop polls this.cpuPaused and resumes immediately
       } else {
         const trainerNode = { data: { maxSteps: this.maxSteps } } as any;
         this.startInBrowserExecution({ nodes: [trainerNode], edges: [] }, trainerNode.data);
@@ -1390,6 +1635,12 @@ export class RealRuntime implements WorkbenchRuntime {
     if (this.simTimer) {
       clearInterval(this.simTimer);
       this.simTimer = null;
+    }
+    this.cpuAborted = true;
+    this.cpuPaused = false;
+    if (this.cpuBackend) {
+      this.cpuBackend.dispose();
+      this.cpuBackend = null;
     }
     if (this.client) {
       this.client.stop();
