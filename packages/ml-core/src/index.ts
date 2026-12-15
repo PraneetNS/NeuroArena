@@ -23,6 +23,13 @@ export * from './austen.js';
 export * from './ngram/ngramEngine.js';
 export * from './ngram/ngramClient.js';
 export * from './logChain.js';
+export * from './trainerBackend.js';
+export * from './gpu/gpuTrainerBackend.js';
+export * from './cpu/cpuWasmEngine.js';
+export * from './cpu/cpuWasmTrainer.js';
+export * from './cpu/cpuThreadTuner.js';
+export * from './cpu/trainingBudget.js';
+export * from './trainerFactory.js';
 export { GENERATED_RESULTS, PERPLEXITY_CANONICAL } from './generatedResults.js';
 
 
