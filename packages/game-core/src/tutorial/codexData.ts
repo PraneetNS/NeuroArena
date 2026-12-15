@@ -378,7 +378,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'oracle_unlocked',
     paragraphs: [
       'Catastrophic forgetting occurs when gradient updates on a specialized target domain overwrite the shared representations required for upstream capabilities. Without regularization, optimizing exclusively on a new corpus damages the pretraining manifold.',
-      'Without replay, fine-tuning Elder-H exclusively on Jane Austen causes held-out Shakespeare General VAL loss (base 3.1598 nats/tok, 1.3675 nats/char, PPL 23.57 on shakespeare-4play-v2) to rise well above the +0.10 nat forgetting bound (e.g. +0.8693 nats after 1,000 steps at 0% replay).'
+      'Without replay, fine-tuning Elder-H exclusively on Jane Austen causes held-out Shakespeare General VAL loss (base 3.1598 nats/tok, 1.3673 nats/char, PPL 23.57 on shakespeare-4play-v2) to rise well above the +0.10 nat forgetting bound (e.g. +0.8693 nats after 1,000 steps at 0% replay).'
     ],
     formulaPlain: 'Forgetting_Drift = Loss_Shakespeare_Val(θ_tuned) - Loss_Shakespeare_Val(θ_base) > 0.10 nats',
     widgetType: 'forgetting_widget'
@@ -456,7 +456,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'workbench_train_scout',
     paragraphs: [
       'Perplexity is the exponentiated cross-entropy loss (PPL = exp(loss)), representing the effective branching factor—the number of equally likely tokens the model is choosing between at each step. Lower perplexity indicates greater predictive confidence.',
-      'On the canonical bpe1024-v2 Shakespeare General VAL set (splitId shakespeare-4play-v2: 4 whole works, 214,980 tokens, 0% overlap with 40-work TRAIN), uniform random guessing yields PPL 1,024.0 (loss 6.932 nats). The unigram baseline drops perplexity to 316.8 (5.758 nats), bigram to 55.6 (4.018 nats), Kneser-Ney trigram to 34.1 (3.529 nats), and clean Elder-H (12,000 steps, full context T=128) achieves PPL 23.57 (3.1598 nats/tok, 1.3675 nats/char). Note: Elder-H was pretrained on all 40 works of Canonical TRAIN (including Hamlet, Henry IV Part 1, and The Two Gentlemen of Verona), so Elder-H is never scored on the 3-play Sealed Test set.'
+      'On the canonical bpe1024-v2 Shakespeare General VAL set (splitId shakespeare-4play-v2: 4 whole works, 214,980 tokens, 0% overlap with 40-work TRAIN), uniform random guessing yields PPL 1,024.0 (loss 6.932 nats). The unigram baseline drops perplexity to 316.8 (5.758 nats), bigram to 55.6 (4.018 nats), Kneser-Ney trigram to 34.1 (3.529 nats), and clean Elder-H (12,000 steps, full context T=128) achieves PPL 23.57 (3.1598 nats/tok, 1.3673 nats/char). Note: Elder-H was pretrained on all 40 works of Canonical TRAIN (including Hamlet, Henry IV Part 1, and The Two Gentlemen of Verona), so Elder-H is never scored on the 3-play Sealed Test set.'
     ],
     formulaPlain: 'Perplexity = exp(Loss_nats) ; PPL: Uniform=1024.0 → Unigram=316.8 → Bigram=55.6 → Trigram_KN=34.1 → Elder-H=23.57',
     widgetType: 'perplexity_widget'
@@ -469,7 +469,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     unlockedAtStep: 'workbench_train_scout',
     paragraphs: [
       'Count-based n-gram models treat every token as an isolated orthogonal dimension: seeing "the king commands" provides zero statistical evidence for "the monarch commands". When word combinations shift, count tables fail immediately.',
-      'Neural networks embed discrete tokens into continuous vector spaces where semantically related words cluster together. On ~174k-token player vaults in the canonical v2 world, Scout (96/3/3/384, 1,500 steps, ~40.5 s in the Camp) beats the vault KN Bigram (4.485–4.524 nats) on 3/3 runs and reaches its best validation checkpoint (4.237–4.383 nats) at steps 1,375–1,500.'
+      'Neural networks embed discrete tokens into continuous vector spaces where semantically related words cluster together. On ~174k-token player vaults in the canonical v2 world, Scout (96/3/3/384, 1,500 steps, ~40.5 s in the Camp on WebGPU) beats the vault KN Bigram (4.485–4.524 nats) on 3/3 runs and reaches its best validation checkpoint (4.237–4.383 nats) at steps 1,375–1,500. In Compatibility Mode (CPU/WASM SIMD128, no WebGPU), the compact Pebble preset (48/3/3/192, 137k params, T=64, 1,500 steps) reaches 4.535 nats/tok (1.963 nats/char) and uses a clearly labelled Compatibility Mode Beat-5 gate (KN Bigram + 0.15 nats) so the full Region 1 story stays completable on CPU-only laptops.'
     ],
     formulaPlain: 'Representation: N-Gram = One-Hot Orthogonal ∈ R^{1024} vs Neural = Dense Continuous Vector ∈ R^d',
     widgetType: 'generalization_widget'

@@ -362,10 +362,17 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
       const targetBigramLoss = event.payload?.targetBigramLoss ?? event.payload?.bigramLoss;
       const isFinished = event.payload?.isFinished !== false;
       const finalStep = event.payload?.finalStep ?? event.payload?.step ?? 1500;
+      const isCpuCompat = Boolean(event.payload?.compatibilityMode);
       if (typeof bestLoss !== 'number') return false;
-      // Target comes directly from player's cleaned vault KN Bigram (4.5195 for 174k)
-      const threshold = typeof targetBigramLoss === 'number' ? targetBigramLoss : 4.5195;
-      return isFinished && finalStep >= 1500 && bestLoss <= threshold;
+      // Target comes directly from player's cleaned vault KN Bigram (4.5195 for 174k).
+      // WebGPU gates are never weakened; CPU Compatibility Mode uses a clearly labelled
+      // +0.15 nats margin calibrated for Pebble (48/3/3/192, 137k params, measured 4.535).
+      const baseThreshold = typeof targetBigramLoss === 'number' ? targetBigramLoss : 4.5195;
+      if (isCpuCompat) {
+        const margin = typeof event.payload?.compatMarginNats === 'number' ? event.payload.compatMarginNats : 0.15;
+        return isFinished && finalStep >= 600 && bestLoss <= baseThreshold + margin;
+      }
+      return isFinished && finalStep >= 1500 && bestLoss <= baseThreshold;
     },
     expectedDurationSec: 240
   },
