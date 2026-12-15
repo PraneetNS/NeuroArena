@@ -11,8 +11,12 @@
 
 import * as mlCore from '@na/ml-core';
 import '@na/ui/styles';
+import { LOW_END_PROFILES, TIER_BUDGETS, CANONICAL_SPOT_IDS } from './lowEndProfiles.js';
 
 (window as any).__mlCore = mlCore;
+(window as any).LOW_END_PROFILES = LOW_END_PROFILES;
+(window as any).TIER_BUDGETS = TIER_BUDGETS;
+(window as any).CANONICAL_SPOT_IDS = CANONICAL_SPOT_IDS;
 (window as any).GpuContext = mlCore.GpuContext;
 (window as any).TrainingClient = mlCore.TrainingClient;
 
