@@ -54,7 +54,7 @@ interface ProvenanceFields {
 - **Trained Steps**: 12,000 (Best Step: 12,000, Cosine LR 2e-3 → 1e-5, warmup 200, B=16, T=128, seed 42)
 - **Worker JSONL Log**: [`docs/results/runs/logs/elder_h_canonical_12k_seed42.jsonl`](file:///d:/NeuroArena/docs/results/runs/logs/elder_h_canonical_12k_seed42.jsonl)
 - **Measured Evaluation**:
-  - Canonical General VAL (`val_tokens_215k.bin`, 214,980 tok, 0.0000% overlap): **3.1598 nats/tok** (1.3675 nats/char, PPL: **23.57**)
+  - Canonical General VAL (`val_tokens_215k.bin`, 214,980 tok, 0.0000% overlap): **3.1598 nats/tok** (1.3673 nats/char, PPL: **23.57**)
   - Matched 50-Batch Canonical TRAIN (same evaluator): **2.6610 nats/tok** (honest train < val generalization gap)
 
 ---
@@ -84,7 +84,7 @@ interface ProvenanceFields {
 | **Scout** | Full TRAIN | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | **Scout** | Full TRAIN | 12,000 | 1e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | **Preset S** | Full TRAIN | 3,000 | 3e-3 | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
-| **Preset S (Elder-H)**| Canonical Full TRAIN (2.08M) | 12,000 | 2e-3 | 3.1598 | 3.1598 | 1.3675 | 2.6610 |
+| **Preset S (Elder-H)**| Canonical Full TRAIN (2.08M) | 12,000 | 2e-3 | 3.1598 | 3.1598 | 1.3673 | 2.6610 |
 
 ---
 
