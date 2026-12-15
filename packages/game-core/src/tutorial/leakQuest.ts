@@ -65,6 +65,7 @@ export interface LeakQuestState {
   autopsyListedLeakedCount: number;
   purgedLeakedCount: number;
   retrainRun: LeakQuestRunSnapshot | null;
+  compatibilityMode?: boolean; // CPU/WASM Pebble 800-step variant (WebGPU thresholds untouched)
   retrainNewPageCount: number;
   questVerdictsConsumed: number;
   gates: {
@@ -130,6 +131,7 @@ export function evaluateLeakQuestGates(state: LeakQuestState): LeakQuestState {
   const matchedSwaps = clean ? swaps.filter((s) => isPageMatched(clean, s) && s.leakageScore > 0.02) : [];
 
   // (a) Three random swap attempts on base V, each with val visibly lower than V
+  const minValImp = next.compatibilityMode ? 0.04 : 0.05;
   const valImprovements = clean ? matchedSwaps.map((s) => clean.valLoss - s.valLoss) : [];
   const meanValImp = valImprovements.length > 0
     ? valImprovements.reduce((a, b) => a + b, 0) / valImprovements.length
@@ -137,8 +139,8 @@ export function evaluateLeakQuestGates(state: LeakQuestState): LeakQuestState {
   next.gates.a_leakedRunLowerVal = Boolean(
     clean &&
       matchedSwaps.length >= 3 &&
-      valImprovements.every((d) => d >= 0.05) &&
-      meanValImp >= 0.05
+      valImprovements.every((d) => d >= minValImp) &&
+      meanValImp >= minValImp
   );
 
   // (b) Verdicts across the 3 random swaps show sealed test did NOT match val gain
