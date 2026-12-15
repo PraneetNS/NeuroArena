@@ -550,10 +550,10 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
           )}
         </div>
 
-        {/* Friendly WebGPU-unavailable exploration notice */}
+        {/* Friendly Compatibility Mode (CPU/WASM) notice when WebGPU is unavailable */}
         {!audit.webgpu && (
           <div
-            data-testid="no-webgpu-friendly-notice"
+            data-testid="compatibility-mode-notice"
             style={{
               backgroundColor: 'rgba(232, 163, 61, 0.1)',
               border: '1px solid rgba(232, 163, 61, 0.45)',
@@ -565,12 +565,12 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
             }}
           >
             <strong style={{ color: 'var(--na-accent, #E8A33D)', fontFamily: 'var(--na-font-mono, monospace)' }}>
-              ✦ Exploration Mode Ready (WebGL2) — WebGPU Unavailable
+              ✦ Compatibility Mode Active (WebGL2 + CPU/WASM SIMD128 Training)
             </strong>
             <div style={{ marginTop: '4px', color: 'var(--na-muted, #9AA3AE)' }}>
-              Your browser or GPU does not expose WebGPU yet, so NeuroArena will boot gracefully onto the WebGL2 renderer.
-              Open-world exploration, shard harvesting, the Vault, and The Loom work right now; in-browser Transformer training
-              will use a slower CPU/WASM fallback in a coming update.
+              WebGPU is not available on this device. Open-world exploration runs smoothly on WebGL2, and model training runs
+              in a dedicated WebAssembly SIMD128 background worker using the compact <strong>Pebble</strong> preset (108k params,
+              ~2–3 min per run, auto-pauses when the tab is hidden). Checkpoints remain 100% compatible with WebGPU machines.
             </div>
           </div>
         )}

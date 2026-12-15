@@ -27,6 +27,7 @@ export interface OverlayStatsData extends EnvironmentStats {
   cameraPos: { x: number; y: number; z: number };
   groundHeight: number;
   governorStatus?: string;
+  forcedOverridesLabel?: string;
   shardsVisible?: number;
   shardsTotal?: number;
 }
@@ -128,6 +129,7 @@ export class TerrainStatsOverlay {
             <span style="color: #9AA3AE; font-size: 0.58rem; text-transform: uppercase;">ACTIVE GPU:</span>
             <span id="stat-gpu-name" style="color: #4FB3A9; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="Active GPU Device">Detecting GPU...</span>
           </div>
+          <div id="stat-overrides" style="display: none; font-size: 0.6rem; color: #E8A33D; background: rgba(232, 163, 61, 0.14); border: 1px solid rgba(232, 163, 61, 0.35); padding: 2px 6px; border-radius: 3px; font-family: monospace;"></div>
         </div>
 
         <!-- Preferred GPU Option (Persisted in localStorage) -->
@@ -457,8 +459,26 @@ export class TerrainStatsOverlay {
       backendEl.textContent = stats.backendName;
     }
 
+    // Forced URL overrides badge (?tier=, ?renderer=, ?trainer=)
+    const ovEl = this.root.querySelector('#stat-overrides') as HTMLElement | null;
+    if (ovEl) {
+      if (stats.forcedOverridesLabel) {
+        ovEl.style.display = 'block';
+        ovEl.textContent = `FORCED: ${stats.forcedOverridesLabel}`;
+      } else {
+        ovEl.style.display = 'none';
+      }
+    }
+
     // Overall metrics & budgets
-    const tierBudget = stats.qualityTier === 'low' ? { dc: 120, tris: 150000 } : stats.qualityTier === 'medium' ? { dc: 250, tris: 400000 } : { dc: 500, tris: 900000 };
+    const tierBudget =
+      stats.qualityTier === 'ultra-low'
+        ? { dc: 80, tris: 90000 }
+        : stats.qualityTier === 'low'
+          ? { dc: 120, tris: 150000 }
+          : stats.qualityTier === 'medium'
+            ? { dc: 250, tris: 400000 }
+            : { dc: 500, tris: 900000 };
     this.drawCallsValEl.textContent = `${stats.drawCalls} / ${tierBudget.dc}`;
     this.drawCallsValEl.style.color = stats.drawCalls <= tierBudget.dc ? '#E8E4DA' : '#D9564A';
 

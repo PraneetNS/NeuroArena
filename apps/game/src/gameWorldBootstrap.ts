@@ -27,7 +27,8 @@ import {
   formatDeviceProfileOneLine,
   AdaptiveQuality,
   DeviceProfile,
-  AdaptiveQualityMode
+  AdaptiveQualityMode,
+  QUALITY_TIER_TABLE
 } from '@na/engine';
 import * as mlCore from '@na/ml-core';
 import { Tokenizer, Dataset, TinyGPT, PRESET_CORPORA } from '@na/ml-core';
@@ -1164,6 +1165,7 @@ export class NeuroArenaGame {
     this.closeWorkbench();
     this.closeAllModals();
     this.activeRuntime = runtime;
+    this.activeRuntime.setDeviceContext(this.activeTier, this.deviceProfile?.batterySaverHint ?? false);
     this.director.handleEvent({ type: 'training_started' });
 
     const modelNode = graph?.nodes?.find((n: any) => n.kind === 'model');
@@ -1669,17 +1671,24 @@ export class NeuroArenaGame {
 
   private renderLumenSubtitles(): void {
     const aqState = this.adaptiveQuality?.getState();
+    const curTier = aqState?.currentTier ?? this.activeTier;
+    const hwBackend = this.deviceProfile?.trainingBackend ?? 'webgpu';
+    const trainerOverride = mlCore.resolveTrainerOverride();
+    const effectiveBackend = mlCore.selectEffectiveTrainerBackend(hwBackend, trainerOverride);
+    const budget = mlCore.getTrainingBudget(effectiveBackend, curTier);
     this.lumenSubtitlesRoot.render(
       React.createElement(LumenSubtitles, {
         director: this.director,
         onOpenCodex: (entryId?: string) => this.toggleCodex(true, entryId as CodexConceptId),
         onExportTelemetry: () => this.director.getTelemetry().downloadTelemetryReport(),
         performanceSettings: {
-          currentTier: aqState?.currentTier ?? this.activeTier,
+          currentTier: curTier,
           overrideMode: aqState?.mode ?? 'auto',
           recommendedTier: this.deviceProfile?.recommendedTier ?? this.activeTier,
           showFpsCounter: this.showFpsCounter,
-          trainingBackend: this.deviceProfile?.trainingBackend ?? 'webgpu',
+          trainingBackend: effectiveBackend,
+          trainerOverride,
+          estimatedRunSec: budget.estimatedRunSec,
           onChangeOverride: (mode: AdaptiveQualityMode) => {
             if (this.adaptiveQuality) {
               this.adaptiveQuality.setMode(mode);
@@ -1688,7 +1697,12 @@ export class NeuroArenaGame {
               this.activeTier = mode;
               this.world.setQualityTier(mode);
             }
+            this.activeRuntime?.setDeviceContext(this.activeTier, this.deviceProfile?.batterySaverHint ?? false);
             this.statsOverlay?.selectTier(mode);
+            this.renderLumenSubtitles();
+          },
+          onChangeTrainerOverride: (mode: 'auto' | 'webgpu' | 'cpu') => {
+            mlCore.setTrainerOverride(mode);
             this.renderLumenSubtitles();
           },
           onToggleFpsCounter: (show: boolean) => {
@@ -1948,6 +1962,11 @@ export class NeuroArenaGame {
     const frameMs = dt * 1000;
     if (this.adaptiveQuality) {
       this.adaptiveQuality.update(dt, frameMs);
+      if (this.activeRuntime?.isRunning() && (this.activeTier === 'ultra-low' || this.deviceProfile?.batterySaverHint)) {
+        const aqNow = this.adaptiveQuality.getState();
+        const fpsFloor = QUALITY_TIER_TABLE[this.activeTier].targetFps * 0.75;
+        this.activeRuntime.setFpsFloorPaused(aqNow.rollingFps > 0 && aqNow.rollingFps < fpsFloor);
+      }
     } else if (this.qualityGovernor?.isActive()) {
       this.qualityGovernor.update(dt, frameMs);
     }
@@ -1960,10 +1979,16 @@ export class NeuroArenaGame {
       const camPos = this.world.camera.position;
       const groundAlt = groundFn(camPos.x, camPos.z);
       const aq = this.adaptiveQuality?.getState();
+      const fo = this.deviceProfile?.forcedOverrides;
+      const ovParts: string[] = [];
+      if (fo?.tier) ovParts.push(`tier=${fo.tier}`);
+      if (fo?.renderer) ovParts.push(`renderer=${fo.renderer}`);
+      if (fo?.trainer) ovParts.push(`trainer=${fo.trainer}`);
       this.statsOverlay.update({
         ...fullStats,
         cameraPos: { x: camPos.x, y: camPos.y, z: camPos.z },
         groundHeight: groundAlt,
+        forcedOverridesLabel: ovParts.length > 0 ? ovParts.join(' · ') : undefined,
         governorStatus: aq
           ? `Quality: ${aq.currentTier.toUpperCase()} (${aq.mode === 'auto' ? 'Auto' : 'Manual'} · p50 ${aq.rollingP50Ms}ms)`
           : this.qualityGovernor?.isActive()
