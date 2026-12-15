@@ -33,6 +33,11 @@ export * from './camp/slate.js';
 export * from './camp/scroll.js';
 export * from './camp/mentorsNotes.js';
 
+// Hardware Capability Layer, Quality Tiers & Adaptive Quality
+export * from './capability/qualityTiers.js';
+export * from './capability/deviceProfile.js';
+export * from './capability/adaptiveQuality.js';
+
 // Benchmark Harness & Quality Governor
 export * from './benchmark/benchmarkHarness.js';
 export * from './governor/qualityGovernor.js';

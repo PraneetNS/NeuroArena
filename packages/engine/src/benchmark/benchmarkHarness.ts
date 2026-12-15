@@ -218,8 +218,9 @@ export class BenchmarkHarness {
     this.isAborted = false;
     this.wasPageHidden = typeof document !== 'undefined' ? document.hidden : false;
 
-    const tiersToRun: QualityTier[] = tier === 'all' ? ['high', 'medium', 'low'] : [tier];
+    const tiersToRun: QualityTier[] = tier === 'all' ? ['high', 'medium', 'low', 'ultra-low'] : [tier];
     const reports: Record<QualityTier, BenchmarkRunReport | null> = {
+      'ultra-low': null,
       low: null,
       medium: null,
       high: null

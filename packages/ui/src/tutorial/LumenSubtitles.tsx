@@ -1,10 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { TutorialDirector, TutorialState } from '@na/game-core';
 
+export type PerformanceQualityTier = 'ultra-low' | 'low' | 'medium' | 'high';
+export type PerformanceOverrideMode = 'auto' | PerformanceQualityTier;
+
+export interface PerformanceSettingsProps {
+  currentTier: PerformanceQualityTier;
+  overrideMode: PerformanceOverrideMode;
+  recommendedTier: PerformanceQualityTier;
+  showFpsCounter: boolean;
+  trainingBackend: 'webgpu' | 'cpu-wasm' | 'none';
+  onChangeOverride: (mode: PerformanceOverrideMode) => void;
+  onToggleFpsCounter: (show: boolean) => void;
+}
+
 export interface LumenSubtitlesProps {
   director: TutorialDirector;
   onOpenCodex?: (entryId?: string) => void;
   onExportTelemetry?: () => void;
+  performanceSettings?: PerformanceSettingsProps;
 }
 
 const MOOD_GLOW: Record<string, { border: string; glow: string; badge: string }> = {
@@ -33,7 +47,8 @@ const MOOD_GLOW: Record<string, { border: string; glow: string; badge: string }>
 export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({
   director,
   onOpenCodex,
-  onExportTelemetry
+  onExportTelemetry,
+  performanceSettings
 }) => {
   const [state, setState] = useState<TutorialState>(director.getState());
   const [showSettings, setShowSettings] = useState(false);
@@ -343,6 +358,80 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({
                 Replay Tutorial
               </button>
             </div>
+
+            {/* Performance Settings Section */}
+            {performanceSettings && (
+              <div
+                data-testid="settings-performance-section"
+                style={{
+                  width: '100%',
+                  marginTop: '6px',
+                  paddingTop: '8px',
+                  borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px'
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ color: 'var(--na-accent-cool, #4FB3A9)', fontFamily: 'var(--na-font-mono, monospace)', fontWeight: 600 }}>
+                      Performance:
+                    </span>
+                    <span style={{ fontFamily: 'var(--na-font-mono, monospace)', fontSize: '11px', color: '#e2e8f0' }}>
+                      Active {performanceSettings.currentTier.toUpperCase()} ({performanceSettings.overrideMode === 'auto' ? `Auto · rec ${performanceSettings.recommendedTier}` : 'Manual'})
+                    </span>
+                  </div>
+
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={performanceSettings.showFpsCounter}
+                      onChange={(e) => performanceSettings.onToggleFpsCounter(e.target.checked)}
+                    />
+                    Show FPS Counter
+                  </label>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  <span>Quality Override:</span>
+                  {(['auto', 'ultra-low', 'low', 'medium', 'high'] as const).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => performanceSettings.onChangeOverride(m)}
+                      style={{
+                        background: performanceSettings.overrideMode === m ? 'rgba(79, 179, 169, 0.22)' : 'rgba(255, 255, 255, 0.05)',
+                        border: performanceSettings.overrideMode === m ? '1px solid #4FB3A9' : '1px solid rgba(255, 255, 255, 0.1)',
+                        color: performanceSettings.overrideMode === m ? '#4FB3A9' : '#cbd5e1',
+                        borderRadius: '4px',
+                        padding: '2px 8px',
+                        fontSize: '11px',
+                        fontFamily: 'var(--na-font-mono, monospace)',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {m === 'auto' ? 'AUTO' : m.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+
+                {performanceSettings.trainingBackend !== 'webgpu' && (
+                  <div
+                    data-testid="settings-no-webgpu-banner"
+                    style={{
+                      background: 'rgba(232, 163, 61, 0.1)',
+                      border: '1px solid rgba(232, 163, 61, 0.35)',
+                      borderRadius: '4px',
+                      padding: '6px 8px',
+                      fontSize: '11px',
+                      color: '#E8A33D'
+                    }}
+                  >
+                    WebGPU is unavailable on this device (training backend: {performanceSettings.trainingBackend}). Exploration runs on WebGL2; slower CPU/WASM training is planned for a coming update.
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

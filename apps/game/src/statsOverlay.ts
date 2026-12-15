@@ -381,6 +381,14 @@ export class TerrainStatsOverlay {
     }
   }
 
+  public setVisible(visible: boolean): void {
+    this.root.style.display = visible ? 'flex' : 'none';
+  }
+
+  public isVisible(): boolean {
+    return this.root.style.display !== 'none';
+  }
+
   public selectTier(tier: QualityTier | 'auto'): void {
     const buttons = [
       { btn: this.btnAuto, t: 'auto' },
@@ -405,7 +413,8 @@ export class TerrainStatsOverlay {
 
     const budgetLabel = this.root.querySelector('#stat-budget-label');
     if (budgetLabel) {
-      if (tier === 'low') budgetLabel.textContent = 'Budget: 120 DC | 150k Tris | DPR 0.75';
+      if (tier === 'ultra-low') budgetLabel.textContent = 'Budget: 80 DC | 80k Tris | DPR 0.65 | 30 fps';
+      else if (tier === 'low') budgetLabel.textContent = 'Budget: 120 DC | 150k Tris | DPR 0.75';
       else if (tier === 'medium') budgetLabel.textContent = 'Budget: 250 DC | 400k Tris | DPR 1.0';
       else if (tier === 'high') budgetLabel.textContent = 'Budget: 500 DC | 900k Tris | DPR 1.0';
       else budgetLabel.textContent = 'Auto (Governor: DPR & Effects)';

@@ -14,6 +14,7 @@
 import * as THREE from 'three/webgpu';
 import { Player } from './player.js';
 import { TerrainManager, QualityTier } from './terrain/terrainManager.js';
+import { QUALITY_TIER_TABLE } from './capability/qualityTiers.js';
 import { loadTerrainTextures, createStarterTextures } from './terrain/textureLoader.js';
 import { FreeFlyCamera } from './camera/freeFlyCamera.js';
 import { EnvironmentManager, EnvironmentStats } from './environment/environmentManager.js';
@@ -104,12 +105,12 @@ export class World {
     fallbackTriggered: boolean;
     fallbackReason: string | null;
   } = {
-    uncapturedErrors: [],
-    probeMeanLum: null,
-    probeStd: null,
-    fallbackTriggered: false,
-    fallbackReason: null
-  };
+      uncapturedErrors: [],
+      probeMeanLum: null,
+      probeStd: null,
+      fallbackTriggered: false,
+      fallbackReason: null
+    };
 
   constructor(container: HTMLElement, options?: WorldOptions) {
     this.container = container;
@@ -158,11 +159,12 @@ export class World {
       return origGetContext(contextId, contextAttributes);
     };
 
+    const hasNavigatorGpu = typeof navigator !== 'undefined' && Boolean((navigator as any).gpu);
     this.renderer = new THREE.WebGPURenderer({
       canvas,
       antialias: true,
       alpha: false,
-      forceWebGL: this.rendererBackendPref === 'webgl',
+      forceWebGL: this.rendererBackendPref === 'webgl' || !hasNavigatorGpu,
       powerPreference: targetPowerPreference
     });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
@@ -270,7 +272,7 @@ export class World {
 
   private async reinitAsWebGL2(): Promise<void> {
     const oldCanvas = this.renderer.domElement;
-    try { this.renderer.dispose(); } catch {}
+    try { this.renderer.dispose(); } catch { }
     if (oldCanvas.parentElement) oldCanvas.parentElement.removeChild(oldCanvas);
 
     const newCanvas = document.createElement('canvas');
@@ -450,25 +452,25 @@ export class World {
   }
 
   public setQualityTier(tier: QualityTier): void {
-    if (tier === 'low') {
-      this.renderer.setPixelRatio(0.75);
-    } else if (tier === 'medium') {
-      this.renderer.setPixelRatio(1.0);
-    } else {
-      this.renderer.setPixelRatio(Math.min(typeof window !== 'undefined' ? window.devicePixelRatio : 1.0, 1.5));
-    }
+    const spec = QUALITY_TIER_TABLE[tier];
+    const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1.0;
+    const targetDpr = Math.max(spec.dprMin, Math.min(nativeDpr * spec.renderScale, spec.dprCap));
+    this.renderer.setPixelRatio(targetDpr);
     this.onResize();
 
-    this.sunLight.castShadow = tier !== 'low';
+    this.sunLight.castShadow = spec.shadowQuality === 'cascaded';
+    this.renderer.shadowMap.enabled = spec.shadowQuality === 'cascaded';
     if (this.terrain) {
       this.terrain.setQualityTier(tier);
       const config = this.terrain.getQualityConfig();
 
-      this.sunLight.shadow.mapSize.width = config.shadowResolution;
-      this.sunLight.shadow.mapSize.height = config.shadowResolution;
-      if (this.sunLight.shadow.map) {
-        this.sunLight.shadow.map.dispose();
-        this.sunLight.shadow.map = null as any;
+      if (spec.shadowQuality === 'cascaded' && config.shadowResolution > 0) {
+        this.sunLight.shadow.mapSize.width = config.shadowResolution;
+        this.sunLight.shadow.mapSize.height = config.shadowResolution;
+        if (this.sunLight.shadow.map) {
+          this.sunLight.shadow.map.dispose();
+          this.sunLight.shadow.map = null as any;
+        }
       }
     }
 
@@ -635,49 +637,49 @@ export class World {
     const terrainStats = this.terrain
       ? this.terrain.getStats(this.camera)
       : {
-          activeChunks: 0,
-          visibleChunks: 0,
-          totalTriangles: 0,
-          estimatedMemoryMB: 0,
-          drawCalls: 0,
-          qualityTier: 'high' as QualityTier
-        };
+        activeChunks: 0,
+        visibleChunks: 0,
+        totalTriangles: 0,
+        estimatedMemoryMB: 0,
+        drawCalls: 0,
+        qualityTier: 'high' as QualityTier
+      };
 
     const envStats = this.environment
       ? this.environment.getStats(
-          terrainStats.totalTriangles,
-          terrainStats.drawCalls,
-          this.currentFPS
-        )
+        terrainStats.totalTriangles,
+        terrainStats.drawCalls,
+        this.currentFPS
+      )
       : {
-          fps: this.currentFPS,
-          qualityTier: 'high' as QualityTier,
-          drawCalls: terrainStats.drawCalls,
-          totalTriangles: terrainStats.totalTriangles,
-          gpuMemoryMB: terrainStats.estimatedMemoryMB,
-          timeOfDayHours: 12.0,
-          isGoldenHour: false,
-          terrainTris: terrainStats.totalTriangles,
-          terrainDrawCalls: terrainStats.drawCalls,
-          grassBlades: 0,
-          grassTris: 0,
-          grassDrawCalls: 0,
-          foliageInstances: 0,
-          foliageTris: 0,
-          foliageDrawCalls: 0,
-          waterTris: 0,
-          waterDrawCalls: 0,
-          activePostPasses: 0
-        };
+        fps: this.currentFPS,
+        qualityTier: 'high' as QualityTier,
+        drawCalls: terrainStats.drawCalls,
+        totalTriangles: terrainStats.totalTriangles,
+        gpuMemoryMB: terrainStats.estimatedMemoryMB,
+        timeOfDayHours: 12.0,
+        isGoldenHour: false,
+        terrainTris: terrainStats.totalTriangles,
+        terrainDrawCalls: terrainStats.drawCalls,
+        grassBlades: 0,
+        grassTris: 0,
+        grassDrawCalls: 0,
+        foliageInstances: 0,
+        foliageTris: 0,
+        foliageDrawCalls: 0,
+        waterTris: 0,
+        waterDrawCalls: 0,
+        activePostPasses: 0
+      };
 
     const effectiveDrawCalls =
       realRendererCalls > 0
         ? realRendererCalls
         : terrainStats.drawCalls +
-          envStats.grassDrawCalls +
-          envStats.foliageDrawCalls +
-          envStats.waterDrawCalls +
-          1;
+        envStats.grassDrawCalls +
+        envStats.foliageDrawCalls +
+        envStats.waterDrawCalls +
+        1;
 
     return {
       ...envStats,

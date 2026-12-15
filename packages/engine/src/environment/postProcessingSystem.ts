@@ -12,6 +12,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
 import {
   pass,
   float,
@@ -164,23 +165,12 @@ export class PostProcessingSystem {
     }
   }
 
-  public setQuality(tier: 'low' | 'medium' | 'high'): void {
-    if (tier === 'low') {
-      this.config.enableBloom = false;
-      this.config.enableGTAO = false;
-      this.config.enableDepthOfField = false;
-      this.config.enableAntialiasing = false;
-    } else if (tier === 'medium') {
-      this.config.enableBloom = true;
-      this.config.enableGTAO = false;
-      this.config.enableDepthOfField = false;
-      this.config.enableAntialiasing = true;
-    } else {
-      this.config.enableBloom = true;
-      this.config.enableGTAO = true;
-      this.config.enableDepthOfField = true;
-      this.config.enableAntialiasing = true;
-    }
+  public setQuality(tier: QualityTier): void {
+    const pp = QUALITY_TIER_TABLE[tier].postProcessing;
+    this.config.enableBloom = pp.bloom;
+    this.config.enableGTAO = pp.gtao;
+    this.config.enableDepthOfField = pp.depthOfField;
+    this.config.enableAntialiasing = pp.antialiasing;
     this.initPipeline();
   }
 

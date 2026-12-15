@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
 import { uniform, vec4, float, Fn, length, clamp, uv } from 'three/tsl';
 import { TimeOfDayState } from './timeOfDay.js';
 
@@ -190,16 +191,9 @@ export class FogSystem {
     }
   }
 
-  public setQuality(tier: 'low' | 'medium' | 'high'): void {
-    if (tier === 'low') {
-      this.enableLightShafts = false;
-      this.motePoints.visible = false;
-    } else if (tier === 'medium') {
-      this.enableLightShafts = true;
-      this.motePoints.visible = true;
-    } else {
-      this.enableLightShafts = true;
-      this.motePoints.visible = true;
-    }
+  public setQuality(tier: QualityTier): void {
+    const spec = QUALITY_TIER_TABLE[tier];
+    this.enableLightShafts = spec.lightShafts;
+    this.motePoints.visible = spec.lightShafts;
   }
 }

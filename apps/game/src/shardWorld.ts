@@ -389,10 +389,9 @@ export class ShardWorld {
       }
     }
     this.fullCorpusVerified = true;
-    for (const [regionId, mesh] of this.regionMeshes.entries()) {
-      mesh.visible = true;
-      const gMesh = this.regionGlyphMeshes.get(regionId);
-      if (gMesh) gMesh.visible = true;
+    for (const entry of this.regionMeshes.values()) {
+      entry.instancedMesh.visible = true;
+      if (entry.glyphMesh) entry.glyphMesh.visible = true;
     }
     this.scanCache.clear();
     this.scanCacheFingerprint = '';

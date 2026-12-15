@@ -8,6 +8,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
 import { TimeOfDayState } from './timeOfDay.js';
 
 export class AtmosphereParticles {
@@ -95,15 +96,13 @@ export class AtmosphereParticles {
     posAttr.needsUpdate = true;
   }
 
-  public setQuality(tier: 'low' | 'medium' | 'high'): void {
-    if (tier === 'low') {
+  public setQuality(tier: QualityTier): void {
+    const count = QUALITY_TIER_TABLE[tier].atmosphereParticles;
+    if (count <= 0) {
       this.group.visible = false;
-    } else if (tier === 'medium') {
-      this.group.visible = true;
-      this.points.geometry.setDrawRange(0, 500);
     } else {
       this.group.visible = true;
-      this.points.geometry.setDrawRange(0, 1200);
+      this.points.geometry.setDrawRange(0, count);
     }
   }
 }

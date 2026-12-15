@@ -9,7 +9,8 @@ import { createTerrainMaterial, TerrainTextures } from './terrainMaterial.js';
 import { buildChunkMesh, ChunkBuildRequest, ChunkBuildResponse } from './terrainWorker.js';
 import { getTerrainHeight, getTerrainNormal, getTerrainSlope } from './noise.js';
 
-export type QualityTier = 'low' | 'medium' | 'high';
+import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
+export type { QualityTier } from '../capability/qualityTiers.js';
 
 export interface QualityConfig {
   drawDistance: number;
@@ -19,28 +20,22 @@ export interface QualityConfig {
   maxChunksPerFrame: number;
 }
 
+const toTerrainConfig = (tier: QualityTier): QualityConfig => {
+  const s = QUALITY_TIER_TABLE[tier];
+  return {
+    drawDistance: s.drawDistance,
+    lod0Distance: s.terrainLod0Distance,
+    lod1Distance: s.terrainLod1Distance,
+    shadowResolution: s.shadowResolution,
+    maxChunksPerFrame: s.maxChunksPerFrame
+  };
+};
+
 export const QUALITY_PRESETS: Record<QualityTier, QualityConfig> = {
-  low: {
-    drawDistance: 160,
-    lod0Distance: 48,
-    lod1Distance: 96,
-    shadowResolution: 512,
-    maxChunksPerFrame: 3
-  },
-  medium: {
-    drawDistance: 440,
-    lod0Distance: 96,
-    lod1Distance: 200,
-    shadowResolution: 1024,
-    maxChunksPerFrame: 5
-  },
-  high: {
-    drawDistance: 820,
-    lod0Distance: 140,
-    lod1Distance: 320,
-    shadowResolution: 2048,
-    maxChunksPerFrame: 8
-  }
+  'ultra-low': toTerrainConfig('ultra-low'),
+  low: toTerrainConfig('low'),
+  medium: toTerrainConfig('medium'),
+  high: toTerrainConfig('high')
 };
 
 export interface TerrainStats {

@@ -22,7 +22,12 @@ import {
   FpsTargetSetting,
   getTerrainHeight,
   BenchmarkHarness,
-  QualityGovernor
+  QualityGovernor,
+  detectDeviceProfile,
+  formatDeviceProfileOneLine,
+  AdaptiveQuality,
+  DeviceProfile,
+  AdaptiveQualityMode
 } from '@na/engine';
 import * as mlCore from '@na/ml-core';
 import { Tokenizer, Dataset, TinyGPT, PRESET_CORPORA } from '@na/ml-core';
@@ -208,7 +213,10 @@ export class NeuroArenaGame {
   private isBenchmarkOpen = false;
   private benchmarkHarness: BenchmarkHarness | null = null;
   private qualityGovernor: QualityGovernor | null = null;
+  private deviceProfile: DeviceProfile | null = null;
+  private adaptiveQuality: AdaptiveQuality | null = null;
   private activeTier: QualityTier = 'high';
+  private showFpsCounter = true;
 
   private characterDevContainer: HTMLElement | null = null;
   private characterDevRoot: ReactDOM.Root | null = null;
@@ -315,13 +323,17 @@ export class NeuroArenaGame {
 
     this.statsOverlay = new TerrainStatsOverlay(this.uiContainer, {
       onQualityChange: (tier: QualityTier | 'auto') => {
-        if (tier === 'auto') {
+        if (this.adaptiveQuality) {
+          this.adaptiveQuality.setMode(tier);
+          this.activeTier = this.adaptiveQuality.getCurrentTier();
+        } else if (tier === 'auto') {
           this.qualityGovernor?.enable();
         } else {
           this.qualityGovernor?.disable();
           this.activeTier = tier;
           this.world.setQualityTier(tier);
         }
+        this.renderLumenSubtitles();
         this.renderDebugPanel();
       },
       onToggleFreeFly: () => {
@@ -502,8 +514,35 @@ export class NeuroArenaGame {
 
   private async initGame(): Promise<void> {
     try {
+      // 1. Run startup DeviceProfile detection + cached GPU micro-benchmark before heavy terrain load
+      const profile = await detectDeviceProfile();
+      this.deviceProfile = profile;
+      (window as any).__deviceProfile = profile;
+
+      if (profile.prefersReducedMotion) {
+        this.director.setAccessibilitySettings({ reducedMotion: true });
+      }
+
+      // Restore FPS counter visibility preference
+      try {
+        const savedFps = localStorage.getItem('na_show_fps_v1');
+        if (savedFps !== null) this.showFpsCounter = savedFps !== 'false';
+      } catch {}
+      this.statsOverlay?.setVisible(this.showFpsCounter);
+
+      this.adaptiveQuality = new AdaptiveQuality(profile.recommendedTier, (nextTier) => {
+        this.activeTier = nextTier;
+        this.world.setQualityTier(nextTier);
+        this.statsOverlay?.selectTier(this.adaptiveQuality?.getMode() ?? nextTier);
+        this.renderLumenSubtitles();
+      });
+      this.activeTier = this.adaptiveQuality.getCurrentTier();
+      console.info(formatDeviceProfileOneLine(profile, this.activeTier));
+
       await this.world.init();
-      await this.world.loadTerrain('high');
+      await this.world.loadTerrain(this.activeTier);
+      this.statsOverlay?.selectTier(this.adaptiveQuality.getMode());
+      this.renderLumenSubtitles();
 
       // Snap entities to terrain elevation
       this.groundEntitiesOnTerrain();
@@ -1629,11 +1668,36 @@ export class NeuroArenaGame {
   }
 
   private renderLumenSubtitles(): void {
+    const aqState = this.adaptiveQuality?.getState();
     this.lumenSubtitlesRoot.render(
       React.createElement(LumenSubtitles, {
         director: this.director,
         onOpenCodex: (entryId?: string) => this.toggleCodex(true, entryId as CodexConceptId),
-        onExportTelemetry: () => this.director.getTelemetry().downloadTelemetryReport()
+        onExportTelemetry: () => this.director.getTelemetry().downloadTelemetryReport(),
+        performanceSettings: {
+          currentTier: aqState?.currentTier ?? this.activeTier,
+          overrideMode: aqState?.mode ?? 'auto',
+          recommendedTier: this.deviceProfile?.recommendedTier ?? this.activeTier,
+          showFpsCounter: this.showFpsCounter,
+          trainingBackend: this.deviceProfile?.trainingBackend ?? 'webgpu',
+          onChangeOverride: (mode: AdaptiveQualityMode) => {
+            if (this.adaptiveQuality) {
+              this.adaptiveQuality.setMode(mode);
+              this.activeTier = this.adaptiveQuality.getCurrentTier();
+            } else if (mode !== 'auto') {
+              this.activeTier = mode;
+              this.world.setQualityTier(mode);
+            }
+            this.statsOverlay?.selectTier(mode);
+            this.renderLumenSubtitles();
+          },
+          onToggleFpsCounter: (show: boolean) => {
+            this.showFpsCounter = show;
+            try { localStorage.setItem('na_show_fps_v1', String(show)); } catch {}
+            this.statsOverlay?.setVisible(show);
+            this.renderLumenSubtitles();
+          }
+        }
       })
     );
   }
@@ -1881,8 +1945,10 @@ export class NeuroArenaGame {
     }
 
     // 5. Update World environment, streamed chunks, and render
-    if (this.qualityGovernor?.isActive()) {
-      const frameMs = dt * 1000;
+    const frameMs = dt * 1000;
+    if (this.adaptiveQuality) {
+      this.adaptiveQuality.update(dt, frameMs);
+    } else if (this.qualityGovernor?.isActive()) {
       this.qualityGovernor.update(dt, frameMs);
     }
     this.world.update(dt, this.player.position);
@@ -1893,13 +1959,16 @@ export class NeuroArenaGame {
       const fullStats = this.world.getFullStats();
       const camPos = this.world.camera.position;
       const groundAlt = groundFn(camPos.x, camPos.z);
+      const aq = this.adaptiveQuality?.getState();
       this.statsOverlay.update({
         ...fullStats,
         cameraPos: { x: camPos.x, y: camPos.y, z: camPos.z },
         groundHeight: groundAlt,
-        governorStatus: this.qualityGovernor?.isActive()
-          ? this.qualityGovernor.getStatusString()
-          : `Quality: ${this.activeTier.toUpperCase()} (Manual)`
+        governorStatus: aq
+          ? `Quality: ${aq.currentTier.toUpperCase()} (${aq.mode === 'auto' ? 'Auto' : 'Manual'} · p50 ${aq.rollingP50Ms}ms)`
+          : this.qualityGovernor?.isActive()
+            ? this.qualityGovernor.getStatusString()
+            : `Quality: ${this.activeTier.toUpperCase()} (Manual)`
       });
     }
 

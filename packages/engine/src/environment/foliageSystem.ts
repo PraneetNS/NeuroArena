@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
 import { getTerrainHeight, getTerrainSlope } from '../terrain/noise.js';
 
 export interface FoliageObject {
@@ -493,23 +494,12 @@ export class FoliageSystem {
     this.pineMesh.rotation.z = swayZ * 0.6;
   }
 
-  public setQuality(tier: 'low' | 'medium' | 'high'): void {
-    if (tier === 'low') {
-      this.pineMesh.count = Math.min(300, this.allObjects.length);
-      this.oakMesh.count = Math.min(300, this.allObjects.length);
-      this.rockMesh.count = Math.min(350, this.allObjects.length);
-      this.billboardMesh.count = 1000;
-    } else if (tier === 'medium') {
-      this.pineMesh.count = 900;
-      this.oakMesh.count = 900;
-      this.rockMesh.count = 1100;
-      this.billboardMesh.count = 2500;
-    } else {
-      this.pineMesh.count = 2000;
-      this.oakMesh.count = 2000;
-      this.rockMesh.count = 2400;
-      this.billboardMesh.count = 5000;
-    }
+  public setQuality(tier: QualityTier): void {
+    const spec = QUALITY_TIER_TABLE[tier];
+    this.pineMesh.count = Math.min(spec.foliageTreeCount, this.allObjects.length);
+    this.oakMesh.count = Math.min(spec.foliageTreeCount, this.allObjects.length);
+    this.rockMesh.count = Math.min(spec.foliageRockCount, this.allObjects.length);
+    this.billboardMesh.count = spec.foliageBillboardCount;
 
     this.pineMesh.instanceMatrix.needsUpdate = true;
     this.oakMesh.instanceMatrix.needsUpdate = true;

@@ -54,7 +54,7 @@ NeuroArena/
 
 - **Model Architectures (`bpe1024-v2`, $T = 128$, tied embeddings)**:
   - **Scout**: 3-layer, 3-head transformer ($d_{\text{model}} = 96, d_{\text{ff}} = 384$, **446,304 parameters**) for rapid Workbench iteration and Beat 5 Camp runs.
-  - **Preset S (Shipped Elder-H)**: 4-layer, 4-head transformer ($d_{\text{model}} = 128, d_{\text{ff}} = 512$, **940,800 parameters**) trained for 12,000 steps on the canonical Shakespeare TRAIN split (`shakespeare-4play-v2`, **0.0000% 32-gram overlap** with General VAL; General VAL loss **3.1598 nats/tok** / 1.3675 nats/char / PPL **23.57**).
+  - **Preset S (Shipped Elder-H)**: 4-layer, 4-head transformer ($d_{\text{model}} = 128, d_{\text{ff}} = 512$, **940,800 parameters**) trained for 12,000 steps on the canonical **40-work** Shakespeare TRAIN split (`shakespeare-4play-v2`, **0.0000% 32-gram overlap** with General VAL; General VAL loss **3.1598 nats/tok** / **1.3673 nats/char** / PPL **23.57**). *(Note: Elder-H trains on the 40-work TRAIN split; the open world `shakespeare-world-37works-v2` removes 3 whole plays from those 40 works to form the Sealed Test Set, leaving 37 works for player-harvested shards.)*
   - **Preset C / M**: Optional compact (119,424 params) and mid-tier (2,468,544 params) scaling presets.
 - **Canonical Splits & Anti-Leakage**:
   - **General VAL** (`val_tokens_215k.bin`, `214,980` tokens, SHA-256 `8e0580fd...`): *The Comedy of Errors*, *All's Well That Ends Well*, *Antony and Cleopatra*, *King John*.
@@ -70,7 +70,8 @@ NeuroArena/
 
 Powered by Three.js (`three/webgpu`) with Three Shading Language (TSL) shaders:
 
-- **Renderer Selector (`Auto / WebGPU / WebGL`)**: Configurable in the live stats overlay (`na_renderer_backend_v1` or `?renderer=webgpu|webgl|auto`) with automatic blank-frame and validation-error fallback to WebGL2. All 49 WebGPU shaders compile with **0 validation errors** (`maxFlowers = 1000` keeps uniform buffers within WebGPU's 65,536 B limit). ML training (`packages/ml-core`) always executes WGSL compute shaders directly on `navigator.gpu` regardless of the 3D backend.
+- **Hardware Capability & 4-Tier Quality System (`DeviceProfile` + `QualityTier` + `AdaptiveQuality`)**: Runs a startup `DeviceProfile` audit (WebGPU limits, WebGL2 limits, integrated GPU heuristics, CPU/RAM/touch/reduced-motion/battery hints, and a cached ~1.5 s GPU micro-benchmark stored in IndexedDB) to select one of four tiers (`ultra-low`, `low`, `medium`, `high`). `AdaptiveQuality` monitors a rolling frame-time window with hysteresis and respects user overrides (`Auto` or manual tier) from the in-game Performance settings. Exposes `TrainingBackend` (`webgpu | cpu-wasm | none`) and boots gracefully onto WebGL2 for full 3D exploration when WebGPU is unavailable.
+- **Renderer Selector (`Auto / WebGPU / WebGL`)**: Configurable in the live stats overlay (`na_renderer_backend_v1` or `?renderer=webgpu|webgl|auto`) with automatic blank-frame and validation-error fallback to WebGL2. All 49 WebGPU shaders compile with **0 validation errors** (`maxFlowers = 1000` keeps uniform buffers within WebGPU's 65,536 B limit). ML training (`packages/ml-core`) always executes WGSL compute shaders directly on `navigator.gpu` when available.
 - **Terrain & Biomes**: Infinite procedural chunked terrain (`TerrainManager` + Web Worker LODs), CPU height sampling, worn-path erosion overlays, and six distinct collection regions.
 - **Atmospheric Sky & Lighting**: 24-hour time-of-day cycle with ACES Filmic tone mapping (`exposure = 1.15`), golden-hour sunlight, dynamic cloud shadows, volumetric shafts, and per-biome LUTs.
 - **Character & Camp**: Skinned humanoid rig with smooth blend trees, Verlet scarf physics, hand-socketed lantern, two-bone analytical foot IK, and a dedicated Camp scene with a **30 fps adaptive governor** (`DPR 0.75–1.0`).
@@ -123,7 +124,7 @@ Powered by Three.js (`three/webgpu`) with Three Shading Language (TSL) shaders:
 | **100k** | 4.7220 | 4.5748 | 1.9796 | NOT MEASURED | — |
 | **174k (Camp)** | 4.5195 | 4.3125 | 1.8660 | 2.0070 (10-seed mean) | — |
 | **400k** | 4.3227 | 4.0398 | 1.7481 | NOT MEASURED | — |
-| **Full TRAIN (2.08M)** | 4.0180 | 3.5286 | 1.5269 | NOT MEASURED | **1.3675** (`3.1598` nats/tok) |
+| **Full TRAIN (2.08M)** | 4.0180 | 3.5286 | 1.5269 | NOT MEASURED | **1.3673** (`3.1598` nats/tok) |
 
 - **Observatory Head Analysis (Canonical Elder-H, 200 random VAL windows, $T = 128$)**: 6 of 16 heads pass the strict local-window threshold (`L0H2`, `L0H3`, `L2H0`, `L2H1`, `L2H3`, `L3H3`); within that group, `L0H2` and `L0H3` carry the **previous-token-leaning** badge ($\ge 0.30$ mean previous-token attention and $\ge 8\times$ causal chance).
 
@@ -171,6 +172,17 @@ pnpm results
 # Verify rolling SHA-256 log chains and live-reproduce 2 random Beat 5 runs (tolerance <= 0.03 nats)
 pnpm results --reproduce 2
 ```
+
+---
+
+## 🗺️ Roadmap
+
+- **Low-end compatibility**: Hardware capability profiling (`DeviceProfile`), `ultra-low` quality tier (baked lighting, no shadows, 30 fps target), and hysteresis-guarded `AdaptiveQuality` scaling for integrated GPUs and 8 GB laptops.
+- **WebGPU-less training fallback**: In-browser `cpu-wasm` training backend for devices where `TrainingBackend !== 'webgpu'`, keeping exploration and smaller-scale training playable everywhere.
+- **New regions**: Expanding beyond Region 1 (The Fen & Meadow of Verse) with new literary domains, corpus hazards, and architecture challenges.
+- **Characters and companions**: Expanded cast of scholars, deeper Lumen dialogue evolutions, and interactive companion drone abilities.
+- **Onboarding and polish**: Streamlined first-time user experience, accessibility presets, visual lookdev, and audio refinements.
+- **Save / export / PWA**: Versioned portable saves, checkpoint import/export, and offline-first Progressive Web App (PWA) installability.
 
 ---
 

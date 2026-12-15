@@ -550,6 +550,31 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
           )}
         </div>
 
+        {/* Friendly WebGPU-unavailable exploration notice */}
+        {!audit.webgpu && (
+          <div
+            data-testid="no-webgpu-friendly-notice"
+            style={{
+              backgroundColor: 'rgba(232, 163, 61, 0.1)',
+              border: '1px solid rgba(232, 163, 61, 0.45)',
+              borderRadius: 'var(--na-radius-md, 8px)',
+              padding: '12px 16px',
+              fontSize: '12px',
+              lineHeight: 1.5,
+              color: 'var(--na-text, #E8E4DA)'
+            }}
+          >
+            <strong style={{ color: 'var(--na-accent, #E8A33D)', fontFamily: 'var(--na-font-mono, monospace)' }}>
+              ✦ Exploration Mode Ready (WebGL2) — WebGPU Unavailable
+            </strong>
+            <div style={{ marginTop: '4px', color: 'var(--na-muted, #9AA3AE)' }}>
+              Your browser or GPU does not expose WebGPU yet, so NeuroArena will boot gracefully onto the WebGL2 renderer.
+              Open-world exploration, shard harvesting, the Vault, and The Loom work right now; in-browser Transformer training
+              will use a slower CPU/WASM fallback in a coming update.
+            </div>
+          </div>
+        )}
+
         {/* Primary Launch & Playtest Action Bar */}
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button

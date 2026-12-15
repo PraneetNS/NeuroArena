@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
 import {
   Fn,
   positionWorld,
@@ -155,8 +156,8 @@ export class WaterSystem {
     this.uWaterLevel.value = level;
   }
 
-  public setQuality(tier: 'low' | 'medium' | 'high'): void {
-    const segs = tier === 'low' ? 16 : tier === 'medium' ? 32 : 64;
+  public setQuality(tier: QualityTier): void {
+    const segs = QUALITY_TIER_TABLE[tier].waterSegments;
     if (segs === this.currentSegments) return;
     this.currentSegments = segs;
     if (this.mesh.geometry) {
