@@ -68,10 +68,28 @@ export class AdaptiveQuality {
       cooldownSec: config?.cooldownSec ?? 4.0
     };
 
-    const saved = this.loadSavedMode();
-    this.mode = saved;
-    this.currentTier = saved === 'auto' ? recommendedTier : saved;
-    this.lastReason = saved === 'auto' ? `Auto (${recommendedTier})` : `User override (${saved})`;
+    const urlTier = this.readUrlTierOverride();
+    if (urlTier) {
+      this.mode = urlTier;
+      this.currentTier = urlTier;
+      this.lastReason = `URL override (?tier=${urlTier})`;
+    } else {
+      const saved = this.loadSavedMode();
+      this.mode = saved;
+      this.currentTier = saved === 'auto' ? recommendedTier : saved;
+      this.lastReason = saved === 'auto' ? `Auto (${recommendedTier})` : `User override (${saved})`;
+    }
+  }
+
+  private readUrlTierOverride(): QualityTier | null {
+    if (typeof window === 'undefined' || !window.location?.search) return null;
+    try {
+      const raw = new URLSearchParams(window.location.search).get('tier');
+      if (raw === 'ultra-low' || raw === 'low' || raw === 'medium' || raw === 'high') {
+        return raw;
+      }
+    } catch {}
+    return null;
   }
 
   private loadSavedMode(): AdaptiveQualityMode {

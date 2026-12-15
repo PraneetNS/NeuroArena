@@ -59,6 +59,13 @@ export interface DeviceProfile {
   // Recommended startup tier
   recommendedTier: QualityTier;
   tierReason: string;
+
+  // Active URL query overrides (?tier=, ?renderer=, ?trainer=)
+  forcedOverrides?: {
+    tier: QualityTier | null;
+    renderer: 'auto' | 'webgpu' | 'webgl' | null;
+    trainer: 'auto' | 'webgpu' | 'cpu' | null;
+  };
 }
 
 const PROFILE_VERSION = 'na-profile-v1';
@@ -470,14 +477,33 @@ export async function detectDeviceProfile(options?: {
     } catch {}
   }
 
-  // 5. TrainingBackend capability flag
+  // 5. TrainingBackend capability flag + URL query overrides (?tier=, ?renderer=, ?trainer=)
+  let forcedTier: QualityTier | null = null;
+  let forcedRenderer: 'auto' | 'webgpu' | 'webgl' | null = null;
+  let forcedTrainer: 'auto' | 'webgpu' | 'cpu' | null = null;
+  if (typeof window !== 'undefined' && window.location?.search) {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      const t = qs.get('tier');
+      if (t === 'ultra-low' || t === 'low' || t === 'medium' || t === 'high') forcedTier = t;
+      const r = qs.get('renderer');
+      if (r === 'auto' || r === 'webgpu' || r === 'webgl') forcedRenderer = r;
+      const tr = qs.get('trainer');
+      if (tr === 'auto' || tr === 'webgpu' || tr === 'cpu') forcedTrainer = tr;
+    } catch {}
+  }
+
   const hasMinStorage = Boolean(
     webgpuLimits &&
       webgpuLimits.maxBufferSize >= 64 * 1024 * 1024 &&
       webgpuLimits.maxStorageBufferBindingSize >= 32 * 1024 * 1024
   );
   let trainingBackend: TrainingBackend;
-  if (webgpuAvailable && !webgpuIsFallback && hasMinStorage) {
+  if (forcedTrainer === 'cpu') {
+    trainingBackend = typeof WebAssembly !== 'undefined' ? 'cpu-wasm' : 'none';
+  } else if (forcedTrainer === 'webgpu' && webgpuAvailable) {
+    trainingBackend = 'webgpu';
+  } else if (webgpuAvailable && !webgpuIsFallback && hasMinStorage) {
     trainingBackend = 'webgpu';
   } else if (typeof WebAssembly !== 'undefined') {
     trainingBackend = 'cpu-wasm';
@@ -485,18 +511,20 @@ export async function detectDeviceProfile(options?: {
     trainingBackend = 'none';
   }
 
-  // 6. Deterministic startup QualityTier
-  const selection = selectQualityTier({
-    webgpuAvailable,
-    webgpuIsFallback,
-    webgl2Available,
-    webgl2MaxTextureSize,
-    isLikelyIntegratedGpu,
-    hardwareConcurrency,
-    deviceMemoryGB,
-    batterySaverHint,
-    benchmarkScore
-  });
+  // 6. Deterministic startup QualityTier (honoring ?tier= override)
+  const selection = forcedTier
+    ? { tier: forcedTier, reason: `Forced via ?tier=${forcedTier}` }
+    : selectQualityTier({
+        webgpuAvailable: forcedRenderer === 'webgl' ? false : webgpuAvailable,
+        webgpuIsFallback,
+        webgl2Available,
+        webgl2MaxTextureSize,
+        isLikelyIntegratedGpu,
+        hardwareConcurrency,
+        deviceMemoryGB,
+        batterySaverHint,
+        benchmarkScore
+      });
 
   return {
     profileVersion: PROFILE_VERSION,
@@ -524,7 +552,12 @@ export async function detectDeviceProfile(options?: {
     benchmarkDurationMs,
     trainingBackend,
     recommendedTier: selection.tier,
-    tierReason: selection.reason
+    tierReason: selection.reason,
+    forcedOverrides: {
+      tier: forcedTier,
+      renderer: forcedRenderer,
+      trainer: forcedTrainer
+    }
   };
 }
 
