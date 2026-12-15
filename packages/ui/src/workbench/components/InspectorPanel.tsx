@@ -1,5 +1,12 @@
 import React from 'react';
-import { BASELINES } from '@na/ml-core';
+import {
+  BASELINES,
+  getTrainingBudget,
+  MODEL_PRESETS,
+  ModelPresetId,
+  resolveTrainerOverride,
+  selectEffectiveTrainerBackend
+} from '@na/ml-core';
 import { formatLeakQuestSummary, LeakQuestState } from '@na/game-core';
 import { GraphNode as GraphNodeType, NodeKind, VerdictQuota, VerdictRecord } from '../types.js';
 import { Button } from '../../components/Button.js';
@@ -478,37 +485,83 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         )}
 
         {/* 4. MODEL INSPECTOR */}
-        {node.kind === 'model' && (
+        {node.kind === 'model' && (() => {
+          const hasWebGpu = typeof navigator !== 'undefined' && !!(navigator as any).gpu;
+          const effectiveBackend = selectEffectiveTrainerBackend(
+            hasWebGpu ? 'webgpu' : 'cpu-wasm',
+            resolveTrainerOverride()
+          );
+          const budget = getTrainingBudget(effectiveBackend, 'medium');
+          const presets: Array<ModelPresetId | 'Custom'> = ['Pebble', 'C', 'Scout', 'S', 'M', 'Custom'];
+          return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {effectiveBackend === 'cpu-wasm' && (
+              <div
+                style={{
+                  background: 'rgba(217, 160, 74, 0.12)',
+                  border: '1px solid rgba(217, 160, 74, 0.4)',
+                  borderRadius: '6px',
+                  padding: '8px 10px',
+                  fontSize: '11px',
+                  color: 'var(--na-text)',
+                  lineHeight: 1.45
+                }}
+              >
+                <div style={{ fontWeight: 600, color: '#D9A04A', marginBottom: '2px' }}>
+                  Compatibility Mode (CPU/WASM SIMD128)
+                </div>
+                <div>
+                  WebGPU is unavailable or overridden. Smaller presets (<strong>{budget.defaultPreset}</strong>) run in a background worker; estimated Beat-5 run: <strong>~{Math.round(budget.estimatedRunSec / 60)} min ({budget.estimatedRunSec}s)</strong>.
+                </div>
+              </div>
+            )}
             <div>
               <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '6px' }}>
                 ARCHITECTURE PRESET
               </div>
-              <div style={{ display: 'flex', gap: '4px' }}>
-                {(['Scout', 'C', 'S', 'M', 'Custom'] as const).map((p) => (
-                  <Button
-                    key={p}
-                    variant={data.preset === p ? 'primary' : 'secondary'}
-                    size="sm"
-                    style={{ flex: 1 }}
-                    onClick={() => {
-                      if (p === 'Scout') {
-                        update({ preset: 'Scout', dModel: 96, nLayers: 3, nHeads: 3, dFF: 384, contextLen: 128, paramCount: 446304, vramMb: 12 });
-                      } else if (p === 'C') {
-                        update({ preset: 'C', dModel: 64, nLayers: 2, nHeads: 2, dFF: 256, contextLen: 64, paramCount: 320000, vramMb: 8 });
-                      } else if (p === 'S') {
-                        update({ preset: 'S', dModel: 128, nLayers: 4, nHeads: 4, dFF: 512, contextLen: 128, paramCount: 1250000, vramMb: 24 });
-                      } else if (p === 'M') {
-                        update({ preset: 'M', dModel: 192, nLayers: 6, nHeads: 6, dFF: 768, contextLen: 256, paramCount: 3850000, vramMb: 68 });
-                      } else {
-                        update({ preset: 'Custom' });
-                      }
-                    }}
-                  >
-                    {p}
-                  </Button>
-                ))}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                {presets.map((p) => {
+                  const lockReason = p !== 'Custom' ? budget.lockedPresets[p] : undefined;
+                  const isLocked = Boolean(lockReason);
+                  return (
+                    <Button
+                      key={p}
+                      variant={data.preset === p ? 'primary' : 'secondary'}
+                      size="sm"
+                      disabled={isLocked}
+                      title={lockReason || (p !== 'Custom' ? MODEL_PRESETS[p].description : 'Custom dimensions')}
+                      style={{ flex: '1 1 30%', opacity: isLocked ? 0.45 : 1 }}
+                      onClick={() => {
+                        if (isLocked) return;
+                        if (p !== 'Custom') {
+                          const def = MODEL_PRESETS[p];
+                          update({
+                            preset: p,
+                            dModel: def.config.dModel,
+                            nLayers: def.config.nLayers,
+                            nHeads: def.config.nHeads,
+                            dFF: def.config.dFF,
+                            contextLen: def.config.contextLen,
+                            paramCount: def.params,
+                            vramMb: p === 'Pebble' ? 4 : p === 'C' ? 9 : p === 'Scout' ? 12 : p === 'S' ? 24 : 68
+                          });
+                        } else {
+                          update({ preset: 'Custom' });
+                        }
+                      }}
+                    >
+                      {isLocked ? `${p} 🔒` : p}
+                    </Button>
+                  );
+                })}
               </div>
+              {Object.keys(budget.lockedPresets).length > 0 && (
+                <div style={{ marginTop: '6px', fontSize: '10px', color: 'var(--na-muted)', lineHeight: 1.4 }}>
+                  {Object.entries(budget.lockedPresets).map(([k, reason]) => (
+                    <div key={k}>• <strong>{k}</strong>: {reason}</div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -629,7 +682,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* 5. TRAINER INSPECTOR */}
         {node.kind === 'trainer' && (
