@@ -8,6 +8,7 @@
     "dev:game": "pnpm --filter @na/game dev",
     "dev:bench": "pnpm --filter @na/bench dev",
     "build": "pnpm -r build",
+    "build:wasm": "node scripts/build-wasm-kernel.mjs",
     "typecheck": "pnpm -r exec tsc --noEmit",
     "verify": "tsx scripts/verify_reproduce.ts",
     "results": "tsx scripts/generate_results_ledger.ts",
@@ -23,6 +24,7 @@
     "prettier": "^3.5.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "wabt": "1.0.36"
   }
 }
