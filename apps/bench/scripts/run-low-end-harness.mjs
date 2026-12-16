@@ -127,6 +127,7 @@ async function launchFreshSession(url, throttleRate) {
   await waitForUrl(`http://127.0.0.1:${cdpPort}/json/version`);
   const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
   const pageTarget = targets.find(t => t.type === 'page');
+  console.error(`[DBG] Connected CDP port=${cdpPort} target=${pageTarget?.url}`);
   const cdp = await connectCdp(pageTarget.webSocketDebuggerUrl);
 
   await cdp.send('Page.enable');
@@ -147,14 +148,17 @@ async function launchFreshSession(url, throttleRate) {
   });
 
   const navT0 = Date.now();
-  const loadedPromise = new Promise((resolve) => {
-    let resolved = false;
-    const done = () => { if (!resolved) { resolved = true; resolve(); } };
-    cdp.on('Page.domContentEventFired', done);
-    setTimeout(done, 8000);
-  });
+  console.error(`[DBG] Navigating to ${url}`);
   await cdp.send('Page.navigate', { url });
-  await loadedPromise;
+  // Wait until window.location.href actually matches our target port (not about:blank)
+  for (let w = 0; w < 60; w++) {
+    await new Promise(r => setTimeout(r, 200));
+    try {
+      const check = await cdp.send('Runtime.evaluate', { expression: 'location.href', returnByValue: true });
+      if (check?.result?.value && String(check.result.value).includes(`localhost:${PORT}`)) break;
+    } catch {}
+  }
+  console.error(`[DBG] Navigated! Waiting for controllable game...`);
   await new Promise(r => setTimeout(r, 600));
 
   return {
@@ -164,6 +168,9 @@ async function launchFreshSession(url, throttleRate) {
     cleanup() {
       try { cdp.close(); } catch {}
       try { chrome.kill(); } catch {}
+      if (process.platform === 'win32' && chrome.pid) {
+        try { spawn('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+      }
       try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch {}
     }
   };
@@ -173,13 +180,14 @@ async function waitForControllableGame(cdp) {
   const expr = `
     (async () => {
       for (let i = 0; i < 240; i++) {
-        if (window.__game && window.__game.world && window.__game.shardWorld) return true;
+        if (window.__game && window.__game.world && window.__game.shardWorld) return 'ready';
         const btns = Array.from(document.querySelectorAll('button'));
-        const enterBtn = btns.find(b => /enter|start|play|continue|launch/i.test(b.textContent || ''));
-        if (enterBtn) enterBtn.click();
-        await new Promise(r => setTimeout(r, 200));
+        const enterBtn = btns.find(b => /enter|start|play|continue|launch|explore|begin|world/i.test(b.textContent || '')) || btns[0];
+        if (enterBtn && !enterBtn.disabled) enterBtn.click();
+        await new Promise(r => setTimeout(r, 250));
       }
-      throw new Error('Game did not reach controllable state');
+      const btnTexts = Array.from(document.querySelectorAll('button')).map(b => b.textContent?.trim());
+      throw new Error('Game did not reach controllable state; url=' + location.href + ' hasGame=' + Boolean(window.__game) + ' btns=' + JSON.stringify(btnTexts));
     })()
   `;
   const r = await cdp.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
