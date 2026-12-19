@@ -80,6 +80,10 @@ Powered by Three.js (`three/webgpu`) with Three Shading Language (TSL) shaders:
 
 ## 📊 Performance Benchmarks
 
+### Low-end laptop CPU-throttle emulation
+
+[Low-end performance report](docs/results/runs/low-end-report.md) records the active Chrome GPU, emulated CPU profiles, measured photo spots, startup and memory targets, and outstanding validation.
+
 ### Tier Budgets & Dual-Backend Uncapped PERF1 (RTX 3050 Laptop GPU, 1920×1080)
 *Source: [`docs/results/runs/logs/r1p/03-perf-both-backends.json`](docs/results/runs/logs/r1p/03-perf-both-backends.json) — Headed `Chrome/158.0.8127.109`, `--disable-gpu-vsync --disable-frame-rate-limit`, 5 s warm-up, `NVIDIA GeForce RTX 3050 Laptop GPU` (`0x25a2`). Budgets: Low $\le 120$ calls / $\le 150\text{k}$ tris; Medium $\le 250$ / $\le 400\text{k}$; High $\le 500$ / $\le 900\text{k}$. Earlier 4–13 FPS High-tier figures are **WebGPU backend, superseded**.*
 
