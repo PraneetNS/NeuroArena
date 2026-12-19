@@ -312,6 +312,7 @@ export class ShardWorld {
     if (!cached) {
       cached = scanShard(shard, vaultState, this.cachedVault3Grams);
       this.scanCache.set(shard.id, cached);
+      if (this.scanCache.size > 128) this.scanCache.delete(this.scanCache.keys().next().value!);
     }
     return cached;
   }
@@ -525,6 +526,8 @@ export class ShardWorld {
     const interactRadiusSq = INTERACTION_RADIUS * INTERACTION_RADIUS;
     const scanRadiusSq = SCAN_QUERY_RADIUS * SCAN_QUERY_RADIUS;
 
+    const frameVaultState = this.vault.getState();
+    const scanDeadline = performance.now() + 1.5;
     // 1. Spatial hash query for candidate interaction targets
     const nearbyShards = this.worldState.spatialGrid.queryRadius(
       playerPos.x,
@@ -539,7 +542,7 @@ export class ShardWorld {
     let minScanDistSq = Infinity;
 
     for (const shard of nearbyShards) {
-      if (this.vault.hasShard(shard.id)) continue;
+      if (!this.isShardHarvestable(shard) || this.vault.hasShard(shard.id)) continue;
 
       const dx = shard.position.x - playerPos.x;
       const dz = shard.position.z - playerPos.z;
@@ -562,7 +565,7 @@ export class ShardWorld {
     // Scan target: nearest interactive shard or nearest in scan radius
     const scanTarget = nearestInteractShard || nearestScanShard;
     if (this.isScanMode && scanTarget) {
-      this.currentScanResult = this.getCachedScan(scanTarget, this.vault.getState());
+      this.currentScanResult = this.getCachedScan(scanTarget, frameVaultState);
     } else {
       this.currentScanResult = null;
     }
@@ -584,7 +587,8 @@ export class ShardWorld {
     this.visibleInstancesCount = 0;
     this.culledInstancesCount = 0;
 
-    for (const [, data] of this.regionMeshes.entries()) {
+    for (const [regionId, data] of this.regionMeshes.entries()) {
+      if (!this.fullCorpusVerified && regionId !== 'meadow_of_verse') continue;
       const { instancedMesh, glyphMesh, shards, baseColor, shardVisible, glyphVisible, bounds } = data;
       const regDx = bounds.cx - playerPos.x;
       const regDz = bounds.cz - playerPos.z;
@@ -593,6 +597,8 @@ export class ShardWorld {
       // Whole-region spatial bounding rejection using precomputed cullDistSq
       if (regDistSq > bounds.cullDistSq) {
         this.culledInstancesCount += shards.length;
+        instancedMesh.visible = false;
+        glyphMesh.visible = false;
         if (!data.allCulled) {
           for (let i = 0; i < shards.length; i++) {
             if (shardVisible[i] !== 0) {
@@ -617,12 +623,14 @@ export class ShardWorld {
         continue;
       }
       data.allCulled = false;
+      instancedMesh.visible = true;
+      glyphMesh.visible = true;
 
       let meshNeedsUpdate = false;
       let colorNeedsUpdate = false;
       let glyphMeshNeedsUpdate = false;
       let glyphColorNeedsUpdate = false;
-      const currentVaultState = this.isScanMode ? this.vault.getState() : null;
+      const currentVaultState = this.isScanMode ? frameVaultState : null;
 
       for (let i = 0; i < shards.length; i++) {
         const shard = shards[i];
@@ -703,8 +711,8 @@ export class ShardWorld {
 
         const isTarget = shard === this.currentTargetShard;
 
-        if (distSq < 65 * 65) {
-          const scan = this.getCachedScan(shard, currentVaultState ?? this.vault.getState());
+        if (distSq < 65 * 65 && (isTarget || this.scanCache.has(shard.id) || performance.now() < scanDeadline)) {
+          const scan = this.getCachedScan(shard, frameVaultState);
           const sig = scan.signals;
 
           // 1. Jitter (OCR noise: low dictionary hit rate <= 0.978 or high nonAlphabeticRatio >= 0.262):
@@ -781,7 +789,7 @@ export class ShardWorld {
         }
 
         // Tint color if in Scan Mode
-        if (this.isScanMode && currentVaultState) {
+        if (this.isScanMode && currentVaultState && (isTarget || this.scanCache.has(shard.id) || performance.now() < scanDeadline)) {
           const scan = this.getCachedScan(shard, currentVaultState);
           const signalVal = scan.signals[this.activeSignalKey] || 0;
           const tintColor = this.getHeatmapColor(signalVal);

@@ -15,7 +15,7 @@ import { FoliageSystem, FoliageObject } from './foliageSystem.js';
 import { WaterSystem } from './waterSystem.js';
 import { PostProcessingSystem } from './postProcessingSystem.js';
 import { AtmosphereParticles } from './atmosphereParticles.js';
-import { QualityTier } from '../terrain/terrainManager.js';
+import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
 
 export interface EnvironmentFeatures {
   sky: boolean;
@@ -98,7 +98,8 @@ export class EnvironmentManager {
     camera: THREE.PerspectiveCamera,
     renderer: THREE.WebGPURenderer,
     sunLight: THREE.DirectionalLight,
-    hemiLight: THREE.HemisphereLight
+    hemiLight: THREE.HemisphereLight,
+    initialTier: QualityTier = 'high'
   ) {
     this.scene = scene;
     this.camera = camera;
@@ -117,7 +118,7 @@ export class EnvironmentManager {
     this.fog = new FogSystem(this.scene, this.camera);
 
     // 4. Initialize GPU Instanced Grass
-    this.grass = new GrassSystem({ maxBlades: 240000, radius: 120.0 });
+    this.grass = new GrassSystem({ maxBlades: QUALITY_TIER_TABLE.high.grassBlades }, initialTier);
     this.scene.add(this.grass.group);
 
     // 5. Initialize Low-Poly Foliage & Rocks
@@ -140,7 +141,7 @@ export class EnvironmentManager {
     );
 
     // Apply default quality settings
-    this.setQualityTier('high');
+    this.setQualityTier(initialTier);
   }
 
   public update(dt: number, elapsedTime: number, playerPos: THREE.Vector3): void {
@@ -242,7 +243,7 @@ export class EnvironmentManager {
   }
 
   public render(): void {
-    if (this.features.postProcessing && this.postProcessing.isSupported) {
+    if (this.features.postProcessing && this.postProcessing.isSupported && (this.currentQuality === 'medium' || this.currentQuality === 'high')) {
       this.postProcessing.render();
     } else {
       this.renderer.render(this.scene, this.camera);

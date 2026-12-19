@@ -47,20 +47,24 @@ export class GrassSystem {
 
   // Influencer positions: xyz = world pos, w = radius (up to 8 influencers)
   private influencers: THREE.Vector4[] = [];
-  private maxBlades = 240000;
-  private currentBladeCount = 240000;
+  private maxBlades = 100000;
+  private currentBladeCount = 100000;
+  private currentFlowerCount = 1000;
   private maxFlowers = 1000; // <= 1024 instances keeps WebGPU UniformBuffer <= 65,536 B limit
   private centerPosition = new THREE.Vector3(0, 0, 0);
 
-  constructor(config?: Partial<GrassConfig>) {
+  constructor(config?: Partial<GrassConfig>, initialTier: QualityTier = 'high') {
     this.config = {
-      maxBlades: config?.maxBlades ?? 240000,
+      maxBlades: config?.maxBlades ?? 100000,
       radius: config?.radius ?? 120.0,
       bladeHeight: config?.bladeHeight ?? 0.95,
       bladeWidth: config?.bladeWidth ?? 0.14
     };
     this.maxBlades = this.config.maxBlades;
-    this.currentBladeCount = this.maxBlades;
+    const spec = QUALITY_TIER_TABLE[initialTier];
+    this.currentBladeCount = Math.min(this.maxBlades, spec.grassBlades);
+    this.currentFlowerCount = spec.flowerInstances;
+    this.config.radius = spec.grassRadius;
 
     // Initialize 8 influencers
     for (let i = 0; i < 8; i++) {
@@ -148,15 +152,20 @@ export class GrassSystem {
     flowerGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(flowerColors, 3));
     this.group.add(this.flowerMesh);
 
-    // Initial scatter of grass blades
-    this.scatterBlades(new THREE.Vector3(0, 0, 0));
+    // Initial scatter is performed when the frame camera first updates.
+    this.mesh.count = 0;
+    this.flowerMesh.count = 0;
+    this.flowerMesh.visible = this.currentFlowerCount > 0;
   }
 
   /**
    * Scatters grass blades within a radius around the focal position,
    * checking slope and elevation rules against the terrain analytical noise.
    */
+  private scattered = false;
+
   public scatterBlades(center: THREE.Vector3): void {
+    this.scattered = true;
     this.centerPosition.copy(center);
     const radius = this.config.radius;
     const colorsAttr = this.mesh.geometry.getAttribute('aColor') as THREE.InstancedBufferAttribute;
@@ -223,14 +232,6 @@ export class GrassSystem {
       placed++;
     }
 
-    // Hide any unused instance slots
-    for (let i = placed; i < this.maxBlades; i++) {
-      this.dummy.position.set(0, -9999, 0);
-      this.dummy.scale.set(0, 0, 0);
-      this.dummy.updateMatrix();
-      this.mesh.setMatrixAt(i, this.dummy.matrix);
-    }
-
     this.mesh.count = placed;
     this.mesh.instanceMatrix.needsUpdate = true;
     colorsAttr.needsUpdate = true;
@@ -247,7 +248,7 @@ export class GrassSystem {
 
     let flowersPlaced = 0;
     const flowerRadius = radius * 0.75;
-    for (let f = 0; f < this.maxFlowers; f++) {
+    for (let f = 0; f < this.currentFlowerCount; f++) {
       const r = Math.sqrt(Math.random()) * flowerRadius;
       const theta = Math.random() * Math.PI * 2;
       const x = center.x + r * Math.cos(theta);
@@ -270,12 +271,6 @@ export class GrassSystem {
       }
     }
 
-    for (let i = flowersPlaced; i < this.maxFlowers; i++) {
-      this.dummy.position.set(0, -9999, 0);
-      this.dummy.scale.set(0, 0, 0);
-      this.dummy.updateMatrix();
-      this.flowerMesh.setMatrixAt(i, this.dummy.matrix);
-    }
     this.flowerMesh.count = flowersPlaced;
     this.flowerMesh.instanceMatrix.needsUpdate = true;
     flowerColorsAttr.needsUpdate = true;
@@ -295,7 +290,7 @@ export class GrassSystem {
     // Re-center grass patch if player moved more than 28m
     const dx = cameraPos.x - this.centerPosition.x;
     const dz = cameraPos.z - this.centerPosition.z;
-    if (dx * dx + dz * dz > 28 * 28) {
+    if (!this.scattered || dx * dx + dz * dz > 28 * 28) {
       this.scatterBlades(cameraPos);
     }
   }
@@ -315,13 +310,16 @@ export class GrassSystem {
 
   public setQuality(tier: QualityTier): void {
     const spec = QUALITY_TIER_TABLE[tier];
-    this.currentBladeCount = spec.grassBlades;
+    const count = Math.min(this.maxBlades, spec.grassBlades);
+    if (this.currentBladeCount === count && this.config.radius === spec.grassRadius && this.currentFlowerCount === spec.flowerInstances) return;
+    this.currentBladeCount = count;
+    this.currentFlowerCount = spec.flowerInstances;
     this.config.radius = spec.grassRadius;
     if (this.flowerMesh) {
-      this.flowerMesh.count = Math.min(this.maxFlowers, spec.flowerInstances);
+      this.flowerMesh.count = 0;
       this.flowerMesh.visible = spec.flowerInstances > 0;
     }
-    this.scatterBlades(this.centerPosition);
+    this.scattered = false;
   }
 
   public getStats(): { bladeCount: number; triangles: number; drawCalls: number } {

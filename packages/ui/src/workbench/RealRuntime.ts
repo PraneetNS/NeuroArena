@@ -99,6 +99,7 @@ export class RealRuntime implements WorkbenchRuntime {
   private cpuBestWeights: Float32Array | null = null;
   private cpuPaused = false;
   private cpuFpsFloorPaused = false;
+  private renderDutyCycleMs = 0;
   private cpuHiddenPaused = false;
   private cpuAborted = false;
   private visibilityListener: (() => void) | null = null;
@@ -653,6 +654,10 @@ export class RealRuntime implements WorkbenchRuntime {
     this.batterySaverHint = batterySaverHint;
   }
 
+  public setRenderDutyCycle(delayMs: number): void {
+    this.renderDutyCycleMs = delayMs;
+  }
+
   public setFpsFloorPaused(paused: boolean): void {
     this.cpuFpsFloorPaused = paused;
   }
@@ -815,6 +820,8 @@ export class RealRuntime implements WorkbenchRuntime {
       }
       if (this.cpuAborted) break;
 
+      if (this.renderDutyCycleMs > 0) await new Promise(resolve => setTimeout(resolve, this.renderDutyCycleMs));
+      if (this.cpuAborted) break;
       const b = dl.getBatch('train', B, T);
       const res = await this.cpuBackend.step({ inputs: b.inputs, targets: b.targets, batchSize: B, seqLen: T });
       this.currentStep = step;

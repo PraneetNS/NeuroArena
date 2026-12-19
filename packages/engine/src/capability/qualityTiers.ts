@@ -78,7 +78,7 @@ export const QUALITY_TIER_TABLE: Record<QualityTier, QualityTierSpec> = {
     renderScale: 0.65,
     dprMin: 0.6,
     dprCap: 0.75,
-    drawDistance: 120,
+    drawDistance: 96,
     terrainLod0Distance: 32,
     terrainLod1Distance: 72,
     maxChunksPerFrame: 2,
@@ -154,7 +154,7 @@ export const QUALITY_TIER_TABLE: Record<QualityTier, QualityTierSpec> = {
     renderScale: 1.0,
     dprMin: 0.85,
     dprCap: 1.0,
-    drawDistance: 440,
+    drawDistance: 360,
     terrainLod0Distance: 96,
     terrainLod1Distance: 200,
     maxChunksPerFrame: 5,
@@ -275,6 +275,11 @@ export function selectQualityTier(profile: TierSelectionInput): TierSelectionRes
   } else {
     tier = 'high';
     reason = `benchmark score ${profile.benchmarkScore} >= 720`;
+  }
+
+  if (profile.hardwareConcurrency <= 4 && QUALITY_TIER_ORDER.indexOf(tier) > QUALITY_TIER_ORDER.indexOf('low')) {
+    tier = 'low';
+    reason += '; capped to low for <=4 logical cores';
   }
 
   // Cap integrated GPUs and 8 GB laptops so they stay smooth out of the box

@@ -172,7 +172,7 @@ export class SkySystem {
       this.uZenithColor.value.setHex(0x1e3a8a); // Indigo sapphire zenith
       this.uHorizonColor.value.copy(state.fogColor); // Radiant golden amber
     } else if (state.isNight) {
-      this.uZenithColor.value.setHex(0x020617); // Obsidian zenith
+      this.uZenithColor.value.setHex(0x1b2e52); // Readable night gradient
       this.uHorizonColor.value.copy(state.fogColor); // Deep twilight navy
     } else {
       this.uZenithColor.value.setHex(0x1d4ed8); // Rich daytime blue

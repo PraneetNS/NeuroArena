@@ -234,11 +234,11 @@ async function runWebGPUMicroBench(device: GPUDevice): Promise<{ score: number; 
  * Runs a ~1.2–1.5 s WebGL2 fragment micro-benchmark (fixed procedural FBM workload on 512x512).
  * Returns a normalized 0..1000 score.
  */
-function runWebGL2MicroBench(): { score: number; durationMs: number } {
+async function runWebGL2MicroBench(powerPreference: GPUPowerPreference): Promise<{ score: number; durationMs: number }> {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
-  const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });
+  const gl = canvas.getContext('webgl2', { antialias: false, powerPreference });
   if (!gl) return { score: 60, durationMs: 0 };
 
   const vsSrc = `#version 300 es
@@ -290,16 +290,19 @@ function runWebGL2MicroBench(): { score: number; durationMs: number } {
 
   const targetMs = 1200;
   let frames = 0;
-  const t0 = performance.now();
-  while (performance.now() - t0 < targetMs) {
+  let activeMs = 0;
+  while (activeMs < targetMs) {
+    const start = performance.now();
     for (let k = 0; k < 4; k++) {
       gl.uniform1f(uSeed, frames * 0.01);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       frames++;
     }
     gl.finish();
+    activeMs += performance.now() - start;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
   }
-  const durationMs = Math.max(1, performance.now() - t0);
+  const durationMs = Math.max(1, activeMs);
   gl.deleteBuffer(buf);
   gl.deleteProgram(prog);
 
@@ -316,9 +319,12 @@ function runWebGL2MicroBench(): { score: number; durationMs: number } {
 export async function detectDeviceProfile(options?: {
   skipBenchmark?: boolean;
   forceRerunBenchmark?: boolean;
+  powerPreference?: GPUPowerPreference;
 }): Promise<DeviceProfile> {
   const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
   const win = typeof window !== 'undefined' ? window : null;
+  const powerPreference = options?.powerPreference ?? 'high-performance';
+  const forceWebGL = win ? new URLSearchParams(win.location.search).get('renderer') === 'webgl' : false;
 
   // 1. WebGPU probe
   let webgpuAvailable = false;
@@ -329,7 +335,7 @@ export async function detectDeviceProfile(options?: {
 
   if (nav?.gpu?.requestAdapter) {
     try {
-      const adapter: GPUAdapter | null = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      const adapter: GPUAdapter | null = await nav.gpu.requestAdapter({ powerPreference });
       if (adapter) {
         const info: any = (adapter as any).info || (await (adapter as any).requestAdapterInfo?.()) || {};
         webgpuAdapterInfo.vendor = info.vendor || '';
@@ -364,7 +370,7 @@ export async function detectDeviceProfile(options?: {
   if (typeof document !== 'undefined') {
     try {
       const c = document.createElement('canvas');
-      const gl = c.getContext('webgl2') as WebGL2RenderingContext | null;
+      const gl = c.getContext('webgl2', { powerPreference }) as WebGL2RenderingContext | null;
       if (gl) {
         webgl2Available = true;
         webgl2MaxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0;
@@ -413,26 +419,26 @@ export async function detectDeviceProfile(options?: {
   );
 
   const rendererId =
-    webgpuAdapterInfo.description ||
+    (forceWebGL ? webgl2Renderer : webgpuAdapterInfo.description) ||
     webgl2Renderer ||
     `${webgpuAdapterInfo.vendor}-${webgpuAdapterInfo.device}` ||
     'unknown-gpu';
-  const rendererKey = `${rendererId}::${PROFILE_VERSION}`;
+  const rendererKey = `${rendererId}${forceWebGL ? '::webgl2' : ''}::${PROFILE_VERSION}`;
 
   // 4. GPU Micro-Benchmark with IndexedDB cache
-  let benchmarkScore = 250;
+  let benchmarkScore = 0;
   let benchmarkBackend: 'webgpu' | 'webgl2' | 'cpu-fallback' = 'cpu-fallback';
   let benchmarkCached = false;
   let benchmarkDurationMs = 0;
 
-  if (!options?.skipBenchmark) {
+  {
     const cached = options?.forceRerunBenchmark ? null : await readCachedBench(rendererKey);
     if (cached && typeof cached.score === 'number') {
       benchmarkScore = cached.score;
       benchmarkBackend = cached.backend;
       benchmarkCached = true;
       benchmarkDurationMs = cached.durationMs;
-    } else if (webgpuAvailable && probeDevice && !webgpuIsFallback) {
+    } else if (!options?.skipBenchmark && !forceWebGL && webgpuAvailable && probeDevice && !webgpuIsFallback) {
       try {
         const res = await runWebGPUMicroBench(probeDevice);
         benchmarkScore = res.score;
@@ -440,7 +446,7 @@ export async function detectDeviceProfile(options?: {
         benchmarkDurationMs = res.durationMs;
       } catch {
         if (webgl2Available) {
-          const res = runWebGL2MicroBench();
+          const res = await runWebGL2MicroBench(powerPreference);
           benchmarkScore = res.score;
           benchmarkBackend = 'webgl2';
           benchmarkDurationMs = res.durationMs;
@@ -453,8 +459,8 @@ export async function detectDeviceProfile(options?: {
         durationMs: benchmarkDurationMs,
         timestamp: Date.now()
       });
-    } else if (webgl2Available) {
-      const res = runWebGL2MicroBench();
+    } else if (!options?.skipBenchmark && webgl2Available) {
+      const res = await runWebGL2MicroBench(powerPreference);
       benchmarkScore = res.score;
       benchmarkBackend = 'webgl2';
       benchmarkDurationMs = res.durationMs;

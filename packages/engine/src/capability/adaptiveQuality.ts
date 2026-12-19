@@ -6,6 +6,7 @@
 
 import {
   QualityTier,
+  QUALITY_TIER_ORDER,
   QUALITY_TIER_TABLE,
   stepQualityTierDown,
   stepQualityTierUp
@@ -51,6 +52,10 @@ export class AdaptiveQuality {
   private lastTransitionDir: 'up' | 'down' | null = null;
   private lastReason = 'Startup profile';
   private transitions = 0;
+  private cpuCap: QualityTier = 'high';
+  private cpuSamples = 0;
+  private cpuTotalMs = 0;
+  private lastMedianAt = 0;
 
   constructor(
     recommendedTier: QualityTier,
@@ -63,7 +68,7 @@ export class AdaptiveQuality {
       windowSize: config?.windowSize ?? 90,
       downgradeFactor: config?.downgradeFactor ?? 1.25,
       upgradeFactor: config?.upgradeFactor ?? 0.72,
-      sustainedDowngradeSec: config?.sustainedDowngradeSec ?? 3.0,
+      sustainedDowngradeSec: config?.sustainedDowngradeSec ?? 1.5,
       sustainedUpgradeSec: config?.sustainedUpgradeSec ?? 6.0,
       cooldownSec: config?.cooldownSec ?? 4.0
     };
@@ -76,7 +81,7 @@ export class AdaptiveQuality {
     } else {
       const saved = this.loadSavedMode();
       this.mode = saved;
-      this.currentTier = saved === 'auto' ? recommendedTier : saved;
+      this.currentTier = saved === 'auto' ? (stepQualityTierDown(recommendedTier) ?? recommendedTier) : saved;
       this.lastReason = saved === 'auto' ? `Auto (${recommendedTier})` : `User override (${saved})`;
     }
   }
@@ -110,6 +115,31 @@ export class AdaptiveQuality {
     } catch {}
   }
 
+  public setRecommendation(tier: QualityTier): void {
+    this.recommendedTier = tier;
+  }
+
+  public lowerForTraining(): boolean {
+    if (this.mode !== 'auto') return false;
+    const lower = stepQualityTierDown(this.currentTier);
+    if (!lower) return false;
+    this.applyTransition(lower, 'down', 'training frame budget');
+    return true;
+  }
+
+  public recordMainThreadCost(ms: number): void {
+    if (this.cpuSamples >= 60) return;
+    this.cpuSamples++;
+    this.cpuTotalMs += ms;
+    if (this.cpuSamples === 60) {
+      const average = this.cpuTotalMs / 60;
+      this.cpuCap = average > 25 ? 'ultra-low' : average > 12 ? 'low' : 'high';
+      if (this.mode === 'auto' && QUALITY_TIER_ORDER.indexOf(this.currentTier) > QUALITY_TIER_ORDER.indexOf(this.cpuCap)) {
+        this.applyTransition(this.cpuCap, 'down', 'startup main-thread frame cost');
+      }
+    }
+  }
+
   public getMode(): AdaptiveQualityMode {
     return this.mode;
   }
@@ -126,7 +156,9 @@ export class AdaptiveQuality {
     this.cooldownSec = 0;
     this.flapMultiplier = 1.0;
 
-    const target = mode === 'auto' ? this.recommendedTier : mode;
+    const provisional = stepQualityTierDown(this.recommendedTier) ?? this.recommendedTier;
+    const autoTarget = QUALITY_TIER_ORDER[Math.min(QUALITY_TIER_ORDER.indexOf(provisional), QUALITY_TIER_ORDER.indexOf(this.cpuCap))];
+    const target = mode === 'auto' ? autoTarget : mode;
     if (target !== this.currentTier) {
       this.currentTier = target;
       this.lastReason = mode === 'auto' ? `Auto reset (${target})` : `Manual override (${target})`;
@@ -145,8 +177,12 @@ export class AdaptiveQuality {
       this.frameTimes.shift();
     }
 
-    const sorted = [...this.frameTimes].sort((a, b) => a - b);
-    this.rollingP50Ms = sorted[Math.floor(sorted.length * 0.5)] || frameTimeMs;
+    this.lastMedianAt += dtSec;
+    if (this.lastMedianAt >= 0.1) {
+      this.lastMedianAt = 0;
+      const sorted = [...this.frameTimes].sort((a, b) => a - b);
+      this.rollingP50Ms = sorted[Math.floor(sorted.length * 0.5)] || frameTimeMs;
+    }
 
     // Respect user override: never auto-switch when manual tier is selected
     if (this.mode !== 'auto') return;
@@ -177,7 +213,7 @@ export class AdaptiveQuality {
       this.badSec = 0;
       if (this.goodSec >= this.config.sustainedUpgradeSec) {
         const higher = stepQualityTierUp(this.currentTier);
-        if (higher) {
+        if (higher && QUALITY_TIER_ORDER.indexOf(higher) <= Math.min(QUALITY_TIER_ORDER.indexOf(this.recommendedTier), QUALITY_TIER_ORDER.indexOf(this.cpuCap))) {
           this.applyTransition(higher, 'up', `p50 ${this.rollingP50Ms.toFixed(1)}ms < ${upThreshold.toFixed(1)}ms`);
         }
         this.goodSec = 0;

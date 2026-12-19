@@ -23,6 +23,7 @@ import { LoomStructure } from './entities/loomStructure.js';
 
 export interface WorldOptions {
   powerPreference?: GPUPowerPreference | string;
+  initialTier?: QualityTier;
 }
 
 export interface GpuDeviceInfo {
@@ -189,8 +190,10 @@ export class World {
       this.camera,
       this.renderer,
       this.sunLight,
-      this.hemiLight
+      this.hemiLight,
+      options?.initialTier ?? 'high'
     );
+    this.setQualityTier(options?.initialTier ?? 'high');
 
     // 7. Camera Interaction Listeners (Orbit Mode)
     this.setupCameraControls();
@@ -272,6 +275,7 @@ export class World {
 
   private async reinitAsWebGL2(): Promise<void> {
     const oldCanvas = this.renderer.domElement;
+    this.freeFlyCamera.dispose();
     try { this.renderer.dispose(); } catch { }
     if (oldCanvas.parentElement) oldCanvas.parentElement.removeChild(oldCanvas);
 
@@ -295,13 +299,11 @@ export class World {
     await this.renderer.init();
 
     this.freeFlyCamera = new FreeFlyCamera(this.camera, this.renderer.domElement);
-    this.environment = new EnvironmentManager(
-      this.scene,
-      this.camera,
-      this.renderer,
-      this.sunLight,
-      this.hemiLight
-    );
+    // Retain the existing environment and mesh resources when switching render backends.
+    // Recreating it would add a second sky, grass, foliage and water to the same scene.
+    this.environment.renderer = this.renderer;
+    this.environment.postProcessing.renderer = this.renderer;
+    this.environment.postProcessing.initPipeline();
     this.setupCameraControls();
     this.activeBackendName = 'WebGL2 (Auto)';
   }
@@ -491,7 +493,12 @@ export class World {
     return this.isFreeFly;
   }
 
+  private cameraControlCleanup: AbortController | null = null;
+
   private setupCameraControls(): void {
+    this.cameraControlCleanup?.abort();
+    this.cameraControlCleanup = new AbortController();
+    const signal = this.cameraControlCleanup.signal;
     const el = this.renderer.domElement;
 
     el.addEventListener('mousedown', (e: MouseEvent) => {
@@ -501,11 +508,11 @@ export class World {
         this.prevMouseX = e.clientX;
         this.prevMouseY = e.clientY;
       }
-    });
+    }, { signal });
 
     window.addEventListener('mouseup', () => {
       this.isMouseDown = false;
-    });
+    }, { signal });
 
     window.addEventListener('mousemove', (e: MouseEvent) => {
       if (this.isFreeFly || !this.isMouseDown) return;
@@ -516,7 +523,7 @@ export class World {
 
       this.targetCameraAngleY -= dx * 0.005;
       this.targetCameraPitch = THREE.MathUtils.clamp(this.targetCameraPitch + dy * 0.004, 0.08, 1.35);
-    });
+    }, { signal });
 
     el.addEventListener(
       'wheel',
@@ -528,7 +535,7 @@ export class World {
           60.0
         );
       },
-      { passive: true }
+      { passive: true, signal }
     );
   }
 
@@ -706,6 +713,7 @@ export class World {
 
   public destroy(): void {
     window.removeEventListener('resize', this.onResize);
+    this.cameraControlCleanup?.abort();
     this.freeFlyCamera.dispose();
     if (this.terrain) {
       this.terrain.dispose();

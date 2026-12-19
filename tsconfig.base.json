@@ -22,6 +22,7 @@
       "@na/ml-core": ["packages/ml-core/src/index.ts"],
       "@na/ml-core/*": ["packages/ml-core/src/*"],
       "@na/game-core": ["packages/game-core/src/index.ts"],
+      "@na/game-core/world-version": ["packages/game-core/src/data/worldVersion.ts"],
       "@na/game-core/*": ["packages/game-core/src/*"],
       "@na/engine": ["packages/engine/src/index.ts"],
       "@na/ui": ["packages/ui/src/index.ts"],

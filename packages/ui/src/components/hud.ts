@@ -200,7 +200,12 @@ export class HUD {
     }
   }
 
+  private lastState: HUDState | null = null;
+
   public update(state: HUDState): void {
+    const previous = this.lastState;
+    if (previous && Object.keys(state).every(key => state[key as keyof HUDState] === previous[key as keyof HUDState])) return;
+    this.lastState = { ...state };
     this.sectorEl.textContent = state.sector;
     this.shardsEl.textContent = `${state.shardsCollected} / ${state.totalShards}`;
     this.tokensEl.textContent = state.tokensHarvested.toLocaleString();

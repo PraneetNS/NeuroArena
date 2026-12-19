@@ -169,8 +169,8 @@ export class TimeOfDayController {
         new THREE.Color(0xd946ef), // Electric dusk magenta
         t
       );
-      this.ambientGround.setRGB(0.05, 0.06, 0.12);
-      ambientIntensity = THREE.MathUtils.lerp(0.4, 0.9, t);
+      this.ambientGround.setRGB(0.10, 0.13, 0.22);
+      ambientIntensity = THREE.MathUtils.lerp(0.75, 0.9, t);
 
       this.fogColor.lerpColors(
         new THREE.Color(0x0f172a), // Dark horizon
@@ -191,9 +191,9 @@ export class TimeOfDayController {
       sunIntensity = 0.0; // Sun below horizon
 
       // Moonlight ambient
-      this.ambientSky.setRGB(0.08, 0.12, 0.22); // Moonlit midnight blue
-      this.ambientGround.setRGB(0.02, 0.03, 0.06);
-      ambientIntensity = 0.35;
+      this.ambientSky.setRGB(0.20, 0.29, 0.46); // Readable moonlit midnight blue
+      this.ambientGround.setRGB(0.08, 0.12, 0.19);
+      ambientIntensity = 0.85;
 
       this.fogColor.setRGB(0.04, 0.06, 0.12); // Deep midnight fog
       this.cloudTint.setRGB(0.12, 0.15, 0.25);

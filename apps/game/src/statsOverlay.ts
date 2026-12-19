@@ -415,7 +415,7 @@ export class TerrainStatsOverlay {
 
     const budgetLabel = this.root.querySelector('#stat-budget-label');
     if (budgetLabel) {
-      if (tier === 'ultra-low') budgetLabel.textContent = 'Budget: 80 DC | 80k Tris | DPR 0.65 | 30 fps';
+      if (tier === 'ultra-low') budgetLabel.textContent = 'Budget: 70 DC | 90k Tris | DPR 0.65 | 30 fps';
       else if (tier === 'low') budgetLabel.textContent = 'Budget: 120 DC | 150k Tris | DPR 0.75';
       else if (tier === 'medium') budgetLabel.textContent = 'Budget: 250 DC | 400k Tris | DPR 1.0';
       else if (tier === 'high') budgetLabel.textContent = 'Budget: 500 DC | 900k Tris | DPR 1.0';
@@ -473,7 +473,7 @@ export class TerrainStatsOverlay {
     // Overall metrics & budgets
     const tierBudget =
       stats.qualityTier === 'ultra-low'
-        ? { dc: 80, tris: 90000 }
+        ? { dc: 70, tris: 90000 }
         : stats.qualityTier === 'low'
           ? { dc: 120, tris: 150000 }
           : stats.qualityTier === 'medium'

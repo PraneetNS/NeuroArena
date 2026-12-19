@@ -27,32 +27,27 @@ import {
   formatDeviceProfileOneLine,
   AdaptiveQuality,
   DeviceProfile,
-  AdaptiveQualityMode,
-  QUALITY_TIER_TABLE
+  AdaptiveQualityMode
 } from '@na/engine';
-import * as mlCore from '@na/ml-core';
-import { Tokenizer, Dataset, TinyGPT, PRESET_CORPORA } from '@na/ml-core';
+import { Tokenizer, Dataset, TinyGPT, PRESET_CORPORA, ByteBPE, loadShippedBrowserAssets, fetchValidatedAsset, SHIPPED_TOKENIZER_ID, CORPUS_PROVENANCE, NGramEngine, NGRAM_CANONICAL_GATES, assertSameTokenizerForGate, resolveTrainerOverride, selectEffectiveTrainerBackend, getTrainingBudget, setTrainerOverride } from '@na/ml-core';
+import type { RealRuntime } from '@na/ui/workbench/RealRuntime.js';
 
 (window as any).__THREE = THREE;
 (window as any).__CampScene = CampScene;
-(window as any).__mlCore = mlCore;
+(window as any).__loadMLCore = () => import('@na/ml-core').then(core => {
+  (window as any).__mlCore = core;
+  return core;
+});
 import {
   HUD,
   DataCuratorModal,
   TrainingDashboard,
   ChatTerminalModal,
   HarvestedShardInfo,
-  UILabGallery,
-  Workbench,
   CampOverlay,
-  RealRuntime,
   LumenSubtitles,
-  CodexModal,
-  ObservatoryModal,
   BenchmarkModal,
-  CharacterDevModal,
-  OracleModal,
-  LoomModal
+  CharacterDevModal
 } from '@na/ui';
 import '@na/ui/styles';
 import {
@@ -65,6 +60,26 @@ import { EnvironmentDebugPanel } from './environmentDebugPanel.js';
 import { VaultManager, Shard, TutorialDirector, TutorialBot, TutorialStepId, CodexConceptId, KEYMAP, DEFAULT_LENS_RULES } from '@na/game-core';
 import { ShardWorld, ShardInteractionState } from './shardWorld.js';
 import { ShardHUD } from './shardHUD.js';
+
+function lazyScreen<P extends object>(load: () => Promise<{ default: React.ComponentType<P> }>): React.FC<P> {
+  const Screen = React.lazy(load);
+  return (props) => React.createElement(React.Suspense, {
+    fallback: React.createElement('div', { className: 'glass-panel', role: 'status' }, 'Loading…')
+  }, React.createElement(Screen, props));
+}
+const loadWorkbench = () => import('@na/ui/workbench/Workbench.js').then(module => ({ default: module.Workbench }));
+const Workbench = lazyScreen(loadWorkbench);
+const loadObservatoryModal = () => import('@na/ui/observatory/ObservatoryModal.js').then(module => ({ default: module.ObservatoryModal }));
+const ObservatoryModal = lazyScreen(loadObservatoryModal);
+const loadCodexModal = () => import('@na/ui/codex/CodexModal.js').then(module => ({ default: module.CodexModal }));
+const CodexModal = lazyScreen(loadCodexModal);
+const loadOracleModal = () => import('@na/ui/oracle/OracleModal.js').then(module => ({ default: module.OracleModal }));
+const OracleModal = lazyScreen(loadOracleModal);
+const loadLoomModal = () => import('@na/ui/loom/LoomModal.js').then(module => ({ default: module.LoomModal }));
+const LoomModal = lazyScreen(loadLoomModal);
+const loadUILabGallery = () => import('@na/ui/gallery/UILabGallery.js').then(module => ({ default: module.UILabGallery }));
+const UILabGallery = lazyScreen(loadUILabGallery);
+
 
 export interface PhotoSpotDef {
   id: string;
@@ -140,9 +155,19 @@ export class NeuroArenaGame {
 
   private tokenizer: Tokenizer;
   private dataset: Dataset;
-  public shippedBpe: mlCore.ByteBPE | null = null;
+  public shippedBpe: ByteBPE | null = null;
   public shippedValTokens: Uint16Array | null = null;
   public shippedAssetsReady: Promise<void>;
+  public readonly ready: Promise<void>;
+  public controllable = false;
+  public renderedFrames = 0;
+  private nextOverlayAt = 0;
+  private lastShardHudValues: unknown[] = [];
+  private trainingSlowSec = 0;
+  private focusTraining = false;
+  private nextFocusFrame = 0;
+  private trainingControls: HTMLDivElement | null = null;
+  private trainingPausedForFrames = false;
 
   private vaultManager: VaultManager;
   private shardWorld: ShardWorld;
@@ -243,14 +268,14 @@ export class NeuroArenaGame {
 
   private clock = new THREE.Clock();
 
-  constructor() {
+  constructor(private onBootProgress?: (percent: number, label: string) => void) {
     this.canvasContainer = document.getElementById('app-canvas-container')!;
     this.uiContainer = document.getElementById('app-ui-container')!;
 
     // 1. Initialize Engine & Audio with Persisted Preferred GPU
     const preferredGpu = getPreferredGpuSetting();
     const targetPowerPreference = resolvePowerPreference(preferredGpu);
-    this.world = new World(this.canvasContainer, { powerPreference: targetPowerPreference });
+    this.world = new World(this.canvasContainer, { powerPreference: targetPowerPreference, initialTier: 'ultra-low' });
     this.player = new Player();
     this.world.scene.add(this.player.group);
 
@@ -279,14 +304,14 @@ export class NeuroArenaGame {
     this.tokenizer = new Tokenizer();
     this.dataset = new Dataset(this.tokenizer, PRESET_CORPORA.companion);
     this.tokenizer.buildVocab(this.dataset.rawText);
-    this.shippedAssetsReady = mlCore.loadShippedBrowserAssets()
+    const startShippedAssets = () => loadShippedBrowserAssets()
       .then(({ tokenizer, valTokens }) => {
         this.shippedBpe = tokenizer;
         this.shippedValTokens = valTokens;
         if (this.isLoomOpen) this.renderLoom();
         // Lazily stream the 37-work World TRAIN corpus (excluding 4 General VAL + 3 Sealed Test plays)
         // AFTER tokenizer + VAL so it never competes with boot or leaks sealed test plays into the world.
-        mlCore.fetchValidatedAsset('/data/world_corpus_37works.txt')
+        fetchValidatedAsset('/data/world_corpus_37works.txt')
           .then((res) => res.text())
           .then((fullTrainText) => {
             if (fullTrainText && fullTrainText.length > 4000000) {
@@ -510,13 +535,15 @@ export class NeuroArenaGame {
     }
 
     // 7. Asynchronously initialize WebGPURenderer & Load 2 km Terrain
-    this.initGame();
+    this.onBootProgress?.(55, 'World and HUD initialized');
+    this.ready = this.initGame();
+    this.shippedAssetsReady = this.ready.then(() => new Promise<void>(resolve => setTimeout(resolve, 0))).then(startShippedAssets);
   }
 
   private async initGame(): Promise<void> {
     try {
-      // 1. Run startup DeviceProfile detection + cached GPU micro-benchmark before heavy terrain load
-      const profile = await detectDeviceProfile();
+      // 1. Read the cached hardware profile without running the GPU benchmark.
+      const profile = await detectDeviceProfile({ skipBenchmark: true, powerPreference: resolvePowerPreference(getPreferredGpuSetting()) });
       this.deviceProfile = profile;
       (window as any).__deviceProfile = profile;
 
@@ -541,27 +568,65 @@ export class NeuroArenaGame {
       console.info(formatDeviceProfileOneLine(profile, this.activeTier));
 
       await this.world.init();
+      this.onBootProgress?.(75, 'Graphics renderer ready');
       await this.world.loadTerrain(this.activeTier);
+      this.onBootProgress?.(90, 'Streaming the starting terrain');
       this.statsOverlay?.selectTier(this.adaptiveQuality.getMode());
       this.renderLumenSubtitles();
 
       // Snap entities to terrain elevation
       this.groundEntitiesOnTerrain();
     } catch (err) {
-      console.warn('Terrain initialization warning:', err);
+      throw err;
     }
 
     this.updateHUD();
-    requestAnimationFrame(this.animate);
+    if (!this.world.terrain) throw new Error('Starting terrain failed to initialize');
+    await new Promise<void>(resolve => {
+      const waitForGround = () => {
+        if (!this.world.terrain) return;
+        this.world.updateCamera(this.player);
+        this.world.update(0, this.player.position);
+        this.world.render();
+        if (this.world.terrain.hasGroundAt(this.player.position.x, this.player.position.z)) {
+          this.controllable = true;
+          performance.mark('na-controllable');
+          if (this.shardWorld.worldState.shards.some(shard => this.shardWorld.isShardHarvestable(shard))) performance.mark('na-first-harvestable');
+          resolve();
+          requestAnimationFrame(this.animate);
+        } else requestAnimationFrame(waitForGround);
+      };
+      requestAnimationFrame(waitForGround);
+    });
+    // Load optional screens and retain the existing diagnostics namespace in idle slices.
+    const prefetch = [loadWorkbench, loadObservatoryModal, loadCodexModal, loadOracleModal, loadLoomModal,
+      () => (window as any).__loadMLCore()];
+    const schedulePrefetch = () => {
+      const load = prefetch.shift();
+      if (!load) return;
+      const run = () => {
+        void Promise.resolve(load()).catch(() => {}).finally(schedulePrefetch);
+      };
+      if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 15000 });
+      else setTimeout(run, 1000);
+    };
+    setTimeout(schedulePrefetch, 10000);
+    if (!this.deviceProfile?.benchmarkCached && this.adaptiveQuality?.getMode() === 'auto') {
+      const benchmark = () => void detectDeviceProfile({ powerPreference: resolvePowerPreference(getPreferredGpuSetting()) }).then(profile => {
+        this.deviceProfile = profile;
+        (window as any).__deviceProfile = profile;
+        this.adaptiveQuality?.setRecommendation(profile.recommendedTier);
+      }).catch(err => console.warn('Deferred GPU benchmark failed:', err));
+      if ('requestIdleCallback' in window) requestIdleCallback(benchmark, { timeout: 8000 });
+      else setTimeout(benchmark, 1000);
+    }
   }
 
   private groundEntitiesOnTerrain(): void {
     if (!this.world.terrain) return;
     const terrain = this.world.terrain;
 
-    // Snap ShardWorld markers to elevation
-    this.shardWorld.updateElevation((x, z) => terrain.getHeight(x, z));
-
+    // The streamed terrain and initial shard placement use the same analytic height sampler.
     // Ground player at starting position
     const startY = terrain.getHeight(this.player.position.x, this.player.position.z);
     this.player.position.y = startY;
@@ -1226,13 +1291,13 @@ export class NeuroArenaGame {
 
     let hasFiredBigramBeaten = false;
     let bestValSeen = Infinity;
-    const runtimeTokenizerId: string = (runtime as any).tokenizerId || mlCore.SHIPPED_TOKENIZER_ID;
-    const runtimeCharsPerTok: number = (runtime as any).charsPerTokenVal || mlCore.CORPUS_PROVENANCE.charsPerToken.val;
+    const runtimeTokenizerId: string = (runtime as any).tokenizerId || SHIPPED_TOKENIZER_ID;
+    const runtimeCharsPerTok: number = (runtime as any).charsPerTokenVal || CORPUS_PROVENANCE.charsPerToken.val;
     const runtimeGates = (runtime as any).liveGates;
 
     let liveBigramLoss: number;
     let liveTrigramLoss: number;
-    let gateTokenizerId = mlCore.SHIPPED_TOKENIZER_ID;
+    let gateTokenizerId = SHIPPED_TOKENIZER_ID;
 
     if (runtimeGates && runtimeGates.tokenizerId === runtimeTokenizerId) {
       liveBigramLoss = runtimeGates.bigramTok;
@@ -1248,22 +1313,22 @@ export class NeuroArenaGame {
       const vaultTokensForCamp = (runtime as any).trainTokens && (runtime as any).trainTokens.length >= 100
         ? (runtime as any).trainTokens
         : this.vaultManager.vaultToTokenStream(activeTok).trainTokens;
-      gateTokenizerId = (runtime as any).tokenizerId || mlCore.SHIPPED_TOKENIZER_ID;
+      gateTokenizerId = (runtime as any).tokenizerId || SHIPPED_TOKENIZER_ID;
       if (vaultTokensForCamp && vaultTokensForCamp.length >= 100) {
-        const engine = new mlCore.NGramEngine(activeTok, activeTok.vocabSize);
+        const engine = new NGramEngine(activeTok, activeTok.vocabSize);
         engine.build(vaultTokensForCamp, 3);
         liveBigramLoss = engine.valLoss(2, activeVal, runtimeCharsPerTok, 'kn').valLossPerToken;
         liveTrigramLoss = engine.valLoss(3, activeVal, runtimeCharsPerTok, 'kn').valLossPerToken;
       } else {
-        liveBigramLoss = mlCore.NGRAM_CANONICAL_GATES.bigram;
-        liveTrigramLoss = mlCore.NGRAM_CANONICAL_GATES.trigram;
+        liveBigramLoss = NGRAM_CANONICAL_GATES.bigram;
+        liveTrigramLoss = NGRAM_CANONICAL_GATES.trigram;
       }
     } else {
-      liveBigramLoss = mlCore.NGRAM_CANONICAL_GATES.bigram;
-      liveTrigramLoss = mlCore.NGRAM_CANONICAL_GATES.trigram;
+      liveBigramLoss = NGRAM_CANONICAL_GATES.bigram;
+      liveTrigramLoss = NGRAM_CANONICAL_GATES.trigram;
     }
 
-    mlCore.assertSameTokenizerForGate(runtimeTokenizerId, gateTokenizerId, 'Camp Beat-5 gate');
+    assertSameTokenizerForGate(runtimeTokenizerId, gateTokenizerId, 'Camp Beat-5 gate');
     this.campScene?.setVaultBaselines(liveBigramLoss, liveTrigramLoss);
 
     this.campUnsubscribe = runtime.subscribe({
@@ -1303,6 +1368,9 @@ export class NeuroArenaGame {
       onStateChange: (state) => {
         if (state === 'completed') {
           this.isTrainingCompleted = true;
+          this.setFocusTraining(false);
+          this.trainingPausedForFrames = false;
+          this.updateTrainingControls();
           this.campScene?.onTrainingFinished();
           this.renderCampOverlay();
           this.director.handleEvent({ type: 'model_trained', payload: this.latestStepStats });
@@ -1483,7 +1551,9 @@ export class NeuroArenaGame {
     } else if (screenId === 'workbench') {
       this.openWorkbench();
     } else if (screenId === 'camp') {
-      this.enterCamp(new RealRuntime({ vaultManager: this.vaultManager }), null);
+      void import('@na/ui/workbench/RealRuntime.js').then(({ RealRuntime }) => {
+        this.enterCamp(new RealRuntime({ vaultManager: this.vaultManager }), null);
+      });
     } else if (screenId === 'codex') {
       this.toggleCodex(true, 'attention');
     } else if (screenId === 'observatory') {
@@ -1541,19 +1611,20 @@ export class NeuroArenaGame {
     if (this.isOraclePrewarmed && this.oracleKvModel && this.oracleTokenizer) {
       return { model: this.oracleKvModel, tokenizer: this.oracleTokenizer };
     }
-    const ctx = await mlCore.GpuContext.create();
+    const { GpuContext, loadElderCheckpoint, GpuKvModel } = await import('@na/ml-core');
+    const ctx = await GpuContext.create();
     const [bpeRes, elder] = await Promise.all([
       fetch('/data/bpe_1024.json').catch(() => null),
-      mlCore.loadElderCheckpoint('/assets/elder_preset_s.bin')
+      loadElderCheckpoint('/assets/elder_preset_s.bin')
     ]);
     let tok: any;
     if (bpeRes && bpeRes.ok) {
       const bpeJson = await bpeRes.text();
-      tok = mlCore.ByteBPE.fromJSON(bpeJson);
+      tok = ByteBPE.fromJSON(bpeJson);
     } else {
-      tok = new mlCore.ByteBPE('bpe1024-v2');
+      tok = new ByteBPE('bpe1024-v2');
     }
-    const kvModel = new mlCore.GpuKvModel(ctx, elder.manifest.config, elder.weights, tok);
+    const kvModel = new GpuKvModel(ctx, elder.manifest.config, elder.weights, tok);
     // Pre-warm WebGPU pipelines with dummy 1-token step so first live generation has zero compilation latency
     await kvModel.step(10, 0);
     this.oracleKvModel = kvModel;
@@ -1626,7 +1697,7 @@ export class NeuroArenaGame {
   private renderLoom(): void {
     // Lock Loom strictly to the canonical shipped bpe1024-v2 tokenizer and General VAL
     let vaultTokens: Uint16Array | Uint32Array | undefined;
-    let liveUnigramLoss: number = mlCore.NGRAM_CANONICAL_GATES.unigram;
+    let liveUnigramLoss: number = NGRAM_CANONICAL_GATES.unigram;
 
     if (this.shippedBpe && this.shippedValTokens) {
       const keptText = this.vaultManager.getState().entries
@@ -1636,9 +1707,9 @@ export class NeuroArenaGame {
       if (keptText.length > 0) {
         vaultTokens = this.shippedBpe.encode(keptText);
         if (vaultTokens.length >= 100) {
-          const engine = new mlCore.NGramEngine(this.shippedBpe, 1024);
+          const engine = new NGramEngine(this.shippedBpe, 1024);
           engine.build(vaultTokens, 1);
-          liveUnigramLoss = engine.valLoss(1, this.shippedValTokens, mlCore.CORPUS_PROVENANCE.charsPerToken.val, 'kn').valLossPerToken;
+          liveUnigramLoss = engine.valLoss(1, this.shippedValTokens, CORPUS_PROVENANCE.charsPerToken.val, 'kn').valLossPerToken;
         }
       }
     }
@@ -1648,14 +1719,14 @@ export class NeuroArenaGame {
         isOpen: this.isLoomOpen,
         onClose: () => this.toggleLoom(false),
         vaultTokens,
-        tokenizerId: mlCore.SHIPPED_TOKENIZER_ID,
-        charsPerTokenVal: mlCore.CORPUS_PROVENANCE.charsPerToken.val,
+        tokenizerId: SHIPPED_TOKENIZER_ID,
+        charsPerTokenVal: CORPUS_PROVENANCE.charsPerToken.val,
         unigramLoss: liveUnigramLoss,
         onBeatBigramGate: (valLoss: number) => {
           this.audio.playTrainingSuccess();
           this.director.handleEvent({
             type: 'loom_bigram_beaten',
-            payload: { valLoss, bigramLoss: valLoss, unigramLoss: liveUnigramLoss, tokenizerId: mlCore.SHIPPED_TOKENIZER_ID }
+            payload: { valLoss, bigramLoss: valLoss, unigramLoss: liveUnigramLoss, tokenizerId: SHIPPED_TOKENIZER_ID }
           });
         },
         onTrigramFrayed: (unseenContext: string) => {
@@ -1673,9 +1744,9 @@ export class NeuroArenaGame {
     const aqState = this.adaptiveQuality?.getState();
     const curTier = aqState?.currentTier ?? this.activeTier;
     const hwBackend = this.deviceProfile?.trainingBackend ?? 'webgpu';
-    const trainerOverride = mlCore.resolveTrainerOverride();
-    const effectiveBackend = mlCore.selectEffectiveTrainerBackend(hwBackend, trainerOverride);
-    const budget = mlCore.getTrainingBudget(effectiveBackend, curTier);
+    const trainerOverride = resolveTrainerOverride();
+    const effectiveBackend = selectEffectiveTrainerBackend(hwBackend, trainerOverride);
+    const budget = getTrainingBudget(effectiveBackend, curTier);
     this.lumenSubtitlesRoot.render(
       React.createElement(LumenSubtitles, {
         director: this.director,
@@ -1702,7 +1773,7 @@ export class NeuroArenaGame {
             this.renderLumenSubtitles();
           },
           onChangeTrainerOverride: (mode: 'auto' | 'webgpu' | 'cpu') => {
-            mlCore.setTrainerOverride(mode);
+            setTrainerOverride(mode);
             this.renderLumenSubtitles();
           },
           onToggleFpsCounter: (show: boolean) => {
@@ -1717,11 +1788,20 @@ export class NeuroArenaGame {
   }
 
   private renderShardHUD(): void {
+    const interaction = this.lastInteractionState;
+    const vaultState = this.vaultManager.getState();
+    const values = [interaction.targetShard, Math.round(interaction.holdProgress), interaction.isHolding,
+      interaction.scanResult, interaction.isScanMode, interaction.isSweeping, Math.round(interaction.sweepProgress),
+      interaction.sweepCooldown.toFixed(1), interaction.sweepCandidatesCount, interaction.activeRule,
+      interaction.allRules.length, interaction.lastSweepSummary, interaction.selectedToolId,
+      this.shardWorld.activeSignalKey, vaultState.stats.fingerprint, this.isVaultOpen];
+    if (!this.isVaultOpen && values.every((value, index) => Object.is(value, this.lastShardHudValues[index]))) return;
+    this.lastShardHudValues = values;
     this.shardHudRoot.render(
       React.createElement(ShardHUD, {
         interaction: this.lastInteractionState,
         vault: this.vaultManager,
-        vaultState: this.vaultManager.getState(),
+        vaultState,
         worldState: this.shardWorld.worldState,
         isVaultOpen: this.isVaultOpen,
         onCloseVault: () => this.toggleVault(false),
@@ -1834,11 +1914,61 @@ export class NeuroArenaGame {
     });
   }
 
+  public setFocusTraining(enabled: boolean): void {
+    if (this.focusTraining === enabled) return;
+    this.focusTraining = enabled;
+    this.trainingSlowSec = 0;
+    this.world.setQualityTier(enabled ? 'ultra-low' : this.activeTier);
+    if (enabled) this.campScene?.setFpsTarget('30');
+    this.activeRuntime?.setRenderDutyCycle(0);
+    if (enabled) this.activeRuntime?.setThrottle(1);
+    this.updateTrainingControls();
+  }
+
+  private updateTrainingControls(): void {
+    if (!this.trainingControls) {
+      const controls = document.createElement('div');
+      controls.className = 'glass-panel';
+      controls.style.cssText = 'position:fixed;right:16px;top:134px;z-index:160;padding:8px;pointer-events:auto;display:none';
+      const focus = document.createElement('button');
+      focus.className = 'btn-cyber';
+      focus.addEventListener('click', () => this.setFocusTraining(!this.focusTraining));
+      const resume = document.createElement('button');
+      resume.className = 'btn-cyber';
+      resume.textContent = 'Resume training';
+      resume.addEventListener('click', () => {
+        this.trainingPausedForFrames = false;
+        this.trainingSlowSec = 0;
+        this.activeRuntime?.resume();
+        this.updateTrainingControls();
+      });
+      const message = document.createElement('p');
+      message.textContent = 'Training is paused to keep the game responsive. Your progress is saved in this session.';
+      controls.append(focus, message, resume);
+      this.uiContainer.appendChild(controls);
+      this.trainingControls = controls;
+    }
+    const [focus, message, resume] = Array.from(this.trainingControls.children) as HTMLElement[];
+    this.trainingControls.style.display = this.activeRuntime?.isRunning() || this.trainingPausedForFrames || this.focusTraining ? 'block' : 'none';
+    focus.textContent = this.focusTraining ? 'Focus Training: On · 30 FPS' : 'Focus Training: Off';
+    focus.setAttribute('aria-pressed', String(this.focusTraining));
+    message.hidden = resume.hidden = !this.trainingPausedForFrames;
+  }
+
   private animate = (): void => {
     requestAnimationFrame(this.animate);
 
-    const dt = Math.min(0.1, this.clock.getDelta());
-    const time = this.clock.getElapsedTime();
+    const frameStart = performance.now();
+    if (this.focusTraining && frameStart < this.nextFocusFrame) return;
+    if (this.focusTraining) this.nextFocusFrame = frameStart + 1000 / 31;
+    const rawDelta = this.clock.getDelta();
+    const dt = Math.min(0.1, rawDelta);
+    const time = this.clock.elapsedTime;
+    const overlayDue = frameStart >= this.nextOverlayAt;
+    if (overlayDue) {
+      this.nextOverlayAt = frameStart + 100;
+      if (this.activeRuntime || this.trainingControls) this.updateTrainingControls();
+    }
 
     // If The Camp is active, render Camp scene with 30fps budget & auto-throttling
     if (this.isCampActive && this.campScene) {
@@ -1846,7 +1976,8 @@ export class NeuroArenaGame {
       if (this.campScene.shouldRenderFrame(nowMs)) {
         this.campScene.update(dt);
         this.world.renderer.render(this.campScene.scene, this.campScene.camera);
-        this.renderCampOverlay();
+        this.renderedFrames++;
+        if (overlayDue) this.renderCampOverlay();
       }
       return;
     }
@@ -1890,7 +2021,7 @@ export class NeuroArenaGame {
     if (!prevTargetShard && this.lastInteractionState.targetShard) {
       this.audio.playShardResonate();
     }
-    this.renderShardHUD();
+    if (overlayDue) this.renderShardHUD();
 
     // Dynamic spatial biome soundscape cross-fade
     let activeBiome = 'meadow_of_verse';
@@ -1941,8 +2072,17 @@ export class NeuroArenaGame {
       this.oracleHumTimer = Math.max(0, this.oracleHumTimer - dt);
     }
 
+    const drawDistance = this.world.terrain?.getQualityConfig().drawDistance ?? 820;
+    const cameraPos = this.world.camera.position;
+    const propVisible = (position: THREE.Vector3) => {
+      const dx = position.x - cameraPos.x;
+      const dz = position.z - cameraPos.z;
+      return dx * dx + dz * dz <= drawDistance * drawDistance || position.distanceToSquared(this.player.position) < 12 * 12;
+    };
     this.activeNearbyShard = null;
     for (const shard of this.shards) {
+      shard.group.visible = !shard.isCollected && propVisible(shard.group.position);
+      if (!shard.group.visible) continue;
       shard.update(time, this.player.position, (s) => this.collectShard(s));
       if (!shard.isCollected && shard.group.position.distanceTo(this.player.position) < 3.5) {
         this.activeNearbyShard = shard;
@@ -1952,6 +2092,8 @@ export class NeuroArenaGame {
     // 4. Update Terminals
     this.activeNearbyTerminal = null;
     for (const term of this.terminals) {
+      term.group.visible = propVisible(term.group.position);
+      if (!term.group.visible) continue;
       const isNearby = term.update(time, this.player.position);
       if (isNearby) {
         this.activeNearbyTerminal = term;
@@ -1959,22 +2101,33 @@ export class NeuroArenaGame {
     }
 
     // 5. Update World environment, streamed chunks, and render
-    const frameMs = dt * 1000;
-    if (this.adaptiveQuality) {
-      this.adaptiveQuality.update(dt, frameMs);
-      if (this.activeRuntime?.isRunning() && (this.activeTier === 'ultra-low' || this.deviceProfile?.batterySaverHint)) {
-        const aqNow = this.adaptiveQuality.getState();
-        const fpsFloor = QUALITY_TIER_TABLE[this.activeTier].targetFps * 0.75;
-        this.activeRuntime.setFpsFloorPaused(aqNow.rollingFps > 0 && aqNow.rollingFps < fpsFloor);
+    const frameMs = rawDelta * 1000;
+    if (this.adaptiveQuality && !this.focusTraining) {
+      this.adaptiveQuality.update(rawDelta, frameMs);
+      if (this.activeRuntime?.isRunning()) {
+        const fps = this.adaptiveQuality.getState().rollingFps;
+        const fpsFloor = 30 * 0.75;
+        this.trainingSlowSec = fps < fpsFloor ? this.trainingSlowSec + rawDelta : 0;
+        if (this.trainingSlowSec >= 2 && this.adaptiveQuality.lowerForTraining()) this.trainingSlowSec = 0;
+        this.activeRuntime.setRenderDutyCycle(this.trainingSlowSec >= 2 ? 25 : 0);
+        if (this.trainingSlowSec >= 12) {
+          this.trainingPausedForFrames = true;
+          this.activeRuntime.pause();
+          this.updateTrainingControls();
+        }
+      } else {
+        this.trainingSlowSec = 0;
       }
     } else if (this.qualityGovernor?.isActive()) {
       this.qualityGovernor.update(dt, frameMs);
     }
     this.world.update(dt, this.player.position);
     this.world.render();
+    this.renderedFrames++;
+    this.adaptiveQuality?.recordMainThreadCost(performance.now() - frameStart);
 
     // 6. Update Diagnostics Stats Overlay
-    if (this.statsOverlay) {
+    if (overlayDue && this.statsOverlay) {
       const fullStats = this.world.getFullStats();
       const camPos = this.world.camera.position;
       const groundAlt = groundFn(camPos.x, camPos.z);
@@ -1998,7 +2151,7 @@ export class NeuroArenaGame {
     }
 
     // 7. Update HUD
-    this.updateHUD();
+    if (overlayDue) this.updateHUD();
   };
 }
 
@@ -2018,7 +2171,7 @@ const isBenchRoute = () =>
   window.location.hash.startsWith('#/bench-world') ||
   window.location.search.includes('bench-world');
 
-export function initApp() {
+export async function initApp(onBootProgress?: (percent: number, label: string) => void) {
   if (isWorkbenchRoute()) {
     const canvasContainer = document.getElementById('app-canvas-container');
     if (canvasContainer) {
@@ -2178,7 +2331,7 @@ export function initApp() {
   } else {
     try {
       console.log('[NeuroArena] Instantiating NeuroArenaGame...');
-      const game = new NeuroArenaGame();
+      const game = new NeuroArenaGame(onBootProgress);
       (window as any).__game = game;
       (window as any).__openBenchmark = () => game.openBenchmark();
       (window as any).__benchmarkHarness = (game as any).benchmarkHarness;
@@ -2189,6 +2342,7 @@ export function initApp() {
           game.openBenchmark();
         }, 400);
       }
+      await game.ready;
       return game;
     } catch (err) {
       console.error('[NeuroArena] Fatal instantiation error:', err);

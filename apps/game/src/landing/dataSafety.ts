@@ -14,7 +14,7 @@ export interface StorageEstimateInfo {
   formattedTotal: string;
 }
 
-import { WORLD_CORPUS_VERSION } from '@na/game-core';
+import { WORLD_CORPUS_VERSION } from '@na/game-core/world-version';
 
 export interface SaveBundle {
   version: number;

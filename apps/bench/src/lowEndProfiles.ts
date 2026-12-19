@@ -25,7 +25,7 @@ export interface TierBudgetDef {
 }
 
 export const TIER_BUDGETS: Record<HarnessTier, TierBudgetDef> = {
-  'ultra-low': { maxDrawCalls: 80, maxTriangles: 90_000, minFps: 30 },
+  'ultra-low': { maxDrawCalls: 70, maxTriangles: 90_000, minFps: 30 },
   low: { maxDrawCalls: 120, maxTriangles: 150_000, minFps: 30 },
   medium: { maxDrawCalls: 250, maxTriangles: 400_000, minFps: 45 },
   high: { maxDrawCalls: 500, maxTriangles: 900_000, minFps: 60 }
@@ -42,14 +42,14 @@ export const CANONICAL_SPOT_IDS = [
 export const LOW_END_PROFILES: Record<LowEndProfileId, LowEndProfileDef> = {
   P0: {
     id: 'P0',
-    label: 'RTX 3050 Baseline (Real Hardware)',
+    label: 'Active GPU Baseline (Real Hardware)',
     renderer: 'auto',
     trainer: 'auto',
     cpuThrottleRate: 1,
     viewport: { width: 1366, height: 768, dpr: 1 },
     tiersToTest: ['ultra-low', 'low', 'medium'],
     isEmulatedCpu: false,
-    notes: 'Real discrete RTX 3050 + Ryzen 7 6800HS, unthrottled (1x CPU).'
+    notes: 'Active Chrome GPU and host CPU, unthrottled (1x CPU).'
   },
   P1: {
     id: 'P1',

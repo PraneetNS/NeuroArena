@@ -53,25 +53,21 @@ export const AppRoot: React.FC = () => {
     setLoadStepLabel('Initializing WebGPU device & memory...');
 
     try {
-      await new Promise((r) => setTimeout(r, 60));
       setLoadProgress(35);
       setLoadStepLabel('Dynamically importing 3D game engine & shaders...');
 
       // Dynamic import splits three/webgpu and @na/engine into secondary chunk
       const { initApp } = await import('./gameWorldBootstrap.js');
 
-      setLoadProgress(65);
-      setLoadStepLabel('Loading BPE-1024 Tokenizer & Shakespeare vocabulary...');
-      await new Promise((r) => setTimeout(r, 60));
-
-      setLoadProgress(85);
-      setLoadStepLabel('Mounting Shard Vault, Audio & Companion Drone...');
-
-      await initApp();
+      setLoadProgress(45);
+      setLoadStepLabel('Preparing the starting terrain...');
+      await initApp((percent, label) => {
+        setLoadProgress(percent);
+        setLoadStepLabel(label);
+      });
 
       setLoadProgress(100);
       setLoadStepLabel('Entering World...');
-      await new Promise((r) => setTimeout(r, 120));
 
       setAppState('running');
 

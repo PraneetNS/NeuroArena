@@ -49,7 +49,11 @@ export async function loadTerrainTextures(
     });
   };
 
-  await Promise.all(textureNames.map(loadSingle));
+  try {
+    await Promise.all(textureNames.map(loadSingle));
+  } finally {
+    ktx2Loader.dispose();
+  }
 
   return {
     grassDiffuse: loadedMap.get('grass_diffuse')!,

@@ -4,12 +4,12 @@
  *
  * Launches headed Chrome at 1366x768, DPR 1 against `apps/game` (`vite preview`),
  * using CDP `Emulation.setCPUThrottlingRate` (1x, 4x, 6x):
- *   - Profile P0: RTX 3050 baseline (auto renderer, 1x CPU) -> ultra-low, low, medium
+ *   - Profile P0: active GPU baseline (auto renderer, 1x CPU) -> ultra-low, low, medium
  *   - Profile P1: WebGL2 + 4x CPU throttle (?renderer=webgl&trainer=cpu) -> ultra-low, low
  *   - Profile P2: WebGL2 + 6x CPU throttle (?renderer=webgl&trainer=cpu) -> ultra-low, low
  *
  * Measures:
- *   1. 5 canonical photo spots (5s warm-up, 3 cold-start repeats):
+ *   1. 5 canonical photo spots (5s warm-up, 3 cold-start repeats with a 3-loop memory sequence):
  *      FPS mean/std, p95 frame ms, draw calls, triangles, JS heap MB, budget PASS/FAIL.
  *   2. Concurrent CPU training (default Pebble) + 3D world render at P1 & P2:
  *      training ms/step, game FPS, FPS-floor auto-pause triggered, est. wall time.
@@ -24,10 +24,16 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-const PORT = 4181;
-let nextCdpPort = 9260;
+const PORT = Number(process.env.HARNESS_PORT || 4181);
+let nextCdpPort = Number(process.env.HARNESS_CDP_PORT || 9260);
 const CHROME_PATH = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const REPEATS = Number(process.env.HARNESS_REPEATS || 3);
+const REPEATS = Number(process.env.REPEATS || process.env.HARNESS_REPEATS || 3);
+const LOOPS = Number(process.env.HARNESS_LOOPS || 3);
+const NETWORKS = {
+  local: null,
+  'fast-4g': { latency: 60, downloadThroughput: 4_000_000 / 8, uploadThroughput: 3_000_000 / 8 },
+  'slow-4g': { latency: 150, downloadThroughput: 1_600_000 / 8, uploadThroughput: 750_000 / 8 }
+};
 const WARMUP_MS = Number(process.env.HARNESS_WARMUP_MS || 5000);
 const SAMPLE_MS = Number(process.env.HARNESS_SAMPLE_MS || 2000);
 
@@ -40,14 +46,14 @@ const SPOT_IDS = [
 ];
 
 const TIER_BUDGETS = {
-  'ultra-low': { dc: 80, tris: 90000, fps: 30 },
+  'ultra-low': { dc: 70, tris: 90000, fps: 30 },
   low: { dc: 120, tris: 150000, fps: 30 },
   medium: { dc: 250, tris: 400000, fps: 45 },
   high: { dc: 500, tris: 900000, fps: 60 }
 };
 
 const PROFILES = [
-  { id: 'P0', label: 'RTX 3050 baseline (1x CPU)', renderer: 'auto', trainer: 'auto', throttle: 1, tiers: ['ultra-low', 'low', 'medium'], emulated: false },
+  { id: 'P0', label: 'Active GPU baseline (1x CPU)', renderer: 'auto', trainer: 'auto', throttle: 1, tiers: ['ultra-low', 'low', 'medium'], emulated: false },
   { id: 'P1', label: 'WebGL2 + 4x CPU throttle', renderer: 'webgl', trainer: 'cpu', throttle: 4, tiers: ['ultra-low', 'low'], emulated: true },
   { id: 'P2', label: 'WebGL2 + 6x CPU throttle', renderer: 'webgl', trainer: 'cpu', throttle: 6, tiers: ['ultra-low', 'low'], emulated: true }
 ];
@@ -109,7 +115,7 @@ function connectCdp(wsUrl) {
   });
 }
 
-async function launchFreshSession(url, throttleRate) {
+async function launchFreshSession(url, throttleRate, network = 'local') {
   const cdpPort = nextCdpPort++;
   const profileDir = path.join(os.tmpdir(), `na_harness_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
   const chrome = spawn(CHROME_PATH, [
@@ -120,20 +126,35 @@ async function launchFreshSession(url, throttleRate) {
     '--enable-unsafe-webgpu',
     '--disable-gpu-sandbox',
     '--enable-precise-memory-info',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows',
+    '--disable-features=CalculateNativeWinOcclusion',
     '--window-size=1366,768',
     'about:blank'
   ], { stdio: 'ignore' });
 
   await waitForUrl(`http://127.0.0.1:${cdpPort}/json/version`);
+  const version = await (await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).json();
   const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
   const pageTarget = targets.find(t => t.type === 'page');
   console.error(`[DBG] Connected CDP port=${cdpPort} target=${pageTarget?.url}`);
   const cdp = await connectCdp(pageTarget.webSocketDebuggerUrl);
 
   await cdp.send('Page.enable');
+  await cdp.send('Page.bringToFront');
+  await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.__benchSpawnHeapPeak = 0;
+    const sampleSpawnHeap = () => {
+      if (performance.memory) window.__benchSpawnHeapPeak = Math.max(window.__benchSpawnHeapPeak, performance.memory.usedJSHeapSize);
+      if (!window.__game?.controllable) setTimeout(sampleSpawnHeap, 100);
+    };
+    sampleSpawnHeap();
+  ` });
   await cdp.send('Runtime.enable');
   await cdp.send('Network.enable');
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+  if (NETWORKS[network]) await cdp.send('Network.emulateNetworkConditions', { offline: false, ...NETWORKS[network] });
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width: 1366,
     height: 768,
@@ -147,6 +168,7 @@ async function launchFreshSession(url, throttleRate) {
     wireBytes += p.encodedDataLength || 0;
   });
 
+  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   const navT0 = Date.now();
   console.error(`[DBG] Navigating to ${url}`);
   await cdp.send('Page.navigate', { url });
@@ -163,6 +185,7 @@ async function launchFreshSession(url, throttleRate) {
 
   return {
     cdp,
+    chromeVersion: version.Browser,
     getWireBytes: () => wireBytes,
     navT0,
     cleanup() {
@@ -180,7 +203,8 @@ async function waitForControllableGame(cdp) {
   const expr = `
     (async () => {
       for (let i = 0; i < 240; i++) {
-        if (window.__game && window.__game.world && window.__game.shardWorld) return 'ready';
+        if (window.__game?.controllable === true || (window.__game && window.__game.controllable === undefined && window.__game.world?.terrain?.getStats(window.__game.world.camera).visibleChunks > 0)) return 'ready';
+        if (window.__game) { await new Promise(r => setTimeout(r, 250)); continue; }
         const btns = Array.from(document.querySelectorAll('button'));
         const enterBtn = btns.find(b => /enter|start|play|continue|launch|explore|begin|world/i.test(b.textContent || '')) || btns[0];
         if (enterBtn && !enterBtn.disabled) enterBtn.click();
@@ -194,19 +218,20 @@ async function waitForControllableGame(cdp) {
   if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
 }
 
-async function measureSpotStats(cdp, spotIds, warmupMs, sampleMs) {
+async function measureSpotStats(cdp, spotIds, warmupMs, sampleMs, loops = 1) {
   const expr = `
     (async () => {
       const game = window.__game;
       // 5s cold-start warm-up
       await new Promise(r => setTimeout(r, ${warmupMs}));
       const out = [];
-      for (const spotId of ${JSON.stringify(spotIds)}) {
-        if (typeof game.teleportToPhotoSpot === 'function') {
-          game.teleportToPhotoSpot(spotId);
+      for (let loop = 0; loop < ${loops}; loop++) for (const spotId of ${JSON.stringify(spotIds)}) {
+        if (typeof game.setPhotoSpot === 'function') {
+          game.setPhotoSpot(spotId);
         }
         await new Promise(r => setTimeout(r, 800));
         const dts = [];
+        let peakHeap = 0;
         let last = performance.now();
         const tEnd = last + ${sampleMs};
         await new Promise(resolve => {
@@ -214,6 +239,7 @@ async function measureSpotStats(cdp, spotIds, warmupMs, sampleMs) {
             const dt = now - last;
             last = now;
             if (dt > 0 && dt < 1000) dts.push(dt);
+            if (performance.memory) peakHeap = Math.max(peakHeap, performance.memory.usedJSHeapSize);
             if (now >= tEnd) resolve();
             else requestAnimationFrame(tick);
           }
@@ -227,12 +253,19 @@ async function measureSpotStats(cdp, spotIds, warmupMs, sampleMs) {
         const heapMB = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0;
         out.push({
           spotId,
+          loop: loop + 1,
           fps: +fps.toFixed(1),
+          camera: game.world.camera.position.toArray(),
           p95Ms: +p95Ms.toFixed(1),
           drawCalls: stats.drawCalls,
           triangles: stats.totalTriangles,
           heapMB: +heapMB.toFixed(1),
+          sampledPeakHeapMB: +(peakHeap / 1048576).toFixed(1),
           backend: stats.backendName,
+          gpu: stats.gpuName || game.deviceProfile?.webgl2Renderer,
+          geometries: game.world.renderer.info?.memory?.geometries,
+          textures: game.world.renderer.info?.memory?.textures,
+          gpuMemoryEstimateMB: stats.gpuMemoryMB,
           tier: stats.qualityTier
         });
       }
@@ -244,16 +277,116 @@ async function measureSpotStats(cdp, spotIds, warmupMs, sampleMs) {
   return r.result.value;
 }
 
-async function runConcurrentTest(profile) {
+async function captureContactSheet(cdp, profile, tier) {
+  const images = [];
+  const wasVisible = await cdp.send('Runtime.evaluate', { expression: 'window.__game.statsOverlay.isVisible()', returnByValue: true });
+  await cdp.send('Runtime.evaluate', { expression: 'window.__game.statsOverlay.setVisible(false)', returnByValue: true });
+  try {
+  for (const spotId of SPOT_IDS) {
+    const r = await cdp.send('Runtime.evaluate', { expression: `window.__game.setPhotoSpot(${JSON.stringify(spotId)});`, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    images.push({ spotId, data: shot.data });
+  }
+  const composed = await cdp.send('Runtime.evaluate', { expression: `(async () => {
+    const images = ${JSON.stringify(images)};
+    const canvas = document.createElement('canvas');
+    const w = 683, h = 384, header = 30;
+    canvas.width = w * 2; canvas.height = (h + header) * Math.ceil(images.length / 2);
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#080d17'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < images.length; i++) {
+      const img = new Image(); img.src = 'data:image/png;base64,' + images[i].data; await img.decode();
+      const x = i % 2 * w, y = Math.floor(i / 2) * (h + header);
+      ctx.drawImage(img, x, y + header, w, h);
+      ctx.font = '16px sans-serif'; ctx.fillStyle = '#e8e4da'; ctx.fillText(images[i].spotId, x + 12, y + 21);
+    }
+    return canvas.toDataURL('image/png').split(',')[1];
+  })()`, awaitPromise: true, returnByValue: true });
+  if (composed.exceptionDetails) throw new Error(JSON.stringify(composed.exceptionDetails));
+  const file = path.resolve('../../docs/screenshots', `low-end-${profile.id}-${tier}.png`);
+  fs.writeFileSync(file, Buffer.from(composed.result.value, 'base64'));
+  return file;
+  } finally {
+    if (wasVisible.result.value) await cdp.send('Runtime.evaluate', { expression: 'window.__game.statsOverlay.setVisible(true)', returnByValue: true });
+  }
+}
+
+async function traceMainThread(cdp) {
+  const events = [];
+  cdp.on('Tracing.dataCollected', ({ value }) => events.push(...value));
+  const finished = new Promise(resolve => cdp.on('Tracing.tracingComplete', resolve));
+  await cdp.send('Tracing.start', { categories: 'devtools.timeline,blink.user_timing,v8,disabled-by-default-devtools.timeline', transferMode: 'ReportEvents' });
+  const sample = await cdp.send('Runtime.evaluate', { expression: `(async () => {
+    const game = window.__game;
+    game.setPhotoSpot('camp_dusk');
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const totals = {};
+    const originals = [];
+    let nestedTime = 0;
+    for (const [group, object, method] of [
+      ['player', game.player, 'update'], ['camera', game.world, 'updateCamera'],
+      ['shards', game.shardWorld, 'update'], ['terrain', game.world.terrain, 'update'],
+      ['environment', game.world.environment, 'update'], ['world', game.world, 'update'],
+      ['render submission', game.world, 'render'], ['HUD', game, 'updateHUD'],
+      ['ShardHUD', game, 'renderShardHUD'], ['stats', game.statsOverlay, 'update']
+    ]) {
+      if (!object || typeof object[method] !== 'function') continue;
+      const original = object[method];
+      originals.push([object, method, original]);
+      object[method] = function (...args) {
+        const initialNested = nestedTime;
+        const start = performance.now();
+        try { return original.apply(this, args); }
+        finally {
+          const elapsed = performance.now() - start;
+          totals[group] = (totals[group] || 0) + Math.max(0, elapsed - (nestedTime - initialNested));
+          nestedTime = initialNested + elapsed;
+        }
+      };
+    }
+    let frames = 0;
+    const start = performance.now();
+    try {
+      await new Promise(resolve => { const tick = now => { frames++; if (now - start >= 3000) resolve(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+      return { frames, gpu: game.world.getFullStats().gpuName, measuredDurationMs: performance.now() - start, functionGroupMsPerFrame: Object.fromEntries(Object.entries(totals).map(([name, ms]) => [name, +(ms / frames).toFixed(3)])) };
+    } finally {
+      for (const [object, method, original] of originals) object[method] = original;
+    }
+  })()`, awaitPromise: true, returnByValue: true });
+  await cdp.send('Tracing.end');
+  await finished;
+  const main = events.find(e => e.name === 'thread_name' && e.args?.name === 'CrRendererMain' && events.some(f => f.pid === e.pid && f.tid === e.tid && f.name === 'FireAnimationFrame'));
+  if (!main) return { ...sample.result.value, error: 'Renderer main thread missing from trace' };
+  const totals = {};
+  const groups = { Layout: 'style/layout', UpdateLayoutTree: 'style/layout', RecalculateStyles: 'style/layout', Paint: 'render', PrePaint: 'render', CompositeLayers: 'render', RasterTask: 'render', MinorGC: 'GC', MajorGC: 'GC', V8GCScavenger: 'GC', V8GCIncrementalMarking: 'GC', FunctionCall: 'scripting', EvaluateScript: 'scripting', RunMicrotasks: 'scripting' };
+  // Exclusive time: use the deepest classified complete event for each interval.
+  const spans = events.filter(e => e.pid === main.pid && e.tid === main.tid && e.ph === 'X' && e.dur > 0 && groups[e.name]);
+  const points = spans.flatMap(e => [{ time: e.ts, event: e, start: true }, { time: e.ts + e.dur, event: e, start: false }]).sort((a,b) => a.time-b.time);
+  const active = new Set();
+  let last = points[0]?.time || 0;
+  for (const point of points) {
+    const deepest = [...active].sort((a,b) => b.ts-a.ts || a.dur-b.dur)[0];
+    if (deepest) {
+      const name = deepest.name === 'FunctionCall' && deepest.args?.data?.functionName ? `scripting: ${deepest.args.data.functionName}` : groups[deepest.name];
+      totals[name] = (totals[name] || 0) + point.time - last;
+    }
+    if (point.start) active.add(point.event); else active.delete(point.event);
+    last = point.time;
+  }
+  return { ...sample.result.value, eventCount: events.length, exclusiveMilliseconds: Object.fromEntries(Object.entries(totals).map(([key,value]) => [key, +(value/1000).toFixed(2)])) };
+}
+
+async function runConcurrentTest(profile, focus = false) {
   // Let AdaptiveQuality choose tier (no ?tier= override), force ?renderer=webgl&trainer=cpu
-  const url = `http://localhost:${PORT}/?renderer=${profile.renderer}&trainer=${profile.trainer}`;
+  const url = `http://localhost:${PORT}/?direct=1&renderer=${profile.renderer}&trainer=${profile.trainer}`;
   const sess = await launchFreshSession(url, profile.throttle);
   try {
     await waitForControllableGame(sess.cdp);
     const expr = `
       (async () => {
         const game = window.__game;
-        const mlCore = window.__mlCore;
+        const mlCore = window.__mlCore || await window.__loadMLCore();
         // Let AdaptiveQuality settle for 5s
         await new Promise(r => setTimeout(r, 5000));
         const aqBefore = game.adaptiveQuality?.getState();
@@ -268,7 +401,7 @@ async function runConcurrentTest(profile) {
           contextLen: budget.seqLen,
           lr: 4e-3,
           warmupSteps: 20,
-          totalSteps: budget.defaultSteps,
+          totalSteps: 1500,
           seed: 42,
           threads: budget.maxCpuThreads
         });
@@ -283,6 +416,11 @@ async function runConcurrentTest(profile) {
         const frameDts = [];
         let running = true;
         let fpsFloorTriggered = false;
+        let paused = false;
+        let dutyDelay = 0;
+        game.activeRuntime = { isRunning: () => running && !paused, setRenderDutyCycle: ms => { dutyDelay = ms; }, setThrottle: () => {}, pause: () => { paused = true; }, resume: () => { paused = false; } };
+        if (${focus}) game.setFocusTraining(true);
+        const tierHistory = [{ step: 0, tier: game.world.getFullStats().qualityTier }];
         const fpsFloor = (chosenTier === 'ultra-low' || chosenTier === 'low' ? 30 : 45) * 0.75;
         let lastF = performance.now();
         function fLoop(now) {
@@ -300,27 +438,40 @@ async function runConcurrentTest(profile) {
 
         await trainer.step(batch); // warmup
         const t0 = performance.now();
-        const N = 30;
-        for (let i = 0; i < N; i++) {
+        const initialFrames = game.renderedFrames;
+        const N = 1500;
+        let completed = 0;
+        for (let i = 0; i < N && !paused; i++) {
+          if (dutyDelay) await new Promise(resolve => setTimeout(resolve, dutyDelay));
           await trainer.step(batch);
+          completed++;
+          const tier = game.world.getFullStats().qualityTier;
+          if (tier !== tierHistory.at(-1).tier) tierHistory.push({ step: completed, tier });
         }
         const elapsedMs = performance.now() - t0;
         running = false;
         trainer.dispose();
 
-        const msPerStep = elapsedMs / N;
+        const msPerStep = elapsedMs / Math.max(1, completed);
         const meanFrameDt = frameDts.reduce((a, b) => a + b, 0) / Math.max(1, frameDts.length);
-        const gameFps = 1000 / Math.max(1, meanFrameDt);
-        const estWallSec = (msPerStep * budget.defaultSteps) / 1000;
+        const gameFps = typeof initialFrames === "number" ? (game.renderedFrames - initialFrames) * 1000 / elapsedMs : 1000 / Math.max(1, meanFrameDt);
+        const estWallSec = elapsedMs / 1000;
+        game.setFocusTraining(false);
+        game.activeRuntime = null;
 
         return {
           chosenTier,
+          focus: ${focus},
+          tierHistory,
+          completedSteps: completed,
+          paused,
+          gpu: game.world.getFullStats().gpuName,
           threads: budget.maxCpuThreads,
-          budgetSteps: budget.defaultSteps,
+          budgetSteps: N,
           trainMsPerStep: +msPerStep.toFixed(2),
           gameFps: +gameFps.toFixed(1),
           fpsFloorTriggered,
-          estDefaultRunWallSec: +estWallSec.toFixed(1)
+          actualWallSec: +estWallSec.toFixed(1)
         };
       })()
     `;
@@ -332,9 +483,43 @@ async function runConcurrentTest(profile) {
   }
 }
 
-async function runColdStartP1() {
-  const url = `http://localhost:${PORT}/?tier=ultra-low&renderer=webgl&trainer=cpu`;
-  const sess = await launchFreshSession(url, 4);
+async function runPebbleSeeds() {
+  const sess = await launchFreshSession(`http://localhost:${PORT}/?direct=1&tier=ultra-low&renderer=webgl&trainer=cpu`, 1);
+  const results = [];
+  try {
+    await waitForControllableGame(sess.cdp);
+    for (const seed of [42, 101, 202, 303, 404]) {
+      const r = await sess.cdp.send('Runtime.evaluate', { expression: `(async () => {
+        const core = window.__mlCore || await window.__loadMLCore();
+        const [train, val] = await Promise.all(['/assets/train_tokens_174k.bin','/assets/val_tokens_215k.bin'].map(async url => new Uint32Array(new Uint16Array(await (await fetch(url)).arrayBuffer()))));
+        const B = 8, T = 64, totalSteps = 1500, seed = ${seed}, config = core.MODEL_PRESETS.Pebble.config;
+        const trainer = new core.CpuWasmTrainer({ maxThreads: 1 });
+        await trainer.init(config, { vocabSize: 1024, version: 'bpe1024-v2' }, { batchSize: B, contextLen: T, lr: 0.004, minLR: 0.0004, warmupSteps: 50, totalSteps, weightDecay: 0.1, maxGradNorm: 1, seed, threads: 1 });
+        try {
+          const loader = core.DataLoader.fromSplits(train, val, seed);
+          const validation = core.DataLoader.fromSplits(train, val, 999999);
+          const batches = Array.from({ length: 8 }, () => { const b = validation.getBatch('val', B, T); return { inputs: b.inputs, targets: b.targets, batchSize: B, seqLen: T }; });
+          let best = Infinity, final = Infinity;
+          const start = performance.now();
+          for (let step = 1; step <= totalSteps; step++) {
+            const b = loader.getBatch('train', B, T);
+            await trainer.step({ inputs: b.inputs, targets: b.targets, batchSize: B, seqLen: T });
+            if (step % 250 === 0) { final = await trainer.evalLoss(batches); best = Math.min(best, final); }
+          }
+          return { seed, bestValNats: best, finalValNats: final, threshold: 4.6695, margin: 4.6695 - best, wallSec: (performance.now()-start)/1000, gpu: window.__game.world.getFullStats().gpuName, trainTokens: train.length, valTokens: val.length };
+        } finally { trainer.dispose(); }
+      })()`, awaitPromise: true, returnByValue: true });
+      if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
+      results.push(r.result.value);
+      console.error(`[Pebble result] ${JSON.stringify(results.at(-1))}`);
+    }
+    return results;
+  } finally { sess.cleanup(); }
+}
+
+async function runColdStart(profile, network) {
+  const url = `http://localhost:${PORT}/?direct=1&tier=ultra-low&renderer=${profile.renderer}&trainer=${profile.trainer}`;
+  const sess = await launchFreshSession(url, profile.throttle, network);
   try {
     await waitForControllableGame(sess.cdp);
     const controllableSec = (Date.now() - sess.navT0) / 1000;
@@ -347,7 +532,7 @@ async function runColdStartP1() {
         const t0 = performance.now();
         while (performance.now() - t0 < 15000) {
           const shards = game.shardWorld?.worldState?.shards || [];
-          if (shards.length > 0) {
+          if (shards.some(s => game.shardWorld.isShardHarvestable(s))) {
             firstShardMs = performance.now() - t0;
             break;
           }
@@ -355,21 +540,28 @@ async function runColdStartP1() {
         }
         const heapMB = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0;
         return {
+          controllableMark: performance.getEntriesByName('na-controllable')[0]?.startTime,
+          firstShardMark: performance.getEntriesByName('na-first-harvestable')[0]?.startTime,
           firstShardExtraSec: +(firstShardMs / 1000).toFixed(2),
-          shardCount: game.shardWorld?.worldState?.shards?.length || 0,
-          peakHeapMB: +heapMB.toFixed(1)
+          shardCount: game.shardWorld.worldState.shards.filter(s => game.shardWorld.isShardHarvestable(s)).length,
+          gpu: game.world.getFullStats().gpuName,
+          peakHeapMB: +(Math.max(window.__benchSpawnHeapPeak || 0, heapMB * 1048576) / 1048576).toFixed(1)
         };
       })()
     `;
     const r = await sess.cdp.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
     const val = r.result.value;
     return {
-      controllableSec: +controllableSec.toFixed(2),
-      firstHarvestableShardSec: +(controllableSec + val.firstShardExtraSec).toFixed(2),
+      profile: profile.id,
+      network,
+      controllableSec: +((val.controllableMark ?? controllableSec * 1000) / 1000).toFixed(2),
+      firstHarvestableShardSec: +((val.firstShardMark ?? (controllableSec + val.firstShardExtraSec) * 1000) / 1000).toFixed(2),
       wireMB: +(wireBytesAtControllable / 1048576).toFixed(2),
       wireBytes: wireBytesAtControllable,
       peakHeapMB: val.peakHeapMB,
-      shardCount: val.shardCount
+      shardCount: val.shardCount,
+      gpu: val.gpu,
+      chrome: sess.chromeVersion
     };
   } finally {
     sess.cleanup();
@@ -380,18 +572,31 @@ const server = startPreview();
 try {
   await waitForUrl(`http://localhost:${PORT}/`);
   const spotTable = [];
+  const traceSummaries = [];
 
-  for (const prof of PROFILES) {
-    for (const tier of prof.tiers) {
+  for (const prof of (process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY ? [] : [...PROFILES].reverse()).filter(p => !process.env.HARNESS_PROFILE || p.id === process.env.HARNESS_PROFILE)) {
+    for (const tier of prof.tiers.filter(t => !process.env.HARNESS_TIER || t === process.env.HARNESS_TIER)) {
       console.error(`[Harness] Running ${prof.id} (${prof.throttle}x CPU, ${prof.renderer}) @ ${tier} (${REPEATS} cold-start repeats)...`);
       const allSamples = [];
       for (let rep = 0; rep < REPEATS; rep++) {
-        const url = `http://localhost:${PORT}/?tier=${tier}&renderer=${prof.renderer}&trainer=${prof.trainer}`;
+        const url = `http://localhost:${PORT}/?direct=1&tier=${tier}&renderer=${prof.renderer}&trainer=${prof.trainer}`;
         const sess = await launchFreshSession(url, prof.throttle);
         try {
           await waitForControllableGame(sess.cdp);
-          const spots = await measureSpotStats(sess.cdp, SPOT_IDS, WARMUP_MS, SAMPLE_MS);
-          allSamples.push(...spots);
+          if (process.env.HARNESS_TRACE && rep === 0 && prof.id === 'P2' && tier === 'ultra-low') {
+            traceSummaries.push(await traceMainThread(sess.cdp));
+            console.error(`[Trace result] ${JSON.stringify(traceSummaries.at(-1))}`);
+          }
+          const spots = await measureSpotStats(sess.cdp, SPOT_IDS, WARMUP_MS, SAMPLE_MS, rep === 0 && tier !== 'medium' ? LOOPS : 1);
+          const beforeGc = await sess.cdp.send('Runtime.getHeapUsage');
+          await sess.cdp.send('HeapProfiler.collectGarbage');
+          const afterGc = await sess.cdp.send('Runtime.getHeapUsage');
+          const heapAfterLoop = { beforeGcMB: +(beforeGc.usedSize / 1048576).toFixed(1), afterGcMB: +(afterGc.usedSize / 1048576).toFixed(1) };
+          console.error(`[Heap after loop] ${JSON.stringify({ profile: prof.id, tier, repeat: rep + 1, gpu: spots[0]?.gpu, ...heapAfterLoop })}`);
+          allSamples.push(...spots.map(spot => ({ ...spot, repeat: rep + 1, chrome: sess.chromeVersion, heapAfterLoop })));
+          if (process.env.HARNESS_SCREENSHOTS && prof.id === 'P2' && rep === 0 && tier !== 'medium') {
+            console.error(`[Contact sheet] ${await captureContactSheet(sess.cdp, prof, tier)}`);
+          }
           console.error(`[Harness]   ${prof.id} @ ${tier} repeat ${rep + 1}/${REPEATS} done (avg fps ${(spots.reduce((a, b) => a + b.fps, 0) / spots.length).toFixed(1)})`);
         } finally {
           sess.cleanup();
@@ -403,9 +608,10 @@ try {
       const p95Ms = Math.max(...allSamples.map(s => s.p95Ms));
       const maxDc = Math.max(...allSamples.map(s => s.drawCalls));
       const maxTris = Math.max(...allSamples.map(s => s.triangles));
-      const maxHeap = Math.max(...allSamples.map(s => s.heapMB));
+      const maxHeap = Math.max(...allSamples.map(s => s.sampledPeakHeapMB ?? s.heapMB));
       const b = TIER_BUDGETS[tier];
-      const pass = meanFps >= b.fps && maxDc <= b.dc && maxTris <= b.tris;
+      const minimumFps = prof.id === 'P1' && tier === 'low' ? 45 : b.fps;
+      const pass = allSamples.every(s => s.fps >= minimumFps && s.drawCalls <= b.dc && s.triangles <= b.tris && (prof.id !== 'P2' || tier !== 'ultra-low' || s.p95Ms <= 45));
 
       spotTable.push({
         profile: prof.id,
@@ -413,6 +619,9 @@ try {
         throttle: `${prof.throttle}x`,
         tier,
         backend: allSamples[0]?.backend || 'unknown',
+        gpu: allSamples[0]?.gpu || 'unknown',
+        chrome: allSamples[0]?.chrome,
+        samples: allSamples,
         fpsMean: +meanFps.toFixed(1),
         fpsStd: +stdFps.toFixed(1),
         p95FrameMs: +p95Ms.toFixed(1),
@@ -420,28 +629,47 @@ try {
         maxTriangles: maxTris,
         jsHeapMB: +maxHeap.toFixed(1),
         budgetPass: pass,
-        budgetDetail: `dc<=${b.dc}(${maxDc <= b.dc ? 'OK' : 'FAIL'}), tris<=${b.tris}(${maxTris <= b.tris ? 'OK' : 'FAIL'}), fps>=${b.fps}(${meanFps >= b.fps ? 'OK' : 'FAIL'})`
+        budgetDetail: `dc<=${b.dc}(${maxDc <= b.dc ? 'OK' : 'FAIL'}), tris<=${b.tris}(${maxTris <= b.tris ? 'OK' : 'FAIL'}), fps>=${minimumFps}(${allSamples.every(s => s.fps >= minimumFps) ? 'OK' : 'FAIL'})`
       });
+      console.error(`[Spot result] ${JSON.stringify(spotTable.at(-1))}`);
     }
   }
 
-  const concurrentP1 = await runConcurrentTest(PROFILES[1]);
-  const concurrentP2 = await runConcurrentTest(PROFILES[2]);
-  const coldStartP1 = await runColdStartP1();
+  const concurrentP1 = (process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY) ? null : await runConcurrentTest(PROFILES[1]);
+  const concurrentP2 = (process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY) ? null : await runConcurrentTest(PROFILES[2]);
+  const focusP1 = (process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY) ? null : await runConcurrentTest(PROFILES[1], true);
+  const focusP2 = (process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY) ? null : await runConcurrentTest(PROFILES[2], true);
+  const coldStarts = [];
+  if (!process.env.HARNESS_SPOTS_ONLY && !process.env.HARNESS_SEEDS_ONLY) {
+    for (const prof of PROFILES.filter(p => !process.env.HARNESS_PROFILE || p.id === process.env.HARNESS_PROFILE)) {
+      for (const network of Object.keys(NETWORKS).filter(n => !process.env.HARNESS_NETWORK || n === process.env.HARNESS_NETWORK)) {
+        for (let repeat = 0; repeat < REPEATS; repeat++) {
+          coldStarts.push(await runColdStart(prof, network));
+          console.error(`[Cold result] ${JSON.stringify(coldStarts.at(-1))}`);
+        }
+      }
+    }
+  }
 
+  const pebbleSeeds = process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY ? [] : await runPebbleSeeds();
   console.log(JSON.stringify({
     host: { cpu: os.cpus()[0].model, cores: os.cpus().length },
     viewport: '1366x768 DPR 1',
     warmupMs: WARMUP_MS,
     repeats: REPEATS,
     spotTable,
-    concurrent: { P1: concurrentP1, P2: concurrentP2 },
-    coldStartUltraLowP1: coldStartP1
+    traceSummaries,
+    concurrent: { P1: concurrentP1, P2: concurrentP2, focusP1, focusP2 },
+    coldStarts,
+    pebbleSeeds
   }, null, 2));
 } catch (err) {
   console.error('Harness error:', err);
-  process.exit(1);
+  process.exitCode = 1;
 } finally {
-  server.kill();
-  process.exit(0);
+  if (process.platform === 'win32' && server.pid) {
+    const killer = spawn('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+    await new Promise(resolve => { killer.once('exit', resolve); killer.once('error', resolve); });
+  } else server.kill();
+  process.exit(process.exitCode || 0);
 }

@@ -54,11 +54,14 @@ export class TerrainManager {
 
   private chunks: Map<string, TerrainChunk> = new Map();
   private material: THREE.MeshStandardNodeMaterial;
+  private textures: TerrainTextures;
+  private disposed = false;
   private qualityTier: QualityTier = 'high';
   private quality: QualityConfig = QUALITY_PRESETS.high;
 
   private worker: Worker | null = null;
   private pendingRequests: Map<string, TerrainChunk> = new Map();
+  private requestId = 0;
 
   constructor(textures: TerrainTextures, qualityTier: QualityTier = 'high') {
 
@@ -66,6 +69,7 @@ export class TerrainManager {
     this.quality = QUALITY_PRESETS[qualityTier];
 
     // 1. Initialize TSL Terrain Node Material
+    this.textures = textures;
     this.material = createTerrainMaterial(textures);
 
     // 2. Initialize Web Worker for off-thread mesh generation
@@ -76,6 +80,12 @@ export class TerrainManager {
    * Updates terrain material with streamed high-resolution textures.
    */
   public updateTextures(textures: TerrainTextures): void {
+    if (this.disposed) {
+      for (const texture of Object.values(textures)) texture.dispose();
+      return;
+    }
+    const previousTextures = this.textures;
+    this.textures = textures;
     const oldMaterial = this.material;
     this.material = createTerrainMaterial(textures);
     for (const chunk of this.chunks.values()) {
@@ -86,6 +96,10 @@ export class TerrainManager {
     try {
       oldMaterial.dispose();
     } catch {}
+    const retained = new Set(Object.values(textures));
+    for (const texture of Object.values(previousTextures)) {
+      if (!retained.has(texture)) texture.dispose();
+    }
   }
 
   private initWorker(): void {
@@ -100,7 +114,10 @@ export class TerrainManager {
 
       this.worker.onerror = (err) => {
         console.warn('Terrain Web Worker error, falling back to sync CPU generation:', err);
+        this.worker?.terminate();
         this.worker = null;
+        for (const chunk of this.pendingRequests.values()) chunk.isPending = false;
+        this.pendingRequests.clear();
       };
     } catch (err) {
       console.warn('Web Workers not available in this environment, using sync generation:', err);
@@ -112,7 +129,7 @@ export class TerrainManager {
     const chunk = this.pendingRequests.get(data.chunkKey);
     this.pendingRequests.delete(data.chunkKey);
 
-    if (!chunk) return;
+    if (!chunk || this.chunks.get(chunk.key) !== chunk) return;
 
     // Build Three.js BufferGeometry
     const geometry = new THREE.BufferGeometry();
@@ -128,6 +145,10 @@ export class TerrainManager {
   public setQualityTier(tier: QualityTier): void {
     this.qualityTier = tier;
     this.quality = QUALITY_PRESETS[tier];
+  }
+
+  public hasGroundAt(x: number, z: number): boolean {
+    return this.chunks.get(`${Math.floor(x / this.chunkSize)}_${Math.floor(z / this.chunkSize)}`)?.isReady ?? false;
   }
 
   public getQualityTier(): QualityTier {
@@ -194,7 +215,7 @@ export class TerrainManager {
         }
 
         // Needs initial build or LOD upgrade/downgrade
-        if (!chunk.isReady || (chunk.lod !== targetLod && !chunk.isPending)) {
+        if (!chunk.isPending && (!chunk.isReady || chunk.lod !== targetLod)) {
           chunksToBuild.push({ chunk, lod: targetLod, dist });
         }
       }
@@ -205,13 +226,15 @@ export class TerrainManager {
       if (!neededKeys.has(key)) {
         chunk.dispose(this.group);
         this.chunks.delete(key);
-        this.pendingRequests.delete(key);
+
       }
     }
 
     // 3. Dispatch chunk build requests (sorted closest first)
     chunksToBuild.sort((a, b) => a.dist - b.dist);
-    const maxChunks = this.worker ? this.quality.maxChunksPerFrame : 1;
+    const maxChunks = this.worker
+      ? Math.max(0, this.quality.maxChunksPerFrame - this.pendingRequests.size)
+      : 1;
     const buildBatch = chunksToBuild.slice(0, maxChunks);
 
     for (const item of buildBatch) {
@@ -221,11 +244,12 @@ export class TerrainManager {
 
   private dispatchChunkBuild(chunk: TerrainChunk, lod: 0 | 1 | 2): void {
     chunk.isPending = true;
-    this.pendingRequests.set(chunk.key, chunk);
+    const requestKey = `${chunk.key}:${++this.requestId}`;
+    this.pendingRequests.set(requestKey, chunk);
 
     if (this.worker) {
       const req: ChunkBuildRequest = {
-        chunkKey: chunk.key,
+        chunkKey: requestKey,
         chunkX: chunk.chunkX,
         chunkZ: chunk.chunkZ,
         chunkSize: this.chunkSize,
@@ -244,7 +268,7 @@ export class TerrainManager {
       geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
 
       chunk.setMesh(geometry, this.material, lod, this.group);
-      this.pendingRequests.delete(chunk.key);
+      this.pendingRequests.delete(requestKey);
     }
   }
 
@@ -332,6 +356,7 @@ export class TerrainManager {
   }
 
   public dispose(): void {
+    this.disposed = true;
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;
@@ -340,6 +365,8 @@ export class TerrainManager {
       chunk.dispose(this.group);
     }
     this.chunks.clear();
+    this.pendingRequests.clear();
     this.material.dispose();
+    for (const texture of Object.values(this.textures)) texture.dispose();
   }
 }
