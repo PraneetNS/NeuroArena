@@ -284,18 +284,26 @@ async function waitForControllableGame(cdp) {
 }
 
 async function probeDisplayRefreshHz(cdp) {
+  // Sample post-warmup steady-state rAF cadence so cold-start shader compilation
+  // does not drag median dt down (previously caused 43.3 Hz during an uncapped 293 FPS run).
   const r = await cdp.send('Runtime.evaluate', {
     expression: `new Promise(resolve => {
       const dts = [];
       let last = performance.now();
-      const end = last + 500;
+      const end = last + 1000;
       function tick(now) {
         const dt = now - last; last = now;
-        if (dt > 1 && dt < 100) dts.push(dt);
+        if (dt > 0.5 && dt < 50) dts.push(dt);
         if (now >= end) {
           dts.sort((a, b) => a - b);
           const med = dts.length ? dts[Math.floor(dts.length / 2)] : 16.67;
-          resolve({ medianFrameMs: +med.toFixed(2), estHz: +(1000 / med).toFixed(1), samples: dts.length });
+          const p10 = dts.length ? dts[Math.floor(dts.length * 0.1)] : med;
+          const p90 = dts.length ? dts[Math.floor(dts.length * 0.9)] : med;
+          const estHz = +(1000 / med).toFixed(1);
+          const spreadRatio = (p90 - p10) / Math.max(0.1, med);
+          const commonHz = [60, 75, 90, 120, 144, 165, 240];
+          const nearRefresh = commonHz.some(h => Math.abs(estHz - h) / h < 0.03);
+          resolve({ medianFrameMs: +med.toFixed(2), estHz, spreadRatio: +spreadRatio.toFixed(3), likelyVsyncLocked: nearRefresh && spreadRatio < 0.08, samples: dts.length });
         } else requestAnimationFrame(tick);
       }
       requestAnimationFrame(tick);
@@ -303,7 +311,7 @@ async function probeDisplayRefreshHz(cdp) {
     awaitPromise: true,
     returnByValue: true
   });
-  return r.result?.value || { medianFrameMs: 0, estHz: 0, samples: 0 };
+  return r.result?.value || { medianFrameMs: 0, estHz: 0, spreadRatio: 0, likelyVsyncLocked: false, samples: 0 };
 }
 
 async function measureSpotStats(cdp, spotIds, warmupMs, sampleMs, loops = 1) {
@@ -684,15 +692,15 @@ try {
         const sess = await launchFreshSession(url, prof.throttle);
         try {
           const gpuInfo = await waitForControllableGame(sess.cdp);
-          if (!displayRefreshInfo) {
-            displayRefreshInfo = await probeDisplayRefreshHz(sess.cdp);
-            console.error(`[Harness] Display/rAF probe: ${displayRefreshInfo.estHz} Hz (median ${displayRefreshInfo.medianFrameMs} ms, vsyncCapped=${!UNCAPPED}) | GPU: ${gpuInfo.gpu} [${gpuInfo.gpuClass}]`);
-          }
           if (process.env.HARNESS_TRACE && rep === 0 && prof.id === 'P2' && tier === 'ultra-low') {
             traceSummaries.push(await traceMainThread(sess.cdp));
             console.error(`[Trace result] ${JSON.stringify(traceSummaries.at(-1))}`);
           }
           const spots = await measureSpotStats(sess.cdp, SPOT_IDS, WARMUP_MS, SAMPLE_MS, rep === 0 && tier !== 'medium' ? LOOPS : 1);
+          if (!displayRefreshInfo) {
+            displayRefreshInfo = await probeDisplayRefreshHz(sess.cdp);
+            console.error(`[Harness] Post-warmup rAF probe: ${displayRefreshInfo.estHz} Hz (median ${displayRefreshInfo.medianFrameMs} ms, spread=${displayRefreshInfo.spreadRatio}, likelyVsyncLocked=${displayRefreshInfo.likelyVsyncLocked}, vsyncCapped=${!UNCAPPED}) | GPU: ${gpuInfo.gpu} [${gpuInfo.gpuClass}]`);
+          }
           const beforeGc = await sess.cdp.send('Runtime.getHeapUsage');
           await sess.cdp.send('HeapProfiler.collectGarbage');
           const afterGc = await sess.cdp.send('Runtime.getHeapUsage');

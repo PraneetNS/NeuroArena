@@ -25,11 +25,15 @@ export class SoundEngine {
   private sfxVolume = 0.85;
   private ambientVolume = 0.6;
 
-  // Ambience generators
+  // Ambience generators & pooled buffers/nodes (avoid per-footstep GC churn)
   private isAmbientPlaying = false;
   private windSource: AudioBufferSourceNode | null = null;
   private windFilter: BiquadFilterNode | null = null;
   private waveGain: GainNode | null = null;
+  private ambientNoiseBuffer: AudioBuffer | null = null;
+  private footstepNoiseBuffer: AudioBuffer | null = null;
+  private footstepFilter: BiquadFilterNode | null = null;
+  private footstepGain: GainNode | null = null;
   private currentBiome = 'meadow_of_verse';
   private birdIntervalId: any = null;
 
@@ -62,6 +66,19 @@ export class SoundEngine {
         this.ambientGain = this.ctx.createGain();
         this.ambientGain.gain.setValueAtTime(this.ambientVolume, this.ctx.currentTime);
         this.ambientGain.connect(this.masterGain);
+
+        // 4. Pooled Footstep Nodes & Precomputed Noise Buffer (zero per-step buffer allocation)
+        const fsLen = Math.max(1, Math.floor(this.ctx.sampleRate * 0.08));
+        this.footstepNoiseBuffer = this.ctx.createBuffer(1, fsLen, this.ctx.sampleRate);
+        const fsData = this.footstepNoiseBuffer.getChannelData(0);
+        for (let i = 0; i < fsLen; i++) {
+          fsData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (fsLen * 0.3));
+        }
+        this.footstepFilter = this.ctx.createBiquadFilter();
+        this.footstepGain = this.ctx.createGain();
+        this.footstepGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+        this.footstepFilter.connect(this.footstepGain);
+        this.footstepGain.connect(this.sfxGain);
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -338,22 +355,15 @@ export class SoundEngine {
   public playFootstep(surface: SurfaceType = 'grass'): void {
     if (this.isMutedState) return;
     const ctx = this.getContext();
-    if (!ctx || !this.sfxGain) return;
+    if (!ctx || !this.sfxGain || !this.footstepNoiseBuffer || !this.footstepFilter || !this.footstepGain) return;
 
     const now = ctx.currentTime;
-    const bufferSize = Math.floor(ctx.sampleRate * 0.08);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
-    }
-
     const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
+    noise.buffer = this.footstepNoiseBuffer;
 
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
+    const filter = this.footstepFilter;
+    const gain = this.footstepGain;
+    gain.gain.cancelScheduledValues(now);
 
     if (surface === 'grass') {
       filter.type = 'lowpass';
@@ -377,8 +387,7 @@ export class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
 
     noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.sfxGain);
+    noise.onended = () => { try { noise.disconnect(); } catch {} };
 
     noise.start(now);
     noise.stop(now + 0.08);
@@ -392,23 +401,25 @@ export class SoundEngine {
     if (!ctx || !this.ambientGain) return;
 
     try {
-      // 1. Continuous Brownian/Pink Noise Wind
-      const sampleRate = ctx.sampleRate;
-      const bufferLength = sampleRate * 5; // 5-second seamless buffer
-      const noiseBuffer = ctx.createBuffer(1, bufferLength, sampleRate);
-      const data = noiseBuffer.getChannelData(0);
+      // 1. Continuous Brownian/Pink Noise Wind (cached buffer reused across restarts)
+      if (!this.ambientNoiseBuffer) {
+        const sampleRate = ctx.sampleRate;
+        const bufferLength = sampleRate * 5; // 5-second seamless buffer
+        this.ambientNoiseBuffer = ctx.createBuffer(1, bufferLength, sampleRate);
+        const data = this.ambientNoiseBuffer.getChannelData(0);
 
-      let b0 = 0, b1 = 0, b2 = 0;
-      for (let i = 0; i < bufferLength; i++) {
-        const white = Math.random() * 2 - 1;
-        b0 = 0.99886 * b0 + white * 0.0555179;
-        b1 = 0.99332 * b1 + white * 0.0750759;
-        b2 = 0.96900 * b2 + white * 0.1538520;
-        data[i] = (b0 + b1 + b2) * 0.15;
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < bufferLength; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          data[i] = (b0 + b1 + b2) * 0.15;
+        }
       }
 
       this.windSource = ctx.createBufferSource();
-      this.windSource.buffer = noiseBuffer;
+      this.windSource.buffer = this.ambientNoiseBuffer;
       this.windSource.loop = true;
 
       // Lowpass wind filter
