@@ -294,6 +294,10 @@ export class TerrainManager {
     return getTerrainSlope(x, z);
   }
 
+  private scratchProjScreenMatrix = new THREE.Matrix4();
+  private scratchFrustum = new THREE.Frustum();
+  private scratchSphere = new THREE.Sphere();
+
   /**
    * Real-time metrics for debug stats overlay.
    */
@@ -305,10 +309,9 @@ export class TerrainManager {
 
     let frustum: THREE.Frustum | null = null;
     if (camera) {
-      const projScreenMatrix = new THREE.Matrix4();
-      projScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      frustum = new THREE.Frustum();
-      frustum.setFromProjectionMatrix(projScreenMatrix);
+      this.scratchProjScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum = this.scratchFrustum;
+      frustum.setFromProjectionMatrix(this.scratchProjScreenMatrix);
     }
 
     for (const chunk of this.chunks.values()) {
@@ -325,9 +328,8 @@ export class TerrainManager {
 
         if (frustum && chunk.mesh) {
           if (chunk.mesh.geometry.boundingSphere) {
-            const sphere = chunk.mesh.geometry.boundingSphere.clone();
-            sphere.applyMatrix4(chunk.mesh.matrixWorld);
-            if (frustum.intersectsSphere(sphere)) {
+            this.scratchSphere.copy(chunk.mesh.geometry.boundingSphere).applyMatrix4(chunk.mesh.matrixWorld);
+            if (frustum.intersectsSphere(this.scratchSphere)) {
               visibleChunks++;
             }
           } else {

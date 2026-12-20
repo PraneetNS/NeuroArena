@@ -57,14 +57,14 @@ import {
 } from './capability.js';
 import { TerrainStatsOverlay } from './statsOverlay.js';
 import { EnvironmentDebugPanel } from './environmentDebugPanel.js';
-import { VaultManager, Shard, TutorialDirector, TutorialBot, TutorialStepId, CodexConceptId, KEYMAP, DEFAULT_LENS_RULES } from '@na/game-core';
+import { VaultManager, Shard, TutorialDirector, TutorialBot, TutorialStepId, CodexConceptId, KEYMAP, DEFAULT_LENS_RULES, setRuntimeTrainCorpus, setRuntimeAuxiliaryCorpora } from '@na/game-core';
 import { ShardWorld, ShardInteractionState } from './shardWorld.js';
 import { ShardHUD } from './shardHUD.js';
 
 function lazyScreen<P extends object>(load: () => Promise<{ default: React.ComponentType<P> }>): React.FC<P> {
   const Screen = React.lazy(load);
   return (props) => React.createElement(React.Suspense, {
-    fallback: React.createElement('div', { className: 'glass-panel', role: 'status' }, 'Loading…')
+    fallback: React.createElement('div', { className: 'glass-panel', role: 'status' }, 'Loadingï¿½')
   }, React.createElement(Screen, props));
 }
 const loadWorkbench = () => import('@na/ui/workbench/Workbench.js').then(module => ({ default: module.Workbench }));
@@ -1950,7 +1950,7 @@ export class NeuroArenaGame {
     }
     const [focus, message, resume] = Array.from(this.trainingControls.children) as HTMLElement[];
     this.trainingControls.style.display = this.activeRuntime?.isRunning() || this.trainingPausedForFrames || this.focusTraining ? 'block' : 'none';
-    focus.textContent = this.focusTraining ? 'Focus Training: On · 30 FPS' : 'Focus Training: Off';
+    focus.textContent = this.focusTraining ? 'Focus Training: On ï¿½ 30 FPS' : 'Focus Training: Off';
     focus.setAttribute('aria-pressed', String(this.focusTraining));
     message.hidden = resume.hidden = !this.trainingPausedForFrames;
   }
@@ -2330,6 +2330,19 @@ export async function initApp(onBootProgress?: (percent: number, label: string) 
     }
   } else {
     try {
+      onBootProgress?.(48, 'Loading starter corpus...');
+      const [trainRes, valRes, austenRes] = await Promise.all([
+        fetch('/data/starter_train_500p.txt'),
+        fetch('/data/starter_val_text.txt'),
+        fetch('/data/pride_and_prejudice.txt')
+      ]);
+      const [trainTxt, valTxt, austenTxt] = await Promise.all([
+        trainRes.text(),
+        valRes.text(),
+        austenRes.text()
+      ]);
+      setRuntimeTrainCorpus(trainTxt);
+      setRuntimeAuxiliaryCorpora(valTxt, austenTxt);
       console.log('[NeuroArena] Instantiating NeuroArenaGame...');
       const game = new NeuroArenaGame(onBootProgress);
       (window as any).__game = game;

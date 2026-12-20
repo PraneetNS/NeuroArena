@@ -213,6 +213,12 @@ export class LoomStructure {
     return this.isPlayerNearby;
   }
 
+  public setLodDetail(isClose: boolean): void {
+    this.threadsGroup.visible = isClose;
+    for (const gear of this.gears) gear.visible = isClose;
+    this.pulseLight.visible = isClose;
+  }
+
   public update(delta: number): void {
     this.animTimer += delta;
 

@@ -574,7 +574,7 @@ try {
   const spotTable = [];
   const traceSummaries = [];
 
-  for (const prof of (process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY ? [] : [...PROFILES].reverse()).filter(p => !process.env.HARNESS_PROFILE || p.id === process.env.HARNESS_PROFILE)) {
+  for (const prof of (process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY || process.env.HARNESS_CONCURRENT_ONLY ? [] : [...PROFILES].reverse()).filter(p => !process.env.HARNESS_PROFILE || p.id === process.env.HARNESS_PROFILE)) {
     for (const tier of prof.tiers.filter(t => !process.env.HARNESS_TIER || t === process.env.HARNESS_TIER)) {
       console.error(`[Harness] Running ${prof.id} (${prof.throttle}x CPU, ${prof.renderer}) @ ${tier} (${REPEATS} cold-start repeats)...`);
       const allSamples = [];
@@ -636,11 +636,15 @@ try {
   }
 
   const concurrentP1 = (process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY) ? null : await runConcurrentTest(PROFILES[1]);
+  if (concurrentP1) console.error(`[Concurrent result] ${JSON.stringify({ profile: 'P1', ...concurrentP1 })}`);
   const concurrentP2 = (process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY) ? null : await runConcurrentTest(PROFILES[2]);
+  if (concurrentP2) console.error(`[Concurrent result] ${JSON.stringify({ profile: 'P2', ...concurrentP2 })}`);
   const focusP1 = (process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY) ? null : await runConcurrentTest(PROFILES[1], true);
+  if (focusP1) console.error(`[Concurrent result] ${JSON.stringify({ profile: 'P1', ...focusP1 })}`);
   const focusP2 = (process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY) ? null : await runConcurrentTest(PROFILES[2], true);
+  if (focusP2) console.error(`[Concurrent result] ${JSON.stringify({ profile: 'P2', ...focusP2 })}`);
   const coldStarts = [];
-  if (!process.env.HARNESS_SPOTS_ONLY && !process.env.HARNESS_SEEDS_ONLY) {
+  if (!process.env.HARNESS_SPOTS_ONLY && !process.env.HARNESS_SEEDS_ONLY && !process.env.HARNESS_CONCURRENT_ONLY) {
     for (const prof of PROFILES.filter(p => !process.env.HARNESS_PROFILE || p.id === process.env.HARNESS_PROFILE)) {
       for (const network of Object.keys(NETWORKS).filter(n => !process.env.HARNESS_NETWORK || n === process.env.HARNESS_NETWORK)) {
         for (let repeat = 0; repeat < REPEATS; repeat++) {
@@ -651,7 +655,7 @@ try {
     }
   }
 
-  const pebbleSeeds = process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY ? [] : await runPebbleSeeds();
+  const pebbleSeeds = process.env.HARNESS_SPOTS_ONLY || process.env.HARNESS_COLD_ONLY || process.env.HARNESS_CONCURRENT_ONLY ? [] : await runPebbleSeeds();
   console.log(JSON.stringify({
     host: { cpu: os.cpus()[0].model, cores: os.cpus().length },
     viewport: '1366x768 DPR 1',

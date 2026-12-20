@@ -598,16 +598,29 @@ export class World {
       this.environment.update(dt, elapsed, pos);
     }
 
-    // 4. Update Oracle Stone
+    // 4. Update Oracle Stone (distance-culled against active drawDistance)
+    const drawDist = this.terrain?.getQualityConfig().drawDistance ?? 820;
+    const landmarkMaxDistSq = (drawDist * 1.15) * (drawDist * 1.15);
     if (this.oracleStone) {
-      this.oracleStone.update(dt, pos);
+      const oDistSq = this.oracleStone.group.position.distanceToSquared(this.camera.position);
+      const oVis = oDistSq <= landmarkMaxDistSq || this.oracleStone.group.position.distanceToSquared(pos) < 16 * 16;
+      this.oracleStone.group.visible = oVis;
+      if (oVis) {
+        this.oracleStone.update(dt, pos);
+      }
     }
 
-    // 5. Update Loom Structure (Region 1: The Fen)
+    // 5. Update Loom Structure (Region 1: The Fen, distance-culled + far-LOD detail toggle)
     if (this.loomStructure) {
-      this.loomStructure.update(dt);
-      if (pos) {
-        this.loomStructure.checkProximity(pos);
+      const lDistSq = this.loomStructure.group.position.distanceToSquared(this.camera.position);
+      const lVis = lDistSq <= landmarkMaxDistSq || this.loomStructure.group.position.distanceToSquared(pos) < 18 * 18;
+      this.loomStructure.group.visible = lVis;
+      if (lVis) {
+        this.loomStructure.setLodDetail(lDistSq <= 115 * 115);
+        this.loomStructure.update(dt);
+        if (pos) {
+          this.loomStructure.checkProximity(pos);
+        }
       }
     }
 

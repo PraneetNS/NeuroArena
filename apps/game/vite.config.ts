@@ -58,8 +58,26 @@ function strictStatic404Plugin() {
   };
 }
 
+function browserCorpusStubPlugin() {
+  const shakStub = path.resolve(__dirname, '../../packages/game-core/src/data/shakespeareCorpus.browser.ts');
+  const ppStub = path.resolve(__dirname, '../../packages/game-core/src/data/prideAndPrejudiceCorpus.browser.ts');
+  return {
+    name: 'browser-corpus-stub',
+    enforce: 'pre' as const,
+    resolveId(source: string, importer?: string) {
+      if (!importer) return null;
+      const normImp = importer.replace(/\\/g, '/').toLowerCase();
+      if (normImp.includes('/packages/game-core/src/data/')) {
+        if (source === './shakespeareCorpus.js' || source === './shakespeareCorpus.ts') return shakStub;
+        if (source === './prideAndPrejudiceCorpus.js' || source === './prideAndPrejudiceCorpus.ts') return ppStub;
+      }
+      return null;
+    }
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), strictStatic404Plugin()],
+  plugins: [browserCorpusStubPlugin(), react(), strictStatic404Plugin()],
 
   server: {
     port: 3000,

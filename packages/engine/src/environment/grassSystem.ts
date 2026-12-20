@@ -40,6 +40,7 @@ export class GrassSystem {
   private material: THREE.MeshBasicNodeMaterial;
   private flowerMaterial: THREE.MeshLambertMaterial;
   private dummy = new THREE.Object3D();
+  private scratchColor = new THREE.Color();
 
   private uTime = uniform(0.0);
   private uSunColor = uniform(new THREE.Color(0xfff3db));
@@ -217,8 +218,8 @@ export class GrassSystem {
 
       this.mesh.setMatrixAt(placed, this.dummy.matrix);
 
-      // Pick a blade color with slight per-blade tint
-      const col = baseGreens[placed % baseGreens.length].clone();
+      // Pick a blade color with slight per-blade tint (zero per-blade allocation)
+      const col = this.scratchColor.copy(baseGreens[placed % baseGreens.length]);
       col.offsetHSL(
         (Math.random() - 0.5) * 0.06,
         (Math.random() - 0.5) * 0.1,
