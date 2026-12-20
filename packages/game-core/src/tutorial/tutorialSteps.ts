@@ -365,12 +365,13 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
       const isCpuCompat = Boolean(event.payload?.compatibilityMode);
       if (typeof bestLoss !== 'number') return false;
       // Target comes directly from player's cleaned vault KN Bigram (4.5195 for 174k).
-      // WebGPU gates are never weakened; CPU Compatibility Mode uses a clearly labelled
-      // +0.15 nats margin calibrated for Pebble (48/3/3/192, 137k params, measured 4.535).
+      // Verified CPU Compatibility Mode rule: worst of 5 Pebble-3L 3,000-step seeds
+      // (4.4321) beat raw KN Bigram (4.5195) by 0.0874 nats, so both WebGPU and CPU
+      // Compatibility Mode enforce the raw KN Bigram gate with zero margin.
       const baseThreshold = typeof targetBigramLoss === 'number' ? targetBigramLoss : 4.5195;
       if (isCpuCompat) {
-        const margin = typeof event.payload?.compatMarginNats === 'number' ? event.payload.compatMarginNats : 0.15;
-        return isFinished && finalStep >= 600 && bestLoss <= baseThreshold + margin;
+        const margin = typeof event.payload?.compatMarginNats === 'number' ? event.payload.compatMarginNats : 0;
+        return isFinished && finalStep >= 3000 && bestLoss <= baseThreshold + margin;
       }
       return isFinished && finalStep >= 1500 && bestLoss <= baseThreshold;
     },
