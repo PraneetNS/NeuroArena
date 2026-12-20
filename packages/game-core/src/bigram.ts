@@ -5,17 +5,26 @@
  * Computes deterministic surprisal (cross-entropy in bits/char) for incoming shard passages.
  */
 
-import { SHAKESPEARE_TRAIN_TEXT, VALIDATION_CORPUS_TEXT } from './data/corpus.js';
+import { getRuntimeTrainCorpus, getRuntimeValCorpus } from './data/corpus.js';
 
 export class CharBigramModel {
   private transitionCounts: Int32Array; // 128 x 128
   private contextTotals: Int32Array;    // 128
   private vocabSize = 128;
+  private trained = false;
 
   constructor() {
     this.transitionCounts = new Int32Array(128 * 128);
     this.contextTotals = new Int32Array(128);
-    this.train(SHAKESPEARE_TRAIN_TEXT + '\n' + VALIDATION_CORPUS_TEXT);
+  }
+
+  private ensureTrained(): void {
+    if (this.trained) return;
+    const t = getRuntimeTrainCorpus();
+    const v = getRuntimeValCorpus();
+    if (t.length < 2 && v.length < 2) return;
+    this.trained = true;
+    this.train(t + '\n' + v);
   }
 
   private toAscii(ch: string): number {
@@ -25,6 +34,7 @@ export class CharBigramModel {
 
   public train(corpus: string): void {
     if (corpus.length < 2) return;
+    this.trained = true;
     for (let i = 1; i < corpus.length; i++) {
       const prev = this.toAscii(corpus[i - 1]);
       const curr = this.toAscii(corpus[i]);
@@ -37,6 +47,7 @@ export class CharBigramModel {
    * Computes average negative log2-likelihood (bits per character) under the bigram model.
    */
   public computeSurprisal(text: string): number {
+    this.ensureTrained();
     if (text.length < 2) return 4.0;
 
     let totalBits = 0;

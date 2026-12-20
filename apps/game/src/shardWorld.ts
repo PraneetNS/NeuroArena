@@ -274,6 +274,7 @@ export class ShardWorld {
   private dummy = new THREE.Object3D();
   private glyphDummy = new THREE.Object3D();
   private scratchColor = new THREE.Color();
+  private duplicateTintColor = new THREE.Color(0x8e9aaf);
   private pickups: ActivePickup[] = [];
 
   // Performance and Culling Metrics
@@ -731,7 +732,7 @@ export class ShardWorld {
             const repPulse = Math.sin(time * 4.0 + i) * 0.25 + 1.0;
             scaleX *= 1.25 * repPulse;
             scaleZ *= 1.25 * repPulse;
-            visualColor.lerp(new THREE.Color(0x8e9aaf), 0.45); // Slate duplicate echo
+            visualColor.lerp(this.duplicateTintColor, 0.45); // Slate duplicate echo
           }
 
           // 3. Signboard (Boilerplate: elevated surprise >= 0.220 with typical dictionary <= 0.990):

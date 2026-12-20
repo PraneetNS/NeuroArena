@@ -3,14 +3,23 @@
  * Computes dictionaryHitRate: the fraction of words in a shard found in the clean vocabulary.
  */
 
-import { SHAKESPEARE_TRAIN_TEXT, VALIDATION_CORPUS_TEXT } from './data/corpus.js';
+import { getRuntimeTrainCorpus, getRuntimeValCorpus } from './data/corpus.js';
 
 class ShakespeareDictionary {
   private vocab: Set<string>;
+  private built = false;
 
   constructor() {
     this.vocab = new Set<string>();
-    this.build(SHAKESPEARE_TRAIN_TEXT + '\n' + VALIDATION_CORPUS_TEXT);
+  }
+
+  private ensureBuilt(): void {
+    if (this.built) return;
+    const t = getRuntimeTrainCorpus();
+    const v = getRuntimeValCorpus();
+    if (t.length < 2 && v.length < 2) return;
+    this.built = true;
+    this.build(t + '\n' + v);
   }
 
   private build(corpus: string): void {
@@ -28,14 +37,17 @@ class ShakespeareDictionary {
   }
 
   public get vocabSize(): number {
+    this.ensureBuilt();
     return this.vocab.size;
   }
 
   public has(word: string): boolean {
+    this.ensureBuilt();
     return this.vocab.has(word.toLowerCase());
   }
 
   public computeHitRate(text: string): number {
+    this.ensureBuilt();
     const words = text.toLowerCase().match(/[a-z]+/g) || [];
     if (words.length === 0) return 1.0;
 

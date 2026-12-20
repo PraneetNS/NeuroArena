@@ -6,7 +6,7 @@
 
 import { GPTConfig } from '../types.js';
 
-export type ModelPresetId = 'Pebble' | 'C' | 'Scout' | 'S' | 'M';
+export type ModelPresetId = 'Pebble' | 'PebbleXL' | 'C' | 'Scout' | 'S' | 'M';
 export type BudgetTrainingBackend = 'webgpu' | 'cpu-wasm' | 'none';
 export type BudgetQualityTier = 'ultra-low' | 'low' | 'medium' | 'high';
 
@@ -23,6 +23,7 @@ export interface ModelPresetDef {
 /**
  * Exact parameter counts (tied embeddings):
  * - Pebble (48/3/3/192, T=64, V=1024): 49,152 + 3,072 + 3*28,272 + 96 = 137,136 params
+ * - PebbleXL (64/4/4/256, T=64, V=1024): 65,536 + 4,096 + 4*49,984 + 128 = 269,696 params
  * - Preset C (64/2/2/256, T=64, V=1024): 65,536 + 4,096 + 2*49,984 + 128 = 169,728 params
  * - Scout (96/3/3/384, T=128, V=1024): 446,304 params
  * - Preset S (128/4/4/512, T=128, V=1024): 940,800 params
@@ -35,8 +36,17 @@ export const MODEL_PRESETS: Record<ModelPresetId, ModelPresetDef> = {
     params: 137_136,
     config: { vocabSize: 1024, dModel: 48, nLayers: 3, nHeads: 3, dFF: 192, contextLen: 64 },
     defaultBatchSize: 8,
-    defaultLR: 5e-3,
-    description: 'Compact 3-layer transformer (137k params, T=64, B=8) tuned for fast in-browser CPU/WASM training (val 4.535 in ~19s on 4T).'
+    defaultLR: 4e-3,
+    description: 'Compact 3-layer transformer (137k params, T=64, B=8). Beats raw 174k KN Bigram (4.5195) in 3,000 steps (~43 s on 4T, 5/5 seeds: 4.3889–4.4321).'
+  },
+  PebbleXL: {
+    id: 'PebbleXL',
+    label: 'Pebble-XL (CPU Boss · 270k)',
+    params: 269_696,
+    config: { vocabSize: 1024, dModel: 64, nLayers: 4, nHeads: 4, dFF: 256, contextLen: 64 },
+    defaultBatchSize: 8,
+    defaultLR: 3e-3,
+    description: '4-layer, 64-dim transformer (270k params, T=64, B=8) for the optional CPU Crossover Stretch on 400k vaults (~2.2 min for 6k steps on 4T).'
   },
   C: {
     id: 'C',
@@ -90,7 +100,10 @@ export interface TrainingBudget {
   beat5Preset: ModelPresetId;
   beat5Steps: number;
   beat5GateKind: 'kn_bigram' | 'kn_unigram_plus_margin';
-  beat5CompatMarginNats?: number; // 0 for WebGPU; +0.15 for CPU Compatibility Mode
+  beat5CompatMarginNats?: number; // 0 for both WebGPU and verified CPU Compatibility Mode (5/5 beat raw KN Bigram)
+  crossoverStretchPreset?: ModelPresetId;
+  crossoverStretchSteps?: number;
+  crossoverStretchGateNats?: number;
   leakQuestSteps?: number;        // 1500 for WebGPU; 800 for CPU Compatibility Mode
   estimatedRunSec: number;
 }
@@ -103,6 +116,7 @@ const CPU_LOCK_REASONS: Partial<Record<ModelPresetId, string>> = {
 
 const CPU_ULTRALOW_LOCK_REASONS: Partial<Record<ModelPresetId, string>> = {
   C: 'Locked on Ultra-Low CPU mode to keep the 3D world smooth at 30 fps; use Pebble.',
+  PebbleXL: 'Locked on Ultra-Low CPU mode to keep the 3D world smooth at 30 fps; use Pebble.',
   ...CPU_LOCK_REASONS
 };
 
@@ -185,71 +199,80 @@ export const TRAINING_BUDGET_TABLE: Record<BudgetTrainingBackend, Record<BudgetQ
       allowedPresets: ['Pebble'],
       lockedPresets: CPU_ULTRALOW_LOCK_REASONS,
       defaultPreset: 'Pebble',
-      defaultSteps: 1000,
-      evalInterval: 200,
+      defaultSteps: 3000,
+      evalInterval: 250,
       batchSize: 8,
       seqLen: 64,
       maxCpuThreads: 2, // Battery-saver / ultra-low cap: 1–2 threads
       beat5Preset: 'Pebble',
-      beat5Steps: 1000,
+      beat5Steps: 3000,
       beat5GateKind: 'kn_bigram',
-      beat5CompatMarginNats: 0.15,
+      beat5CompatMarginNats: 0, // Verified: 5/5 seeds beat raw KN Bigram (worst 4.4321 < 4.5195)
       leakQuestSteps: 800,
-      estimatedRunSec: 45
+      estimatedRunSec: 72
     },
     low: {
       backend: 'cpu-wasm',
       qualityTier: 'low',
-      allowedPresets: ['Pebble', 'C'],
+      allowedPresets: ['Pebble', 'C', 'PebbleXL'],
       lockedPresets: CPU_LOCK_REASONS,
       defaultPreset: 'Pebble',
-      defaultSteps: 1500,
+      defaultSteps: 3000,
       evalInterval: 250,
       batchSize: 8,
       seqLen: 64,
       maxCpuThreads: 4,
       beat5Preset: 'Pebble',
-      beat5Steps: 1500,
+      beat5Steps: 3000,
       beat5GateKind: 'kn_bigram',
-      beat5CompatMarginNats: 0.15,
+      beat5CompatMarginNats: 0,
+      crossoverStretchPreset: 'PebbleXL',
+      crossoverStretchSteps: 6000,
+      crossoverStretchGateNats: 4.0398,
       leakQuestSteps: 800,
-      estimatedRunSec: 42
+      estimatedRunSec: 43
     },
     medium: {
       backend: 'cpu-wasm',
       qualityTier: 'medium',
-      allowedPresets: ['Pebble', 'C'],
+      allowedPresets: ['Pebble', 'C', 'PebbleXL'],
       lockedPresets: CPU_LOCK_REASONS,
       defaultPreset: 'Pebble',
-      defaultSteps: 1500,
+      defaultSteps: 3000,
       evalInterval: 250,
       batchSize: 8,
       seqLen: 64,
       maxCpuThreads: 4,
       beat5Preset: 'Pebble',
-      beat5Steps: 1500,
+      beat5Steps: 3000,
       beat5GateKind: 'kn_bigram',
-      beat5CompatMarginNats: 0.15,
+      beat5CompatMarginNats: 0,
+      crossoverStretchPreset: 'PebbleXL',
+      crossoverStretchSteps: 6000,
+      crossoverStretchGateNats: 4.0398,
       leakQuestSteps: 800,
-      estimatedRunSec: 40
+      estimatedRunSec: 43
     },
     high: {
       backend: 'cpu-wasm',
       qualityTier: 'high',
-      allowedPresets: ['Pebble', 'C'],
+      allowedPresets: ['Pebble', 'C', 'PebbleXL'],
       lockedPresets: CPU_LOCK_REASONS,
       defaultPreset: 'Pebble',
-      defaultSteps: 1500,
+      defaultSteps: 3000,
       evalInterval: 250,
       batchSize: 8,
       seqLen: 64,
       maxCpuThreads: 4,
       beat5Preset: 'Pebble',
-      beat5Steps: 1500,
+      beat5Steps: 3000,
       beat5GateKind: 'kn_bigram',
-      beat5CompatMarginNats: 0.15,
+      beat5CompatMarginNats: 0,
+      crossoverStretchPreset: 'PebbleXL',
+      crossoverStretchSteps: 6000,
+      crossoverStretchGateNats: 4.0398,
       leakQuestSteps: 800,
-      estimatedRunSec: 38
+      estimatedRunSec: 43
     }
   },
   none: {

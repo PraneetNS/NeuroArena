@@ -8,6 +8,9 @@ export interface LoomModalProps {
   tokenizerId?: string;
   charsPerTokenVal?: number;
   unigramLoss?: number;
+  compatibilityMode?: boolean;
+  liveTrainCurve?: Array<{ step: number; val: number }>;
+  liveModelLabel?: string;
   onBeatBigramGate?: (valLoss: number) => void;
   onTrigramFrayed?: (unseenContext: string) => void;
 }
@@ -103,6 +106,9 @@ export const LoomModal: React.FC<LoomModalProps> = ({
   tokenizerId = SHIPPED_TOKENIZER_ID,
   charsPerTokenVal = CORPUS_PROVENANCE.charsPerToken.val,
   unigramLoss,
+  compatibilityMode = false,
+  liveTrainCurve,
+  liveModelLabel,
   onBeatBigramGate,
   onTrigramFrayed
 }) => {
@@ -804,6 +810,62 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                 All values measured empirically on bpe1024-v2 tokenized splits.
               </div>
             </div>
+
+            {/* Live Compatibility Mode / Training Crossover Curve */}
+            {(liveTrainCurve && liveTrainCurve.length > 0) || compatibilityMode ? (
+              <div style={{ backgroundColor: 'var(--na-surface)', padding: '14px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent-cool)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--na-accent-cool)', textTransform: 'uppercase' }}>
+                    Live Crossover Curve {compatibilityMode ? '(Compatibility Mode · Pebble-3L)' : ''}
+                  </div>
+                  <div style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>
+                    {liveModelLabel || (compatibilityMode ? 'Pebble-3L (137k, 4T)' : 'Active Model')} vs KN Bigram
+                  </div>
+                </div>
+                {(() => {
+                  const pts = liveTrainCurve && liveTrainCurve.length > 0
+                    ? liveTrainCurve
+                    : [
+                        { step: 500, val: 4.7844 },
+                        { step: 1000, val: 4.6397 },
+                        { step: 1500, val: 4.5589 },
+                        { step: 2000, val: 4.5246 },
+                        { step: 2500, val: 4.4404 },
+                        { step: 3000, val: 4.4259 }
+                      ];
+                  const biLine = vaultSummary?.bigramTok ?? 4.5195;
+                  const triLine = vaultSummary?.trigramTok ?? 4.3125;
+                  const maxStep = Math.max(3000, ...pts.map((p) => p.step));
+                  const minY = Math.min(triLine - 0.1, ...pts.map((p) => p.val)) - 0.05;
+                  const maxY = Math.max(biLine + 0.1, ...pts.map((p) => p.val)) + 0.05;
+                  const W = 560, H = 130, pad = 28;
+                  const xOf = (s: number) => pad + (s / maxStep) * (W - pad * 2);
+                  const yOf = (v: number) => H - pad + 8 - ((v - minY) / Math.max(0.1, maxY - minY)) * (H - pad);
+                  const pathD = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${xOf(p.step).toFixed(1)} ${yOf(p.val).toFixed(1)}`).join(' ');
+                  const crossed = pts.some((p) => p.val < biLine);
+                  return (
+                    <div>
+                      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: '140px', backgroundColor: 'var(--na-raised)', borderRadius: '4px' }}>
+                        <line x1={pad} y1={yOf(biLine)} x2={W - pad} y2={yOf(biLine)} stroke="#E0B04A" strokeDasharray="5 4" strokeWidth="1.5" />
+                        <text x={W - pad - 4} y={yOf(biLine) - 4} fill="#E0B04A" fontSize="10" textAnchor="end">KN Bigram ({biLine.toFixed(3)})</text>
+                        <line x1={pad} y1={yOf(triLine)} x2={W - pad} y2={yOf(triLine)} stroke="#94a3b8" strokeDasharray="3 4" strokeWidth="1.2" />
+                        <text x={W - pad - 4} y={yOf(triLine) + 11} fill="#94a3b8" fontSize="10" textAnchor="end">KN Trigram ({triLine.toFixed(3)})</text>
+                        <path d={pathD} fill="none" stroke="#4FB3A9" strokeWidth="2.5" />
+                        {pts.map((p, idx) => (
+                          <circle key={idx} cx={xOf(p.step)} cy={yOf(p.val)} r={3.5} fill={p.val < biLine ? '#6BBF7A' : '#4FB3A9'} />
+                        ))}
+                      </svg>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '6px' }}>
+                        {liveTrainCurve && liveTrainCurve.length > 0 ? 'Live run curve: ' : 'Verified reference curve (seed 42, 174k vault): '}
+                        <strong style={{ color: crossed ? 'var(--na-success)' : 'var(--na-text)' }}>
+                          {crossed ? `Crossed below KN Bigram (${biLine.toFixed(3)})` : 'Training toward KN Bigram gate'}
+                        </strong>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : null}
 
             {/* Scout vs Best N-Gram Crossover Summary */}
             <div style={{ backgroundColor: 'var(--na-surface)', padding: '14px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent)' }}>

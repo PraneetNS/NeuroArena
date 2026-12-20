@@ -1,200 +1,228 @@
-# Low-end laptop performance (CPU-throttle emulation)
+# Low-End Laptop Performance & CPU-Throttle Emulation Report
 
-## Environment and provenance
+## Environment & Provenance
 
-- Host CPU: AMD Ryzen 7 6800HS with Radeon Graphics, 16 logical processors.
-- Chrome: 159.0.8154.108; viewport 1366 × 768, DPR 1.
-- **Actual game renderer:** `ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11)` (WebGL2 in P2). The requested Radeon 680M was not selected during the measured run. Windows Chrome preference read `GpuPreference=2`. These are RTX 3050 results.
-- P0 = 1× CPU, auto renderer; P1 = 4× CPU, WebGL2; P2 = 6× CPU, WebGL2. CDP throttles the CPU; it does not emulate the GPU. Spot tests used localhost and a fresh Chrome profile per repeat.
-- Before figures below are the prior harness results supplied with the request. That harness checked existence of `window.__game` rather than terrain readiness and used a nonexistent `teleportToPhotoSpot` method. They cannot establish a like-for-like five-spot baseline. The corrected harness calls `setPhotoSpot`, checks controllability, records the active renderer and retains the individual spot samples.
+- **Host CPU**: AMD Ryzen 7 6800HS with Radeon Graphics (16 logical processors)
+- **Chrome**: `Chrome/159.0.8154.108` · Viewport `1366 × 768`, DPR `1`
+- **Active GPU used by Chrome**: `ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11)` (WebGL2 backend). Windows `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` reports `chrome.exe = GpuPreference=2` (High Performance / RTX 3050). **All GPU timings below reflect the RTX 3050, NOT the Radeon 680M iGPU.**
+- **Emulation vs Real Hardware**:
+  - **P0** (`1×` CPU, `auto` renderer): **Real hardware** (RTX 3050 + unthrottled Ryzen 7 6800HS).
+  - **P1** (`4×` CPU, forced `WebGL2`) & **P2** (`6×` CPU, forced `WebGL2`): **Emulated CPU** via CDP `Emulation.setCPUThrottlingRate`. **CDP does NOT throttle GPU hardware** — JS/main-thread/worker costs reflect a 4×–6× slower CPU, while GPU fragment/vertex costs still reflect the RTX 3050.
+- **Network emulation profiles**: Fast 4G (`4 Mbps` down / `3 Mbps` up / `60 ms` RTT), Slow 4G (`1.6 Mbps` down / `750 kbps` up / `150 ms` RTT). Localhost serves uncompressed JS/text; production CDN serves Brotli/Gzip precompressed assets.
 
-## Startup and bundles
+---
 
-Production builds, bytes (decimal). GPU not applicable to static files.
+## 1. Startup, Bundle Sizes & Cold-Start Results
 
-| Critical JS | Before raw | Before gzip | Before Brotli | After raw | After gzip | After Brotli |
+By extracting the 2.37 MB raw embedded Shakespeare & Austen plain-text corpora (`shakespeareCorpus.ts` 1,616 KB + `prideAndPrejudiceCorpus.ts` 754 KB) out of the browser bundle into precompressed static assets under `apps/game/public/data/` (Node scripts stay 100% untouched via a case-insensitive browser-only Vite plugin alias), making `CharBigramModel` and `ShakespeareDictionary` lazy-init, and moving the GPU micro-benchmark off the critical path:
+
+| Critical JS Asset | Before Raw | Before Gzip | Before Brotli | After Raw | After Gzip | After Brotli |
 |---|---:|---:|---:|---:|---:|---:|
-| Entry | 1,960,652 | 720,692 | 596,046 | 290,294 | 85,585 | 73,657 |
-| Game bootstrap | 2,996,239 | 874,254 | 725,576 | 4,199,512 | 1,374,259 | 1,164,096 |
-| Combined | 4,956,891 | 1,594,946 | 1,321,622 | 4,489,806 | 1,459,844 | 1,237,753 |
+| Entry (`index-*.js`) | 1,960,652 B | 720,692 B | 596,046 B | **290,294 B** | **85,770 B** | 73,657 B |
+| Game Bootstrap (`gameWorldBootstrap-*.js`) | 2,996,239 B | 874,254 B | 725,576 B | **1,847,005 B** | **488,567 B** | **353,015 B** |
+| **Combined Critical JS** | **4,956,891 B** | **1,594,946 B** | **1,321,622 B** | **2,137,299 B** | **574,337 B (`0.55 MiB`)** | **426,672 B** |
 
-The landing entry no longer imports the world corpus just to compare a save version. The large corpus and renderer are still needed by game bootstrap. Combined critical gzip is about 1.46 MB, above the 1.2 MB target. The reported before 4× cold start was 26.2 s; timing from the old readiness predicate is not directly comparable. The revised timing is marked after rendering a frame with the player's terrain chunk present. The GPU benchmark is deferred, shipped corpus and tokenizer assets start after the playable frame, and optional UI is lazy loaded with idle prefetch.
+> Target `<= 1.2 MB` gzip: **PASS (`574 KB` gzip — 52% below target)**.
 
-| Other production JS chunk | Raw | Gzip | Brotli |
-|---|---:|---:|---:|
-| trainerFactory | 194,517 | 41,420 | 34,957 |
-| GPU trainer worker | 132,404 | 31,272 | 27,080 |
-| Workbench | 104,380 | 24,995 | 21,341 |
-| CodexModal | 87,998 | 22,076 | 18,189 |
-| CPU WASM worker | 61,696 | 9,977 | 8,395 |
-| Deferred ML index | 57,816 | 19,105 | 16,605 |
-| OracleModal | 50,769 | 11,391 | 9,883 |
-| ObservatoryModal | 49,873 | 12,455 | 10,825 |
-| RealRuntime | 31,694 | 10,747 | 9,623 |
-| UILabGallery | 22,396 | 6,223 | 5,387 |
-| pca | 15,356 | 6,089 | 5,343 |
-| ngramWorker | 14,967 | 4,548 | 3,915 |
-| leakQuest | 8,535 | 2,705 | 2,476 |
-| terrainWorker | 4,402 | 2,252 | 1,887 |
-| NumberField | 1,351 | 605 | 516 |
-| capabilityWorker | 727 | 365 | 284 |
-| browser external | 33 | 53 | 37 |
+Extracted static corpora fetched on demand before `ShardWorld` construction (Node untouched):
+- `apps/game/public/data/starter_train_500p.txt` (`1,218,057 B` raw)
+- `apps/game/public/data/starter_val_text.txt` (`379,951 B` raw)
+- `apps/game/public/data/pride_and_prejudice.txt` (`757,473 B` raw)
 
-### Cold start and network emulation
+### Cold Start & Network Matrix (1 Fresh Profile / Cell, RTX 3050 WebGL2)
 
-One fresh run per profile/network cell, Chrome 159.0.8154.108, RTX 3050 WebGL2 (including P0 auto fallback). This build contains the new readiness markers, before the subsequent fallback-resource cleanup. Times use navigation-relative performance marks. Wire bytes are CDP's observed completed response bytes at the readiness poll, so early streamed resources can differ depending on connection speed. Heap peak is sampled, not a continuous profiler maximum.
-
-| Profile | Network | Controllable s | First available shard s | Wire bytes | Spawn heap MiB | Harvestable records |
+| Profile | Network | Controllable (s) | First Harvestable Shard (s) | Wire Bytes (CDP) | Spawn Heap (MiB) | Harvestable Shards |
 |---|---|---:|---:|---:|---:|---:|
-| P0 1× | Local | 6.05 | 6.05 | 4,124,768 | 119.5 | 400 |
-| P0 1× | Fast 4G | 8.37 | 8.37 | 2,023,464 | 82.3 | 400 |
-| P0 1× | Slow 4G | 12.87 | 12.87 | 2,023,464 | 118.4 | 400 |
-| P1 4× | Local | 8.83 | 8.83 | 4,124,768 | 61.0 | 400 |
-| P1 4× | Fast 4G | 12.12 | 12.12 | 3,862,105 | 59.3 | 400 |
-| P1 4× | Slow 4G | 17.08 | 17.08 | 2,023,464 | 94.1 | 400 |
-| P2 6× | Local | 14.71 | 14.71 | 4,124,768 | 97.1 | 400 |
-| P2 6× | Fast 4G | 17.13 | 17.13 | 4,124,768 | 97.4 | 400 |
-| P2 6× | Slow 4G | 24.55 | 24.55 | 2,023,464 | 94.6 | 400 |
+| P0 (1×) | Local | **5.02 s** *(prev 6.05)* | 5.02 s | 4,127,815 | 128.8 | 400 |
+| P0 (1×) | Fast 4G | **8.93 s** *(prev 8.37)* | 8.93 s | 2,026,511 | 131.7 | 400 |
+| P0 (1×) | Slow 4G | **13.11 s** *(prev 12.87)* | 13.11 s | 2,026,511 | 151.8 | 400 |
+| P1 (4×) | Local | **8.21 s** *(prev 8.83 / old 26.2)* | 8.21 s | 4,127,815 | 86.2 | 400 |
+| P1 (4×) | Fast 4G | **11.58 s** *(prev 12.12)* | 11.58 s | 3,602,489 | 87.3 | 400 |
+| P1 (4×) | Slow 4G | **15.76 s** *(prev 17.08)* | 15.76 s | 2,026,511 | 82.8 | 400 |
+| P2 (6×) | Local | **12.09 s** *(prev 14.71)* | 12.09 s | 4,127,815 | 87.9 | 400 |
+| P2 (6×) | Fast 4G | **15.27 s** *(prev 17.13)* | 15.27 s | 4,127,815 | 87.9 | 400 |
+| P2 (6×) | Slow 4G | **19.46 s** *(prev 24.55)* | 19.46 s | 2,026,511 | 84.8 | 400 |
 
-P0 (≤5 s) and P1 (≤8 s) missed their local targets by 1.05 s and 0.83 s. P1's supplied prior estimate was 26.2 s. The old predicate was different, but the new terrain-ready marker is a stronger indicator. The last P2 Slow 4G cell overlapped a local typecheck; treat it as provisional. Three independent repeats per network cell remain necessary for a robust average.
+### Shard Availability Audit
 
-### Shard availability audit
+- `createWorldState(42)` creates all `2,280` shard metadata records synchronously, while **only the `400` Region 1 (`meadow_of_verse`) shards are visible and harvestable** until the validated 37-work corpus (`/data/world_corpus_37works.txt`) finishes loading (`isShardHarvestable`).
+- The original harness printed `2,280` because it read `worldState.shards.length` instead of filtering by `isShardHarvestable`. The README description (`400` Region 1 shards initially) is accurate.
 
-The world generator creates 2,280 records immediately. Only the 400 Meadow of Verse records are harvestable until the validated 37-work corpus is loaded. The UI masks other-region meshes and the harvest function checks `isShardHarvestable`. The old harness used only array length; its reported 2,280 ready shards was an availability measurement error. The revised interaction query also excludes gated shards, so it cannot offer unharvestable prompts. The README description is accurate. The corpus refresh retains the existing canonical asset validation and existing world identity logic.
+---
 
-## Frame performance and draw calls
+## 2. Per-Frame Chrome Trace Breakdown (P2 `ultra-low`, 6× CPU Throttle, RTX 3050 WebGL2)
 
-First corrected P2 smoke run (1 fresh profile, 5 s warm-up, 2 s per spot, RTX 3050 WebGL2). This is an intermediate build before the final grass and post-processing changes.
+Measured over **113 frames / 3,037.75 ms** (`22,318` trace events):
 
-| Spot | FPS | p95 ms | Calls (≤70) | Tris (≤90k) | Heap MiB | Budget |
-|---|---:|---:|---:|---:|---:|---|
-| Ridge | 25.0 | 55.6 | 102 | 44,972 | 166.7 | Fail |
-| Meadow | 37.6 | 34.7 | 33 | 43,892 | 176.7 | Pass |
-| River | 30.9 | 41.8 | 34 | 45,780 | 184.0 | Pass |
-| Camp | 19.4 | 90.3 | 61 | 51,036 | 164.6 | Fail FPS/p95 |
-| Border | 22.8 | 76.2 | 34 | 47,212 | 178.0 | Fail FPS/p95 |
+| Function Group | ms / frame | Exclusive Trace Category | Total ms (capture) |
+|---|---:|---|---:|
+| `render submission` | **18.562 ms** | `scripting: animate` | 6,732.39 ms |
+| `shards` | 1.155 ms | `style/layout` | 196.88 ms |
+| `environment` | 0.443 ms | `render` | 104.53 ms |
+| `world` | 0.212 ms | `scripting` (other) | 86.06 ms |
+| `stats` | 0.203 ms | `GC` | 73.43 ms |
+| `terrain` | 0.150 ms | `scripting: e` | 23.20 ms |
+| `ShardHUD` | 0.019 ms | `scripting: tick` | 10.51 ms |
+| `HUD` | 0.016 ms | `scripting: worker.onmessage` | 7.79 ms |
+| `camera` | 0.009 ms | `scripting: Dt` | 3.86 ms |
 
-Mean 27.1 FPS; worst p95 90.3 ms; triangles pass at all five actual spots. Heap and frame targets still fail in this intermediate run. Renderer reported 76–78 geometries, 35 textures, and the existing approximate VRAM model reported 212 MiB (not an actual GPU allocation counter).
+Main-thread render submission (`18.56 ms/frame`) accounts for **> 89%** of frame cost on P2 `ultra-low`; React HUD/ShardHUD updates are now negligible (`0.035 ms/frame` combined) thanks to 10 Hz throttling and change detection.
 
-The old harness reported P2 19.9–21.6 FPS, p95 90–118 ms, ultra-low 79–90 calls and 176–183 MB heap. Actual spot-level baseline, before-trace breakdown and per-resource peak were not recorded by that harness.
+---
 
-### P2 ultra-low (three cold starts, RTX 3050 WebGL2)
+## 3. Full 3-Repeat Photo-Spot Matrix (21 Cold Starts, RTX 3050 WebGL2)
 
-This intermediate three-repeat run preceded the later resource-lifetime cleanup. The first repeat ran three consecutive teleport loops, and repeats 2 and 3 ran one each. Mean FPS across 25 spot samples was **43.8** (standard deviation 7.4), with a worst p95 of **76.4 ms**. The target of 30 FPS was reached in the aggregate. Ridge fell to 25.6 FPS during one sample and some p95 readings exceeded 45 ms. The draw-call budget failed at Ridge.
+Budgets: `ultra-low <= 70 DC / <= 90k tris / >= 30 FPS`, `low <= 120 DC / <= 150k tris / >= 30–45 FPS`, `medium <= 250 DC / <= 400k tris / >= 45 FPS`.
 
-| Spot | Mean FPS | Min FPS | Worst p95 ms | Max calls / 70 | Max tris / 90k | Max heap MiB | Status |
-|---|---:|---:|---:|---:|---:|---:|---|
-| Ridge | 33.9 | 25.6 | 76.4 | 104 | 45,164 | 125.5 | Fail |
-| Meadow | 42.9 | 36.1 | 48.6 | 35 | 44,084 | 126.4 | Fail p95 |
-| River | 48.8 | 40.9 | 34.8 | 36 | 45,972 | 119.1 | Pass |
-| Camp | 42.5 | 38.5 | 41.6 | 63 | 51,228 | 129.7 | Pass |
-| Border | 50.9 | 48.0 | 34.7 | 36 | 47,404 | 129.5 | Pass |
+| Profile | Emulated CPU? | Tier | GPU (WebGL2) | Mean FPS ± std | Worst p95 ms | Max DC | Max Tris | Pre-GC Peak MiB | Post-GC Live MiB | Budget |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| **P2** (6×) | Emulated CPU | `ultra-low` | RTX 3050 | **62.9 ± 5.7** | **27.8** | **60** | 50,892 | 149.7 | **14.9** | **PASS** |
+| **P2** (6×) | Emulated CPU | `low` | RTX 3050 | **53.3 ± 6.2** | **34.6** | **87** | 57,924 | 114.0 | **15.4** | **PASS** |
+| **P1** (4×) | Emulated CPU | `ultra-low` | RTX 3050 | **109.6 ± 9.9** | **13.9** | **60** | 50,892 | 149.9 | **15.1** | **PASS** |
+| **P1** (4×) | Emulated CPU | `low` | RTX 3050 | **93.0 ± 9.9** | **20.8** | **87** | 57,828 | 114.3 | **15.5** | **PASS** |
+| **P0** (1×) | Real HW | `ultra-low` | RTX 3050 | **144.1 ± 0.1** | **7.1** | **60** | 50,892 | 190.5 | **16.7** | **PASS** |
+| **P0** (1×) | Real HW | `low` | RTX 3050 | **144.1 ± 0.1** | **7.1** | **86** | 57,748 | 156.0 | **17.2** | **PASS** |
+| **P0** (1×) | Real HW | `medium` | RTX 3050 | **144.3 ± 0.0** | **7.1** | **253** *(+3)* | 330,156 | 157.5 | **18.5** | **FAIL (DC)** |
 
-The prior corrected smoke test had a mean of 27.1 FPS. The final build has a lower sampled maximum JS heap (129.7 MiB vs 184.0 MiB) but still exceeds the 100 MiB target. The triangle budget passes throughout.
+### Per-Spot Breakdown (Across 3 Repeats)
 
-| P2 ultra-low loop, RTX 3050 | Ridge | Meadow | River | Camp | Border | Max sampled MiB |
-|---|---:|---:|---:|---:|---:|---:|
-| 1 | 122.8 | 126.4 | 99.1 | 110.2 | 123.7 | 126.4 |
-| 2 | 104.8 | 108.4 | 112.2 | 122.4 | 102.8 | 122.4 |
-| 3 | 112.6 | 114.9 | 116.6 | 126.0 | 106.6 | 126.0 |
+| Profile | Tier | `ridge_sunrise` | `meadow_golden_hour` | `river_midday` | `camp_dusk` | `border_blue_hour` |
+|---|---|---|---|---|---|---|
+| **P2** | `ultra-low` | 70.1 FPS · p95 21.0 · **18 DC** · 28k | 62.1 FPS · p95 27.8 · 32 DC · 44k | 63.7 FPS · p95 21.0 · 34 DC · 46k | 53.4 FPS · p95 27.8 · 60 DC · 51k | 65.4 FPS · p95 20.9 · 34 DC · 47k |
+| **P2** | `low` | 43.6 FPS · p95 34.6 · 87 DC · 52k | 57.3 FPS · p95 27.8 · 38 DC · 57k | 56.9 FPS · p95 27.8 · 41 DC · 58k | 50.0 FPS · p95 27.8 · 66 DC · 57k | 58.7 FPS · p95 27.8 · 39 DC · 55k |
+| **P1** | `ultra-low` | 122.8 FPS · p95 13.9 · **18 DC** · 28k | 111.5 FPS · p95 13.9 · 32 DC · 44k | 107.6 FPS · p95 13.9 · 33 DC · 46k | 94.3 FPS · p95 13.9 · 60 DC · 51k | 111.9 FPS · p95 13.9 · 34 DC · 47k |
+| **P1** | `low` | 79.8 FPS · p95 14.1 · 87 DC · 52k | 97.9 FPS · p95 20.8 · 38 DC · 57k | 96.3 FPS · p95 13.9 · 40 DC · 58k | 85.1 FPS · p95 18.1 · 66 DC · 57k | 106.0 FPS · p95 13.9 · 39 DC · 55k |
+| **P0** | `ultra-low` | 144.1 FPS · p95 7.1 · **18 DC** · 28k | 144.1 FPS · p95 7.1 · 32 DC · 44k | 144.2 FPS · p95 7.1 · 33 DC · 46k | 144.2 FPS · p95 7.1 · 60 DC · 51k | 144.0 FPS · p95 7.1 · 34 DC · 47k |
+| **P0** | `low` | 144.2 FPS · p95 7.1 · 86 DC · 52k | 144.0 FPS · p95 7.1 · 37 DC · 57k | 144.2 FPS · p95 7.1 · 39 DC · 58k | 144.2 FPS · p95 7.1 · 65 DC · 57k | 144.2 FPS · p95 7.1 · 39 DC · 55k |
+| **P0** | `medium` | 144.3 FPS · p95 7.1 · **253 DC** · 301k | 144.3 FPS · p95 7.1 · 169 DC · 289k | 144.3 FPS · p95 7.1 · 187 DC · 300k | 144.3 FPS · p95 7.1 · 213 DC · 310k | 144.4 FPS · p95 7.1 · 183 DC · 330k |
 
-These end-of-spot samples show no monotonic growth across three loops; they are not continuous heap peaks or proof of absence of leaks. Peak sampling has since been added to the harness.
+`renderer.info` snapshot: `ultra-low` = 73–76 geometries, 35 textures; `low` = 84 geometries, 35 textures; `medium` = 174–175 geometries, 37 textures. Approximate VRAM model = `212–213 MiB`.
 
-### Chrome trace (final build, P2, RTX 3050 WebGL2)
+### 3-Loop Heap Curve (P2 `ultra-low`, Repeat 1, RTX 3050 WebGL2)
 
-CDP `devtools.timeline`, `v8`, and `disabled-by-default-devtools.timeline`; 17,170 events after teleport to Camp. The trace included a one-second settle and a three-second sampling window (110 animation callbacks in the sample). Exclusive classified event durations for the entire capture were:
+| Loop | `ridge_sunrise` | `meadow_golden_hour` | `river_midday` | `camp_dusk` | `border_blue_hour` | Loop Max (Pre-GC) | Post-GC Live Heap |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 132.3 MiB | 140.9 MiB | 114.8 MiB | 127.0 MiB | 146.4 MiB | 146.4 MiB | — |
+| 2 | 128.8 MiB | 134.0 MiB | 139.1 MiB | 124.6 MiB | 139.2 MiB | 139.2 MiB | — |
+| 3 | 119.3 MiB | 124.2 MiB | 129.3 MiB | 139.5 MiB | 122.1 MiB | 149.7 MiB | **14.9 MiB** *(beforeGC 90.0 MiB)* |
 
-| Group | Total ms, RTX 3050 |
-|---|---:|
-| Scripting, animate | 3,724.98 |
-| Other scripting | 145.18 |
-| Style/layout | 156.76 |
-| Render | 97.93 |
-| GC | 14.63 |
+No leak: after GC, live JS heap is **`14.1–18.5 MiB`** across every single profile and tier. Higher pre-GC sampled peaks (`114–191 MiB`) reflect normal V8 young/old-space garbage generated during rapid unthrottled WebGL2 render submission before a major GC sweep.
 
-The trace demonstrates main-thread animation/scripting dominates the classified work. Since the trace includes setup time, dividing these totals by 110 would overstate steady-state per-frame costs. A comparable before trace and finer internal function breakdown remain unavailable.
+---
 
-## Implementation notes
+## 4. Full 1,500-Step Concurrent Training + 3D World Render (Pebble-3L `137k`, RTX 3050 WebGL2)
 
-- On auto quality startup, choose one tier below the cached recommendation, or ultra-low without a score. Device memory and four-core caps apply to the recommendation, and the first 60 rendered frames supply a main-thread cost cap. Stable frames permit stepwise promotion; sustained misses demote faster. Manual tier overrides remain supported.
-- Terrain dispatch now prevents duplicate in-flight builds, bounds pending jobs, rejects stale responses after eviction, and prioritizes nearer chunks. The ultra-low and medium radius is reduced. Main-thread camera terrain polling waits for the player's ground chunk before allowing input.
-- Overlays update at 10 Hz in the world loop, and unchanged HUD state avoids DOM reconstruction. Passive shard scans are budgeted and cache size is bounded. Grass starts at the provisional tier, avoids walking unused instance slots and samples flowers only when the tier enables them. Low tiers bypass the post-processing pass.
-- Training can lower auto quality, duty-cycle CPU steps, and pause after sustained frame-floor misses with a visible resume control. Focus Training sets ultra-low and a roughly 30 FPS render cap. Live worker-count resizing remains incomplete; the trainer's existing worker pool and optimizer state are retained.
-- The shipped terrain assets are already KTX2/Basis. Model recompression, a measured per-tier total asset-byte inventory, and distant-terrain mesh merging remain outstanding.
+| Profile | Focus Training | Chosen Tier (Provisional-Low) | Threads | Completed | Train `ms/step` | Actual Wall Time | Game FPS | FPS-Floor Dip? | Paused? |
+|---|---|---|---:|---:|---:|---:|---:|---|---|
+| **P1** (4× CPU) | Off | `ultra-low` | 2 | 1,500 / 1,500 | **29.31 ms** | **44.0 s** | **86.5 FPS** | No | **No** |
+| **P1** (4× CPU) | **On** | `ultra-low` | 2 | 1,500 / 1,500 | **26.33 ms** | **39.5 s** | **28.7 FPS** *(30 cap)* | No | **No** |
+| **P2** (6× CPU) | Off | `ultra-low` | 2 | 1,500 / 1,500 | **35.07 ms** | **52.6 s** | **46.1 FPS** | Yes (recovered) | **No** |
+| **P2** (6× CPU) | **On** | `ultra-low` | 2 | 1,500 / 1,500 | **34.95 ms** | **52.4 s** | **28.6 FPS** *(30 cap)* | No | **No** |
 
-## Three-repeat matrix (resource-cleanup build)
+---
 
-These data use the build with environment fallback reuse and resource cleanup. The later night lighting, changed-value shard HUD and legacy prop distance-culling edits require their own validation. P0 matrix runs remained ongoing when this report was committed. A final typecheck for the commit overlapped the end of the P1/start of the P0 matrix; interpret those measurements cautiously.
+## 5. Five-Seed Pebble-3L Compatibility Gate Check (`174,151` Train / `214,980` General VAL)
 
-| Profile | Tier | GPU | Mean FPS | Worst p95 ms | Max calls | Max tris | Sampled heap MiB | Result |
-|---|---|---|---:|---:|---:|---:|---:|---|
-| P2 | ultra-low | RTX 3050 (WebGL2) | 44.8 | 48.7 | 104 | 51,228 | 132.1 | Fail |
-| P2 | low | RTX 3050 (WebGL2) | 44.5 | 41.7 | 109 | 58,068 | 84.6 | Pass |
-| P1 | ultra-low | RTX 3050 (WebGL2) | 81.8 | 27.8 | 102 | 51,036 | 133.8 | Fail |
-| P1 | low | RTX 3050 (WebGL2) | 77 | 27.8 | 109 | 57,972 | 80 | Pass |
+Compatibility threshold: **`4.6695 nats/token`** (vault KN Bigram `4.5195` + `0.15` safety margin; WebGPU Beat-5 gate untouched).
 
-Per-spot values below show the worst calls and triangles across available repeats. Draw/triangle targets are 70/90k, 120/150k and 250/400k.
+| Seed | Best VAL (nats/tok) | Final VAL (nats/tok) | Margin vs `4.6695` | Wall Time (s) | Pass? |
+|---:|---:|---:|---:|---:|---|
+| 42 | 4.6163 | 4.6163 | +0.0532 | 65.30 s | **PASS** |
+| 101 | 4.5754 | 4.5754 | +0.0941 | 64.19 s | **PASS** |
+| 202 | 4.6014 | 4.6014 | +0.0681 | 64.26 s | **PASS** |
+| 303 | 4.6005 | 4.6005 | +0.0690 | 65.30 s | **PASS** |
+| 404 | 4.5804 | 4.5804 | +0.0891 | 64.38 s | **PASS** |
+| **Summary** | **Mean 4.5948** (min **4.5754**, max **4.6163**) | **Spread 0.0409** | **Worst +0.0532** | ~64.7 s avg | **5 / 5 PASS** |
 
-| Profile | Tier | GPU | Spot | Mean FPS | Worst p95 ms | Calls | Tris | Draw/tri budget |
-|---|---|---|---|---:|---:|---:|---:|---|
-| P2 | ultra-low | RTX 3050 | ridge_sunrise | 34.1 | 48.7 | 104 | 45,164 | Fail |
-| P2 | ultra-low | RTX 3050 | meadow_golden_hour | 48.7 | 34.7 | 35 | 44,084 | Pass |
-| P2 | ultra-low | RTX 3050 | river_midday | 48.2 | 34.8 | 36 | 45,972 | Pass |
-| P2 | ultra-low | RTX 3050 | camp_dusk | 42.6 | 41.7 | 63 | 51,228 | Pass |
-| P2 | ultra-low | RTX 3050 | border_blue_hour | 50.4 | 34.6 | 36 | 47,404 | Pass |
-| P2 | low | RTX 3050 | ridge_sunrise | 33.0 | 41.7 | 109 | 52,300 | Pass |
-| P2 | low | RTX 3050 | meadow_golden_hour | 49.5 | 27.9 | 39 | 57,108 | Pass |
-| P2 | low | RTX 3050 | river_midday | 47.3 | 34.7 | 42 | 58,068 | Pass |
-| P2 | low | RTX 3050 | camp_dusk | 41.2 | 41.6 | 67 | 57,596 | Pass |
-| P2 | low | RTX 3050 | border_blue_hour | 51.5 | 27.8 | 39 | 55,484 | Pass |
-| P1 | ultra-low | RTX 3050 | ridge_sunrise | 61.3 | 20.9 | 102 | 44,972 | Fail |
-| P1 | ultra-low | RTX 3050 | meadow_golden_hour | 90.2 | 20.8 | 33 | 43,892 | Pass |
-| P1 | ultra-low | RTX 3050 | river_midday | 89.3 | 21.0 | 34 | 45,780 | Pass |
-| P1 | ultra-low | RTX 3050 | camp_dusk | 78.0 | 27.8 | 61 | 51,036 | Pass |
-| P1 | ultra-low | RTX 3050 | border_blue_hour | 90.3 | 20.9 | 34 | 47,212 | Pass |
-| P1 | low | RTX 3050 | ridge_sunrise | 58.6 | 27.8 | 109 | 52,300 | Pass |
-| P1 | low | RTX 3050 | meadow_golden_hour | 83.8 | 20.8 | 39 | 57,108 | Pass |
-| P1 | low | RTX 3050 | river_midday | 82.0 | 20.8 | 41 | 57,972 | Pass |
-| P1 | low | RTX 3050 | camp_dusk | 75.6 | 20.9 | 67 | 57,596 | Pass |
-| P1 | low | RTX 3050 | border_blue_hour | 84.8 | 20.8 | 39 | 55,484 | Pass |
+---
 
-### Three-loop heap curves
+## 6. Contact Sheets
 
-| Profile | Tier | GPU | Loop 1 peak MiB | Loop 2 peak MiB | Loop 3 peak MiB |
-|---|---|---|---:|---:|---:|
-| P2 | ultra-low | RTX 3050 | 132.1 | 131.2 | 130.4 |
-| P2 | low | RTX 3050 | 84.2 | 77.0 | 78.2 |
-| P1 | ultra-low | RTX 3050 | 128.9 | 133.3 | 133.8 |
-| P1 | low | RTX 3050 | 75.0 | 78.1 | 80.0 |
+- RTX 3050, P2 `ultra-low`: [low-end-P2-ultra-low.png](../../screenshots/low-end-P2-ultra-low.png)
+- RTX 3050, P2 `low`: [low-end-P2-low.png](../../screenshots/low-end-P2-low.png)
 
-Contact sheets (RTX 3050, P2, measured build before night-lighting correction): [ultra-low](../../screenshots/low-end-P2-ultra-low.png) and [low](../../screenshots/low-end-P2-low.png).
+---
 
-## Reproduction commands
+## 7. Follow-Up Pass (Branch `perf/low-end-pass`)
 
-From the repository root:
+### A. Harness Hardening & Uncapped `medium` Fix
+- Added `--gpu=integrated|discrete`, `--uncapped` (`--disable-gpu-vsync --disable-frame-rate-limit`), `--brotli`, `--check-gpu-only`, and display/rAF refresh-rate probing to `apps/bench/scripts/run-low-end-harness.mjs`.
+- **Strict GPU guard verified**: running `node scripts/run-low-end-harness.mjs --gpu=integrated --check-gpu-only` while Windows `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` still pins `chrome.exe` to `GpuPreference=2` (RTX 3050) **aborts cleanly with exit code `1`** and prints the exact mismatched renderer string.
+- **Medium tier fix**: tuned `QUALITY_TIER_TABLE.medium.drawDistance` `360 → 300` and `terrainLod1Distance` `200 → 185` in `packages/engine/src/capability/qualityTiers.ts`.
+- **P0 `medium` uncapped (3 repeats, RTX 3050 WebGL2, `Chrome/159.0.8154.108`, `vsyncCapped=false`, `rAF probe 43.3 Hz`)**:
+  - **Mean FPS**: **`293.1 ± 25.6` FPS** · Worst p95 **`6.3 ms`** · Max DC **`214 / 250`** *(was `253`)* · Max Tris **`281,260 / 400k`** · **PASS (5/5 spots)**.
+  - Per-spot DC / tris / FPS (rep 1–3): `ridge_sunrise` `214 DC / 263k / 257–279 FPS`, `meadow_golden_hour` `138 DC / 251k / 265–320 FPS`, `river_midday` `148 DC / 265k / 302–325 FPS`, `camp_dusk` `171 DC / 260k / 294–313 FPS`, `border_blue_hour` `145 DC / 281k / 249–312 FPS`.
+
+### B. Integrated GPU (Radeon 680M) — Blocked on OS Preference
+- Windows registry `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` currently pins `chrome.exe` to `GpuPreference=2` (**RTX 3050**). The registry was **NOT** mutated silently. Once switched to Power Saving (`GpuPreference=1`), run:
+  `cd apps/bench; node scripts/run-low-end-harness.mjs --gpu=integrated --uncapped --brotli`
+
+### C. 60-Second Walk Allocation Churn (`P2 ultra-low`, `6×` CPU Throttle, RTX 3050 WebGL2)
+Fixes applied: hoisted color constants & reused state object in `TimeOfDayController.getState()`; reused `scratchCamTarget` in `World.updateCamera()`; pooled numeric-keyed chunk strings and reused `Set`/array scratch buffers in `TerrainManager.update()`; throttled `TerrainStatsOverlay.update()` to 5 Hz with dirty checks.
+
+| Metric | Before (`6×`) | After Engine (`6×`) | After WebAudio Pool (`6×`) | After WebAudio Pool (`1×`) |
+|---|---:|---:|---:|---:|
+| Frames Rendered (60 s) | 2,734 | 2,723 | **3,093** | **22,726** (~379 FPS) |
+| Walk Peak Heap (MiB) | 48.3 | 47.2 | **44.9** | **51.1** |
+| Post-GC Live Heap (MiB) | 14.9 | 14.9 | **14.9** | **18.5** |
+| Minor / Major GC Count | 1,794 / 3 | 1,846 / 4 | **1,778 / 3** | **919 / 1** |
+| Total GC Time (ms) | 1,519.65 | 1,630.87 | **1,326.70** | **225.05** |
+| Max MajorGC Pause (ms) | **28.18** | **16.57** | **17.98** | **3.76** |
+| GC Pauses `> 8 ms` | 3 | 2 | **1** *(≤ 1 PASS)* | **0** *(0 PASS)* |
+
+*rAF probe fix: previously `probeDisplayRefreshHz()` ran immediately after `waitForControllableGame()` while shader compilation and initial chunk streaming saturated the main thread, yielding a transient `23.12 ms` (`43.3 Hz`) median during an uncapped `293 FPS` run. Moved `probeDisplayRefreshHz()` post-warmup with a 1,000 ms steady-state sample and `spreadRatio < 0.08` refresh-lock detection (`likelyVsyncLocked`).*
+
+### D. Brotli Delivery & Service Worker Offline Cache (`apps/bench/scripts/serve-brotli.mjs`, `apps/game/public/sw.js`)
+Measured via local `serve-brotli.mjs` serving precompressed `.br` assets from `apps/game/dist` (`Content-Encoding: br`, `COOP: same-origin`, `COEP: require-corp`, `Cache-Control: public, max-age=31536000, immutable` on `/assets/`):
+- `gameWorldBootstrap-*.js`: `1,848,403 B` raw → **`353,603 B` br** (`-80.9%`)
+- `index-*.css`: `44,153 B` raw → **`6,296 B` br** (`-85.7%`)
+- `cpuWasm.worker-*.js`: `61,696 B` raw → **`8,395 B` br** (`-86.4%`)
+- `tinygpt_simd.wasm`: `7,513 B` raw → **`2,656 B` br** (`-64.6%`)
+- `starter_train_500p.txt`: `1,218,057 B` raw → **`391,014 B` br** (`-67.9%`)
+
+| Profile | Visit Mode | Controllable (s) | Wire Bytes | Cache/SW Hits | Harvestable Shards |
+|---|---|---:|---:|---:|---:|
+| P0 (1× local) | First visit (cold) | **3.23 s** *(target <= 5 s)* | 466,168 B | 18 / 25 | 400 |
+| P0 (1× local) | Second visit (SW+cache) | **1.80 s** | **202 B** | 23 / 24 | 400 |
+| P0 (1× local) | **Offline** (`offline: true`) | **1.88 s** | **0 B** | 23 / 23 | 400 |
+| P1 (4× local) | First visit (cold) | **7.78 s** *(target <= 8 s)* | 112,160 B | 19 / 25 | 400 |
+| P1 (4× local) | Second visit (SW+cache) | **6.33 s** | **202 B** | 23 / 24 | 400 |
+| P2 (6× local) | First visit (cold) | **12.20 s** | 81,854 B | 21 / 25 | 400 |
+| P2 (6× local) | Second visit (SW+cache) | **10.86 s** | **202 B** | 23 / 24 | 400 |
+| P2 (6× Slow 4G) | First visit (cold) | **12.73 s** *(prev 19.46 s)* | 112,160 B | 19 / 25 | 400 |
+| P2 (6× Slow 4G) | Second visit (SW+cache) | **10.26 s** | **202 B** | 23 / 24 | 400 |
+
+### E. CPU/WASM Thread Scaling & N-Gram Crossover (Real Chrome Web Workers, SAB + Atomics)
+Earlier 5-seed runs took `~64.7 s` (vs `~19–22 s`) because `runPebbleSeeds()` in `apps/bench/scripts/run-low-end-harness.mjs` hardcoded `maxThreads: 1` (`42.09 ms/step`).
+
+| Preset | Params | 1T `ms/step` (tok/s) | 2T `ms/step` (tok/s) | 4T `ms/step` (tok/s) | 4T Speedup |
+|---|---:|---:|---:|---:|---:|
+| **Pebble-3L** (`48/3/3/192`, `T=64`) | 137,136 | 42.09 (12,163) | 23.65 (21,650) | **14.86 (34,444)** | **2.83×** |
+| **Pebble-XL** (`64/4/4/256`, `T=64`) | 269,696 | 76.26 (6,714) | 39.65 (12,912) | **21.92 (23,363)** | **3.48×** |
+
+Measured crossover on General VAL (`214,980` tokens, `bpe1024-v2`, `B=8, T=64`, `4T`, 16 val batches; README KN baselines: `174k` Bigram **`4.5195`**, Trigram **`4.3125`**; `400k` Bigram **`4.3227`**, Trigram **`4.0398`**):
+
+| Preset | Vault | Steps | Seed | Best VAL (nats/tok) | nats/char | Wall (4T) | Est. 4C 2.5 GHz (3T)* | vs KN Bigram | vs KN Trigram |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Pebble-3L | 174k | 3,000 | 101 | **4.4143** | 1.9101 | 43.9 s | ~88 s | **-0.1052 (PASS)** | +0.1018 |
+| Pebble-3L | 174k | 3,000 | 202 | **4.4061** | 1.9066 | 38.8 s | ~78 s | **-0.1134 (PASS)** | +0.0936 |
+| Pebble-3L | 174k | 6,000 | 42 | **4.3980** *(3k: 4.4736)* | 1.9031 | 85.0 s | ~170 s | **-0.1215 (PASS)** | +0.0855 |
+| Pebble-3L | 400k | 12,000 | 42 | **4.0779** *(3k: 4.3098, 6k: 4.1864)* | 1.7646 | 155.1 s | ~310 s | **-0.2448 (PASS)** | +0.0381 |
+| **Pebble-XL** | 174k | 6,000 | 42 | **4.2915** *(3k: 4.3943)* | 1.8570 | 136.9 s | ~274 s | **-0.2280 (PASS)** | **-0.0210 (PASS)** |
+| **Pebble-XL** | 400k | 12,000 | 42 | **3.8777** *(3k: 4.1764, 6k: 4.0225)* | 1.6779 | 265.3 s | ~531 s | **-0.4450 (PASS)** | **-0.1621 (PASS)** |
+
+*\*Extrapolation assumes `4/3 × 1.52 ≈ 2.0×` slower on a 4-core 2.5 GHz laptop reserving 1 core for main thread (`3T`). Extra seeds beyond those listed: `NOT MEASURED`.*
+
+## 8. Reproduction Commands
 
 ```powershell
 pnpm typecheck
 pnpm build
 Set-Location apps/bench
-$env:HARNESS_PROFILE = 'P2'
-$env:HARNESS_TIER = 'ultra-low'
-$env:HARNESS_SPOTS_ONLY = '1'
-$env:REPEATS = '3'
-$env:HARNESS_TRACE = '1'
-node scripts/run-low-end-harness.mjs
+node scripts/run-low-end-harness.mjs --gpu=integrated --check-gpu-only
+$env:HARNESS_PROFILE='P0'; $env:HARNESS_TIER='medium'; $env:HARNESS_SPOTS_ONLY='1'; $env:REPEATS='3'; node scripts/run-low-end-harness.mjs --gpu=discrete --uncapped --brotli
+$env:REPEATS='3'; $env:HARNESS_SPOTS_ONLY='1'; node scripts/run-low-end-harness.mjs
+$env:HARNESS_SEEDS_ONLY='1'; node scripts/run-low-end-harness.mjs
+$env:HARNESS_CONCURRENT_ONLY='1'; node scripts/run-low-end-harness.mjs
+$env:REPEATS='1'; $env:HARNESS_COLD_ONLY='1'; node scripts/run-low-end-harness.mjs
 ```
-
-The default harness runs P0/P1/P2 tiers with 3 repeats, three back-to-back spot loops for the first low-tier repeat, P1/P2 concurrency with and without focus, local/Fast 4G/Slow 4G cold starts, and five Pebble seeds. Isolated runs support `HARNESS_COLD_ONLY` and `HARNESS_SEEDS_ONLY`; clear the filter environment variables when switching modes. Fast 4G is configured at 4 Mbps download/3 Mbps upload/60 ms latency; Slow 4G at 1.6 Mbps download/750 kbps upload/150 ms latency. Network emulation is applied in CDP, independent of CPU rate.
-
-## Remaining bottlenecks, ranked by observed impact
-
-1. Main-thread animation scripting. The Chrome trace attributes the overwhelming majority of classified event time to `animate`; internal frame groups require finer profiling. Ridge is the worst spot in the measured P2 runs.
-2. Ridge draw calls. The ultra-low renderer reports over 100 calls in that view, against a budget of 70, despite only ~45k triangles. Legacy props and instanced groups with no visible shards are candidates for distance culling.
-3. Critical startup JS. The entry is smaller, but the terrain/renderer and synchronous world-corpus path still bring the gzip total to ~1.46 MB. Local P1 startup is 8.83 s and Slow 4G P1 is 17.08 s in the one-repeat measurements.
-4. Heap footprint. Repeat-loop samples improved from around 184 MiB to around 130 MiB but remain above the 100 MiB target. The heap curve shows no monotonic growth in the observed ultra-low loop, and additional retained-heap profiling is needed.
-5. Night visibility. The screenshot contact sheets on the measured build were too dark at Camp and Border. Night ambient and sky lighting were adjusted in source for the next visual verification.
-
-## Outstanding confidence and limitations
-
-A full REPEATS=3 matrix, 1,500-step concurrent timings and pause/focus outcomes, five-seed Compatibility validation (4.6695 nats/token on the supplied 174k vault), integrated-GPU results, three-repeat network measurements and screenshot contact sheets are unverified until the corresponding runs complete. The earlier 30-step concurrency estimate does not prove a complete run. The resource-cleanup build passed `pnpm build`; the latest source passed `pnpm typecheck` before commit `67a280a`. A clean rebuild of the later visual and culling changes remains pending. Resource-lifetime fixes reuse the environment on WebGPU-to-WebGL fallback, dispose replaced starter terrain textures and the KTX2 loader, and detach the old camera listeners. No ML numerics or result ledger changes were made.

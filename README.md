@@ -80,9 +80,40 @@ Powered by Three.js (`three/webgpu`) with Three Shading Language (TSL) shaders:
 
 ## 📊 Performance Benchmarks
 
+### Hardware-Class Benchmark Summary (GPU String & Emulation Clearly Labelled)
+
+| Hardware Class | Active GPU / Backend | Emulation? | Key Measured Result | Source | Status |
+| :--- | :--- | :--- | :--- | :--- | :---: |
+| **Discrete Laptop GPU (Uncapped)** | `NVIDIA GeForce RTX 3050 Laptop GPU` (WebGL2, `Chrome/159`) | Real HW (`1×` CPU) | `medium`: **293.1 ± 25.6 FPS**, p95 **6.3 ms**, max **214 / 250 DC**, **281k / 400k tris** | [`low-end-report.md`](docs/results/runs/low-end-report.md) | **PASS** |
+| **Low-End CPU Emulation (P1)** | RTX 3050 WebGL2 + **4× CDP CPU throttle** | **Emulated CPU** | `ultra-low`: **109.6 FPS**, `60` DC · `low`: **93.0 FPS**, `87` DC · Cold boot: **7.78 s** (Brotli) | [`low-end-report.md`](docs/results/runs/low-end-report.md) | **PASS** |
+| **Low-End CPU Emulation (P2)** | RTX 3050 WebGL2 + **6× CDP CPU throttle** | **Emulated CPU** | `ultra-low`: **62.9 FPS**, p95 **27.8 ms**, `60` DC · Live heap **14.9 MiB** | [`low-end-report.md`](docs/results/runs/low-end-report.md) | **PASS** |
+| **Integrated GPU (Current Pass)** | **iGPU: pending** *(Windows Chrome pinned to `GpuPreference=2`)* | Pending user switch | Run `--gpu=integrated --uncapped --brotli` after switching Chrome to Power Saving | — | **PENDING** |
+| **Integrated GPU (Historical R1p)** | `AMD Radeon 680M` (`0x1681`, `1920×1080`) | Real HW | WebGL2 Low **41.3–94.2 FPS** · WebGPU Low **125.3–140.6 FPS** · Preset S **28,547 tok/s** | [`04-igpu-radeon680m.json`](docs/results/runs/logs/r1p/04-igpu-radeon680m.json) | **ARCHIVED** |
+
+### Delivery, Brotli & Offline Service Worker
+*Served via local `apps/bench/scripts/serve-brotli.mjs` (precompressed `.br`, `COOP: same-origin`, `COEP: require-corp`, `Cache-Control: public, max-age=31536000, immutable` on `/assets/`). Full table in [`docs/results/runs/low-end-report.md`](docs/results/runs/low-end-report.md).*
+- **P0 (`1×` local)**: cold first visit **3.23 s** (`466 KB` wire) · second visit **1.80 s** (**`202 B`** wire) · **offline (`offline: true`) 1.88 s (`0 B` wire, 400 R1 shards)**.
+- **P1 (`4×` local)**: cold **7.78 s** · second visit **6.33 s** (`202 B` wire).
+- **P2 (`6×` Slow 4G)**: cold **12.73 s** *(down from 19.46 s uncompressed)* · second visit **10.26 s** (`202 B` wire).
+
+### CPU Compatibility Mode Curriculum & Elder Pebble
+*Source: [`docs/results/runs/cpu-curriculum-elder-pebble.json`](docs/results/runs/cpu-curriculum-elder-pebble.json) — Ryzen 7 6800HS, Chrome Web Workers, SAB + Atomics, auto-tuned `4T`, `B=8, T=64`, full General VAL (`214,528` tokens, `bpe1024-v2`). WebGPU presets and gates remain unchanged.*
+
+| Beat / Preset | Params | Vault | Steps | Seeds | Final Full VAL (mean / min / max) | Wall Time (4T) | Gate Applied | Result |
+| :--- | ---: | :--- | ---: | :---: | :---: | :---: | :--- | :---: |
+| **Beat 5 (`Pebble-3L`)** | 137,136 | 174k | 3,000 | 5 | **4.4079** (`4.3889–4.4321`) | 43.2 s (`39.6–46.1`) | Raw KN Bigram **`4.5195`** *(no margin)* | **5 / 5 PASS** |
+| **Mid Option (`Pebble-3L`)** | 137,136 | 400k* | 6,000 | 3 | **4.0569** (`4.0540–4.0590`) | 73.7 s (`66.8–84.4`) | Reference *(vs Trigram `4.0398`)* | **3 / 3 > Bigram** |
+| **Crossover Stretch (`Pebble-XL`)** | 269,696 | 400k* | 6,000 | 3 | **3.9669** (`3.9501–3.9859`) | 150.5 s (`135.2–178.7`) | Raw KN Trigram **`4.0398`** *(optional)* | **3 / 3 PASS** |
+| **Elder Pebble (`Pebble-XL`)** | 269,696 | 400k* | 12,000 | 3 | **3.8666** (`3.8476–3.8782`) | 270.8 s (`262.4–284.8`) | Optional download (`seed 42`) | **INT8 shipped** |
+
+*\*Clean `world_corpus_37works.txt` slice (`400,000` tokens, SHA-256 `8089c9cb...`, 0 sampled 32-gram overlap with the 3 Sealed Test plays or General VAL).*
+
+- **Elder Pebble (`apps/game/public/assets/elder_pebble_int8.bin`)**: Optional lazy-loaded checkpoint cached in IndexedDB + Service Worker — honestly described as **"a tiny elder"** that is still learning (produces Shakespearean fragments, not fluent prose). Block-64 symmetric INT8: **`287,304 B` raw / `257,554 B` Brotli** (3.9× smaller than FP32 Brotli), full VAL **`3.848135` vs `3.847556` FP32** (**`+0.00058` nats/tok** loss), **`555.4 tok/s`** single-thread WASM SIMD128 generation.
+- **CPU Leak Quest (`Pebble-3L`, `800` steps, 20% leaked, 3 seeds)**: mean **`ΔVAL = −0.2550`** vs **`ΔSealed = +0.0385`** (fake val gain, zero sealed improvement).
+
 ### Low-end laptop CPU-throttle emulation
 
-[Low-end performance report](docs/results/runs/low-end-report.md) records the active Chrome GPU, emulated CPU profiles, measured photo spots, startup and memory targets, and outstanding validation.
+[Low-end performance report](docs/results/runs/low-end-report.md) records full per-spot tables, allocation-churn GC traces, cold/warm/offline boot timings, and reproduction commands.
 
 ### Tier Budgets & Dual-Backend Uncapped PERF1 (RTX 3050 Laptop GPU, 1920×1080)
 *Source: [`docs/results/runs/logs/r1p/03-perf-both-backends.json`](docs/results/runs/logs/r1p/03-perf-both-backends.json) — Headed `Chrome/158.0.8127.109`, `--disable-gpu-vsync --disable-frame-rate-limit`, 5 s warm-up, `NVIDIA GeForce RTX 3050 Laptop GPU` (`0x25a2`). Budgets: Low $\le 120$ calls / $\le 150\text{k}$ tris; Medium $\le 250$ / $\le 400\text{k}$; High $\le 500$ / $\le 900\text{k}$. Earlier 4–13 FPS High-tier figures are **WebGPU backend, superseded**.*

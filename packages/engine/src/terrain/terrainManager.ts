@@ -58,6 +58,9 @@ export class TerrainManager {
   private disposed = false;
   private qualityTier: QualityTier = 'high';
   private quality: QualityConfig = QUALITY_PRESETS.high;
+  private readonly neededKeysScratch: Set<string> = new Set();
+  private readonly chunksToBuildScratch: Array<{ chunk: TerrainChunk; lod: 0 | 1 | 2; dist: number }> = [];
+  private readonly keyPool: Map<number, string> = new Map();
 
   private worker: Worker | null = null;
   private pendingRequests: Map<string, TerrainChunk> = new Map();
@@ -175,9 +178,11 @@ export class TerrainManager {
     const centerChunkZ = Math.floor(cz / this.chunkSize);
 
     const chunkRadius = Math.ceil(this.quality.drawDistance / this.chunkSize);
-    const neededKeys = new Set<string>();
+    const neededKeys = this.neededKeysScratch;
+    neededKeys.clear();
 
-    const chunksToBuild: Array<{ chunk: TerrainChunk; lod: 0 | 1 | 2; dist: number }> = [];
+    const chunksToBuild = this.chunksToBuildScratch;
+    chunksToBuild.length = 0;
 
     // 1. Identify which chunks within drawDistance should exist
     for (let dz = -chunkRadius; dz <= chunkRadius; dz++) {
@@ -197,7 +202,12 @@ export class TerrainManager {
           continue;
         }
 
-        const key = `${chunkX}_${chunkZ}`;
+        const numKey = (chunkX + 512) * 1024 + (chunkZ + 512);
+        let key = this.keyPool.get(numKey);
+        if (key === undefined) {
+          key = `${chunkX}_${chunkZ}`;
+          this.keyPool.set(numKey, key);
+        }
         neededKeys.add(key);
 
         // Determine target LOD
@@ -231,14 +241,17 @@ export class TerrainManager {
     }
 
     // 3. Dispatch chunk build requests (sorted closest first)
-    chunksToBuild.sort((a, b) => a.dist - b.dist);
-    const maxChunks = this.worker
-      ? Math.max(0, this.quality.maxChunksPerFrame - this.pendingRequests.size)
-      : 1;
-    const buildBatch = chunksToBuild.slice(0, maxChunks);
+    if (chunksToBuild.length > 0) {
+      chunksToBuild.sort((a, b) => a.dist - b.dist);
+      const maxChunks = this.worker
+        ? Math.max(0, this.quality.maxChunksPerFrame - this.pendingRequests.size)
+        : 1;
+      const limit = Math.min(chunksToBuild.length, maxChunks);
 
-    for (const item of buildBatch) {
-      this.dispatchChunkBuild(item.chunk, item.lod);
+      for (let i = 0; i < limit; i++) {
+        const item = chunksToBuild[i];
+        this.dispatchChunkBuild(item.chunk, item.lod);
+      }
     }
   }
 
@@ -294,6 +307,10 @@ export class TerrainManager {
     return getTerrainSlope(x, z);
   }
 
+  private scratchProjScreenMatrix = new THREE.Matrix4();
+  private scratchFrustum = new THREE.Frustum();
+  private scratchSphere = new THREE.Sphere();
+
   /**
    * Real-time metrics for debug stats overlay.
    */
@@ -305,10 +322,9 @@ export class TerrainManager {
 
     let frustum: THREE.Frustum | null = null;
     if (camera) {
-      const projScreenMatrix = new THREE.Matrix4();
-      projScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      frustum = new THREE.Frustum();
-      frustum.setFromProjectionMatrix(projScreenMatrix);
+      this.scratchProjScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum = this.scratchFrustum;
+      frustum.setFromProjectionMatrix(this.scratchProjScreenMatrix);
     }
 
     for (const chunk of this.chunks.values()) {
@@ -325,9 +341,8 @@ export class TerrainManager {
 
         if (frustum && chunk.mesh) {
           if (chunk.mesh.geometry.boundingSphere) {
-            const sphere = chunk.mesh.geometry.boundingSphere.clone();
-            sphere.applyMatrix4(chunk.mesh.matrixWorld);
-            if (frustum.intersectsSphere(sphere)) {
+            this.scratchSphere.copy(chunk.mesh.geometry.boundingSphere).applyMatrix4(chunk.mesh.matrixWorld);
+            if (frustum.intersectsSphere(this.scratchSphere)) {
               visibleChunks++;
             }
           } else {

@@ -662,6 +662,10 @@ export class RealRuntime implements WorkbenchRuntime {
     this.cpuFpsFloorPaused = paused;
   }
 
+  public getLatestValCurve(): Array<{ step: number; val: number }> {
+    return this.valHistory.map((v) => ({ step: v.step, val: v.valLoss }));
+  }
+
   public getTrainingBudget(): TrainingBudget {
     const hasWebGPU = typeof navigator !== 'undefined' && Boolean((navigator as any).gpu);
     const effective = selectEffectiveTrainerBackend(hasWebGPU ? 'webgpu' : 'cpu-wasm', resolveTrainerOverride());
@@ -810,8 +814,21 @@ export class RealRuntime implements WorkbenchRuntime {
 
     let lastKnownValLoss: number | null = null;
     let lastEmitAt = 0;
-    let avgStepMs = this.cpuBackend.capabilities.expectedStepMs;
+    const tunedStepMs = calibration.timingsMs[tunedThreads] || this.cpuBackend.capabilities.expectedStepMs;
+    let avgStepMs = tunedStepMs;
     const tRunStart = performance.now();
+    // Emit initial tuned ETA before step 1 starts (important for long Pebble-XL runs)
+    this.emitStep({
+      step: 0,
+      maxSteps: totalSteps,
+      trainLoss: 0,
+      valLoss: 0,
+      learningRate: lr,
+      tokensPerSec: tunedStepMs > 0 ? Math.round((B * T) / (tunedStepMs / 1000)) : 0,
+      elapsedSeconds: 0,
+      etaSeconds: Math.max(1, Math.round((totalSteps * tunedStepMs) / 1000)),
+      gradNorm: 0
+    });
 
     for (let step = 1; step <= totalSteps; step++) {
       if (this.cpuAborted || this.runningState === 'idle') break;

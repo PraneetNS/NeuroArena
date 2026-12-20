@@ -39,7 +39,7 @@ export class TimeOfDayController {
   private sunDir = new THREE.Vector3();
   private moonDir = new THREE.Vector3();
 
-  // Cached color objects to avoid per-frame allocations
+  // Cached color objects & palette constants to avoid per-frame allocations
   private sunColor = new THREE.Color();
   private ambientSky = new THREE.Color();
   private ambientGround = new THREE.Color();
@@ -49,9 +49,46 @@ export class TimeOfDayController {
   private lutShadowCool = new THREE.Color();
   private lutContrast = 1.06;
 
+  private readonly cGoldSunA = new THREE.Color(0xff6e30);
+  private readonly cGoldSunB = new THREE.Color(0xfff0c4);
+  private readonly cGoldSkyA = new THREE.Color(0xffaa7a);
+  private readonly cGoldSkyB = new THREE.Color(0x93c5fd);
+  private readonly cGoldGndA = new THREE.Color(0x6b4228);
+  private readonly cGoldGndB = new THREE.Color(0x334155);
+  private readonly cGoldFogA = new THREE.Color(0xfb923c);
+  private readonly cGoldFogB = new THREE.Color(0xfde68a);
+  private readonly cGoldCloudA = new THREE.Color(0xffcba4);
+  private readonly cGoldCloudB = new THREE.Color(1.0, 1.0, 1.0);
+  private readonly cDuskSkyA = new THREE.Color(0x1e1b4b);
+  private readonly cDuskSkyB = new THREE.Color(0xd946ef);
+  private readonly cDuskFogA = new THREE.Color(0x0f172a);
+  private readonly cDuskFogB = new THREE.Color(0xa855f7);
+
+  private readonly stateScratch: TimeOfDayState;
+
   constructor(initialHours = 18.2, minutesPerDay = 24.0) {
     this.timeHours = initialHours;
     this.minutesPerDay = minutesPerDay;
+    this.stateScratch = {
+      timeHours: initialHours,
+      timeNormalized: initialHours / 24.0,
+      sunDirection: this.sunDir,
+      moonDirection: this.moonDir,
+      sunColor: this.sunColor,
+      sunIntensity: 0,
+      ambientSkyColor: this.ambientSky,
+      ambientGroundColor: this.ambientGround,
+      ambientIntensity: 1.0,
+      fogColor: this.fogColor,
+      fogDensity: 0.0012,
+      isGoldenHour: false,
+      isNight: false,
+      cloudTint: this.cloudTint,
+      starOpacity: 0.0,
+      lutWarmTint: this.lutWarmTint,
+      lutShadowCool: this.lutShadowCool,
+      lutContrast: this.lutContrast
+    };
   }
 
   public update(dtSeconds: number): TimeOfDayState {
@@ -123,35 +160,15 @@ export class TimeOfDayController {
       // Golden Hour / Sunset / Sunrise (Warm, painterly, amber & rose)
       const t = sunHeight / 0.35; // 0 at horizon, 1 at golden hour peak
       // Sunset: saturated amber/gold sun with deep coral/peach rim
-      this.sunColor.lerpColors(
-        new THREE.Color(0xff6e30), // Deep sunset vermilion/amber
-        new THREE.Color(0xfff0c4), // Pale warm yellow
-        t
-      );
+      this.sunColor.lerpColors(this.cGoldSunA, this.cGoldSunB, t);
       sunIntensity = THREE.MathUtils.lerp(2.2, 3.0, t);
 
-      this.ambientSky.lerpColors(
-        new THREE.Color(0xffaa7a), // Luminous warm sunrise/sunset sky glow
-        new THREE.Color(0x93c5fd), // Clear morning sky blue
-        t
-      );
-      this.ambientGround.lerpColors(
-        new THREE.Color(0x6b4228), // Warm sunlit ground bounce (avoids dark ridge shadow crush)
-        new THREE.Color(0x334155),
-        t
-      );
+      this.ambientSky.lerpColors(this.cGoldSkyA, this.cGoldSkyB, t);
+      this.ambientGround.lerpColors(this.cGoldGndA, this.cGoldGndB, t);
       ambientIntensity = THREE.MathUtils.lerp(2.1, 1.7, t);
 
-      this.fogColor.lerpColors(
-        new THREE.Color(0xfb923c), // Radiant sunset horizon fog
-        new THREE.Color(0xfde68a), // Golden peach
-        t
-      );
-      this.cloudTint.lerpColors(
-        new THREE.Color(0xffcba4), // Rose-tinted clouds
-        new THREE.Color(1.0, 1.0, 1.0),
-        t
-      );
+      this.fogColor.lerpColors(this.cGoldFogA, this.cGoldFogB, t);
+      this.cloudTint.lerpColors(this.cGoldCloudA, this.cGoldCloudB, t);
       starOpacity = 0.0;
 
       // Color LUT: Golden Hour honey amber key & sapphire-violet shadows
@@ -164,19 +181,11 @@ export class TimeOfDayController {
       this.sunColor.setRGB(0.8, 0.25, 0.15);
       sunIntensity = THREE.MathUtils.lerp(0.0, 1.0, t);
 
-      this.ambientSky.lerpColors(
-        new THREE.Color(0x1e1b4b), // Deep twilight indigo
-        new THREE.Color(0xd946ef), // Electric dusk magenta
-        t
-      );
+      this.ambientSky.lerpColors(this.cDuskSkyA, this.cDuskSkyB, t);
       this.ambientGround.setRGB(0.10, 0.13, 0.22);
       ambientIntensity = THREE.MathUtils.lerp(0.75, 0.9, t);
 
-      this.fogColor.lerpColors(
-        new THREE.Color(0x0f172a), // Dark horizon
-        new THREE.Color(0xa855f7), // Purple twilight horizon
-        t
-      );
+      this.fogColor.lerpColors(this.cDuskFogA, this.cDuskFogB, t);
       this.cloudTint.setRGB(0.45, 0.35, 0.55);
       starOpacity = (1.0 - t) * 0.8;
       fogDensity = 0.0016;
@@ -206,25 +215,16 @@ export class TimeOfDayController {
       this.lutContrast = 1.04;
     }
 
-    return {
-      timeHours: hours,
-      timeNormalized: timeNorm,
-      sunDirection: this.sunDir,
-      moonDirection: this.moonDir,
-      sunColor: this.sunColor,
-      sunIntensity,
-      ambientSkyColor: this.ambientSky,
-      ambientGroundColor: this.ambientGround,
-      ambientIntensity,
-      fogColor: this.fogColor,
-      fogDensity,
-      isGoldenHour,
-      isNight,
-      cloudTint: this.cloudTint,
-      starOpacity,
-      lutWarmTint: this.lutWarmTint,
-      lutShadowCool: this.lutShadowCool,
-      lutContrast: this.lutContrast
-    };
+    const s = this.stateScratch;
+    s.timeHours = hours;
+    s.timeNormalized = timeNorm;
+    s.sunIntensity = sunIntensity;
+    s.ambientIntensity = ambientIntensity;
+    s.fogDensity = fogDensity;
+    s.isGoldenHour = isGoldenHour;
+    s.isNight = isNight;
+    s.starOpacity = starOpacity;
+    s.lutContrast = this.lutContrast;
+    return s;
   }
 }

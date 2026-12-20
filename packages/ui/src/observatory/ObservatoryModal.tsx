@@ -4,6 +4,7 @@ import {
   inspectTinyGPT,
   ModelInspectionResult,
   loadElderCheckpoint,
+  loadElderPebbleCheckpoint,
   ElderCheckpointManifest,
   ByteBPE
 } from '@na/ml-core';
@@ -20,6 +21,7 @@ export interface ObservatoryModalProps {
   customModel?: TinyGPT | null;
   customModelName?: string;
   bpeTokenizer?: ByteBPE | null;
+  compatibilityMode?: boolean;
   initialTab?: ObservatoryTab;
 }
 
@@ -36,10 +38,19 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
   customModel = null,
   customModelName = 'Active Trained Model',
   bpeTokenizer = null,
+  compatibilityMode = false,
   initialTab = 'attention'
 }) => {
   const [activeTab, setActiveTab] = useState<ObservatoryTab>(initialTab);
-  const [selectedModelType, setSelectedModelType] = useState<'elder' | 'custom'>(customModel ? 'custom' : 'elder');
+  const [selectedModelType, setSelectedModelType] = useState<'elder' | 'pebble' | 'custom'>(
+    customModel ? 'custom' : compatibilityMode ? 'pebble' : 'elder'
+  );
+  const [pebbleData, setPebbleData] = useState<{
+    manifest: ElderCheckpointManifest;
+    weights: Float32Array;
+    model: TinyGPT;
+  } | null>(null);
+  const [isLoadingPebble, setIsLoadingPebble] = useState(false);
 
   // Loaded Elder Model and Checkpoint Manifest
   const [elderData, setElderData] = useState<{
@@ -57,9 +68,9 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
   const [selectedLayer, setSelectedLayer] = useState(0);
   const [selectedHead, setSelectedHead] = useState(0);
 
-  // Load Elder Model if not loaded
+  // Load Elder Model only when selected (never eagerly download 1.8 MB Elder-H in Compatibility Mode)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || selectedModelType !== 'elder') return;
     if (elderData) return;
 
     let cancelled = false;
@@ -116,15 +127,35 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, elderData]);
+  }, [isOpen, elderData, selectedModelType]);
+
+  const handleLoadElderPebble = () => {
+    setSelectedModelType('pebble');
+    if (pebbleData || isLoadingPebble) return;
+    setIsLoadingPebble(true);
+    setElderError(null);
+    loadElderPebbleCheckpoint()
+      .then((bundle) => {
+        const model = new TinyGPT(bundle.manifest.config, 42);
+        model.params.set(bundle.weights);
+        setPebbleData({ manifest: bundle.manifest, weights: bundle.weights, model });
+      })
+      .catch((err: any) => {
+        setElderError(err?.message || String(err));
+      })
+      .finally(() => setIsLoadingPebble(false));
+  };
 
   // Determine active model
   const activeModel = useMemo(() => {
     if (selectedModelType === 'custom' && customModel) {
       return customModel;
     }
+    if (selectedModelType === 'pebble') {
+      return pebbleData?.model || null;
+    }
     return elderData?.model || null;
-  }, [selectedModelType, customModel, elderData]);
+  }, [selectedModelType, customModel, elderData, pebbleData]);
 
   // Tokenize Prompt
   const tokenIds = useMemo(() => {
@@ -252,6 +283,24 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
                 }}
               >
                 The Elder (Preset S · 12k Steps)
+              </button>
+
+              <button
+                onClick={handleLoadElderPebble}
+                title="Optional lazy download (~287 KB INT8). A tiny elder (270k params) that is still learning — honest small-model attention patterns."
+                style={{
+                  padding: '4px 10px',
+                  fontSize: 'var(--na-text-xs)',
+                  fontFamily: 'var(--na-font-mono)',
+                  borderRadius: 'var(--na-radius-sm)',
+                  backgroundColor: selectedModelType === 'pebble' ? 'var(--na-accent-cool)' : 'transparent',
+                  color: selectedModelType === 'pebble' ? 'var(--na-ink)' : 'var(--na-text)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontWeight: selectedModelType === 'pebble' ? 600 : 400
+                }}
+              >
+                {pebbleData ? 'Elder Pebble (a tiny elder)' : isLoadingPebble ? 'Loading (~287 KB)...' : 'Use Elder Pebble (~287 KB)'}
               </button>
 
               {customModel && (

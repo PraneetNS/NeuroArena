@@ -29,6 +29,7 @@ export * from './cpu/cpuWasmEngine.js';
 export * from './cpu/cpuWasmTrainer.js';
 export * from './cpu/cpuThreadTuner.js';
 export * from './cpu/trainingBudget.js';
+export * from './cpu/elderPebble.js';
 export * from './trainerFactory.js';
 export { GENERATED_RESULTS, PERPLEXITY_CANONICAL } from './generatedResults.js';
 

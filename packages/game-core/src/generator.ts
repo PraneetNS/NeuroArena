@@ -12,7 +12,7 @@
 
 import { Xoshiro128StarStar } from '@na/ml-core/rng';
 import { QualityTag, Shard, Position3D } from './types.js';
-import { getRuntimeTrainCorpus, VALIDATION_CORPUS_TEXT, PRIDE_AND_PREJUDICE_TEXT } from './data/corpus.js';
+import { getRuntimeTrainCorpus, getRuntimeValCorpus, getRuntimeOffDomainCorpus } from './data/corpus.js';
 import { mixBoilerplate } from './data/boilerplate.js';
 
 /**
@@ -118,8 +118,8 @@ export class ShardGenerator {
     this.rng = new Xoshiro128StarStar(worldSeed);
 
     this.trainPages = extractPagesFromCorpus(getRuntimeTrainCorpus());
-    this.valPages = extractPagesFromCorpus(VALIDATION_CORPUS_TEXT);
-    this.austenPages = extractPagesFromCorpus(PRIDE_AND_PREJUDICE_TEXT);
+    this.valPages = extractPagesFromCorpus(getRuntimeValCorpus());
+    this.austenPages = extractPagesFromCorpus(getRuntimeOffDomainCorpus());
 
     this.initDuplicatePool();
   }

@@ -57,14 +57,14 @@ import {
 } from './capability.js';
 import { TerrainStatsOverlay } from './statsOverlay.js';
 import { EnvironmentDebugPanel } from './environmentDebugPanel.js';
-import { VaultManager, Shard, TutorialDirector, TutorialBot, TutorialStepId, CodexConceptId, KEYMAP, DEFAULT_LENS_RULES } from '@na/game-core';
+import { VaultManager, Shard, TutorialDirector, TutorialBot, TutorialStepId, CodexConceptId, KEYMAP, DEFAULT_LENS_RULES, setRuntimeTrainCorpus, setRuntimeAuxiliaryCorpora } from '@na/game-core';
 import { ShardWorld, ShardInteractionState } from './shardWorld.js';
 import { ShardHUD } from './shardHUD.js';
 
 function lazyScreen<P extends object>(load: () => Promise<{ default: React.ComponentType<P> }>): React.FC<P> {
   const Screen = React.lazy(load);
   return (props) => React.createElement(React.Suspense, {
-    fallback: React.createElement('div', { className: 'glass-panel', role: 'status' }, 'Loading…')
+    fallback: React.createElement('div', { className: 'glass-panel', role: 'status' }, 'Loadingï¿½')
   }, React.createElement(Screen, props));
 }
 const loadWorkbench = () => import('@na/ui/workbench/Workbench.js').then(module => ({ default: module.Workbench }));
@@ -1140,7 +1140,8 @@ export class NeuroArenaGame {
         isOpen: true,
         onClose: () => this.closeObservatory(),
         customModel: customModel || null,
-        bpeTokenizer: this.shippedBpe || this.activeRuntime?.tokenizer || null
+        bpeTokenizer: this.shippedBpe || this.activeRuntime?.tokenizer || null,
+        compatibilityMode: this.isCompatibilityMode()
       })
     );
   }
@@ -1604,6 +1605,31 @@ export class NeuroArenaGame {
     );
   }
 
+  private isCompatibilityMode(): boolean {
+    const hwBackend = this.deviceProfile?.trainingBackend ?? 'webgpu';
+    const override = resolveTrainerOverride();
+    return selectEffectiveTrainerBackend(hwBackend, override) === 'cpu-wasm';
+  }
+
+  private async getElderPebbleGenerator(): Promise<{ model: any; tokenizer: any }> {
+    if (this.oracleKvModel && this.oracleTokenizer && (this.oracleManifest as any)?.preset === 'PebbleXL') {
+      return { model: this.oracleKvModel, tokenizer: this.oracleTokenizer };
+    }
+    const { loadElderPebbleCheckpoint, CpuOracleGenerator } = await import('@na/ml-core');
+    const [bpeRes, bundle] = await Promise.all([
+      fetch('/data/bpe_1024.json').catch(() => null),
+      loadElderPebbleCheckpoint()
+    ]);
+    const tok = bpeRes && bpeRes.ok ? ByteBPE.fromJSON(await bpeRes.text()) : new ByteBPE('bpe1024-v2');
+    const cpuGen = new CpuOracleGenerator(bundle.manifest.config, bundle.weights, tok);
+    this.oracleKvModel = cpuGen;
+    this.oracleTokenizer = tok;
+    this.oracleManifest = bundle.manifest;
+    this.isOraclePrewarmed = true;
+    if (this.isOracleOpen) this.renderOracle();
+    return { model: cpuGen, tokenizer: tok };
+  }
+
   private async getOracleGenerator(): Promise<{
     model: any;
     tokenizer: any;
@@ -1640,8 +1666,10 @@ export class NeuroArenaGame {
     if (nextState !== this.isOracleOpen) {
       if (nextState) {
         this.audio.playOracleCommune();
-        // Eagerly pre-warm shaders & pipelines in background so first generation has zero latency
-        this.getOracleGenerator().catch((err) => console.warn('Oracle pre-warm error:', err));
+        // In Compatibility Mode, wait for explicit "Use Elder Pebble" click (lazy download)
+        if (!this.isCompatibilityMode()) {
+          this.getOracleGenerator().catch((err) => console.warn('Oracle pre-warm error:', err));
+        }
       } else {
         this.audio.playUIClose();
       }
@@ -1655,6 +1683,10 @@ export class NeuroArenaGame {
       React.createElement(OracleModal, {
         isOpen: this.isOracleOpen,
         checkpointManifest: this.oracleManifest,
+        compatibilityMode: this.isCompatibilityMode(),
+        elderPebbleLoaded: (this.oracleManifest as any)?.preset === 'PebbleXL',
+        elderPebbleSizeLabel: '~287 KB INT8',
+        onUseElderPebble: () => { this.getElderPebbleGenerator().catch((err) => console.warn('Elder Pebble load error:', err)); },
         onClose: () => this.toggleOracle(false),
         onOpenCodex: (entryId?: string) => this.toggleCodex(true, entryId as CodexConceptId),
         onForkBranch: () => {
@@ -1662,7 +1694,7 @@ export class NeuroArenaGame {
           this.director.getTelemetry().recordOracleBranchFork();
         },
         onGenerateLive: async (promptText, options, onToken, signal) => {
-          const { model } = await this.getOracleGenerator();
+          const { model } = this.isCompatibilityMode() ? await this.getElderPebbleGenerator() : await this.getOracleGenerator();
           for await (const tokenStep of model.generate(promptText, {
             ...options,
             signal
@@ -1722,6 +1754,9 @@ export class NeuroArenaGame {
         tokenizerId: SHIPPED_TOKENIZER_ID,
         charsPerTokenVal: CORPUS_PROVENANCE.charsPerToken.val,
         unigramLoss: liveUnigramLoss,
+        compatibilityMode: this.isCompatibilityMode(),
+        liveTrainCurve: (this.activeRuntime as any)?.getLatestValCurve?.() || undefined,
+        liveModelLabel: this.isCompatibilityMode() ? 'Pebble-3L (137k, CPU/WASM)' : 'Scout (446k, WebGPU)',
         onBeatBigramGate: (valLoss: number) => {
           this.audio.playTrainingSuccess();
           this.director.handleEvent({
@@ -1950,7 +1985,7 @@ export class NeuroArenaGame {
     }
     const [focus, message, resume] = Array.from(this.trainingControls.children) as HTMLElement[];
     this.trainingControls.style.display = this.activeRuntime?.isRunning() || this.trainingPausedForFrames || this.focusTraining ? 'block' : 'none';
-    focus.textContent = this.focusTraining ? 'Focus Training: On · 30 FPS' : 'Focus Training: Off';
+    focus.textContent = this.focusTraining ? 'Focus Training: On ï¿½ 30 FPS' : 'Focus Training: Off';
     focus.setAttribute('aria-pressed', String(this.focusTraining));
     message.hidden = resume.hidden = !this.trainingPausedForFrames;
   }
@@ -2330,6 +2365,19 @@ export async function initApp(onBootProgress?: (percent: number, label: string) 
     }
   } else {
     try {
+      onBootProgress?.(48, 'Loading starter corpus...');
+      const [trainRes, valRes, austenRes] = await Promise.all([
+        fetch('/data/starter_train_500p.txt'),
+        fetch('/data/starter_val_text.txt'),
+        fetch('/data/pride_and_prejudice.txt')
+      ]);
+      const [trainTxt, valTxt, austenTxt] = await Promise.all([
+        trainRes.text(),
+        valRes.text(),
+        austenRes.text()
+      ]);
+      setRuntimeTrainCorpus(trainTxt);
+      setRuntimeAuxiliaryCorpora(valTxt, austenTxt);
       console.log('[NeuroArena] Instantiating NeuroArenaGame...');
       const game = new NeuroArenaGame(onBootProgress);
       (window as any).__game = game;

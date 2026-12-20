@@ -47,6 +47,26 @@ export function getRuntimeTrainCorpus(): string {
   return runtimeTrainCorpus;
 }
 
+let runtimeValCorpus: string = BROWSER_VAL_TEXT;
+let runtimeOffDomainCorpus: string = PRIDE_AND_PREJUDICE_TEXT;
+
+export function setRuntimeAuxiliaryCorpora(valText: string, offDomainText: string): void {
+  if (valText && valText.length > 10000) {
+    runtimeValCorpus = valText.replace(/\r\n/g, '\n');
+  }
+  if (offDomainText && offDomainText.length > 10000) {
+    runtimeOffDomainCorpus = offDomainText.replace(/\r\n/g, '\n');
+  }
+}
+
+export function getRuntimeValCorpus(): string {
+  return runtimeValCorpus;
+}
+
+export function getRuntimeOffDomainCorpus(): string {
+  return runtimeOffDomainCorpus;
+}
+
 export const SHAKESPEARE_TRAIN_TEXT = runtimeTrainCorpus;
 
 // Share the exact same bundled General VAL text between Node and browser so all 90 leaked_val shards
