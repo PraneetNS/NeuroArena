@@ -19,7 +19,7 @@
  * Note: CDP CPU throttling throttles JS/main-thread/worker CPU, NOT the GPU hardware.
  */
 
-import { spawn } from 'child_process';
+import { spawn, execSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -668,11 +668,19 @@ const server = startPreview();
 try {
   await waitForUrl(`http://localhost:${PORT}/`);
   if (CHECK_GPU_ONLY) {
+    const resolvedChrome = fs.existsSync(CHROME_PATH) ? fs.realpathSync(CHROME_PATH) : path.resolve(CHROME_PATH);
+    let regOutput = '';
+    if (process.platform === 'win32') {
+      try { regOutput = execSync('reg query "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences"', { encoding: 'utf8' }); }
+      catch (e) { regOutput = String(e.message || e); }
+    }
+    console.error(`[check-gpu-only] resolvedChromePath=${resolvedChrome}`);
+    console.error(`[check-gpu-only] regQuery:\n${regOutput.trim()}`);
     const sess = await launchFreshSession(`http://localhost:${PORT}/?direct=1&tier=ultra-low&renderer=webgl&trainer=cpu`, 1);
     try {
       const gpuInfo = await waitForControllableGame(sess.cdp);
       const refresh = await probeDisplayRefreshHz(sess.cdp);
-      console.log(JSON.stringify({ gpuInfo, requestedGpu: GPU_TARGET || 'any', uncapped: UNCAPPED, vsyncCapped: !UNCAPPED, refreshProbe: refresh, chrome: sess.chromeVersion }, null, 2));
+      console.log(JSON.stringify({ resolvedChromePath: resolvedChrome, regQuery: regOutput.trim(), gpuInfo, requestedGpu: GPU_TARGET || 'any', uncapped: UNCAPPED, vsyncCapped: !UNCAPPED, refreshProbe: refresh, chrome: sess.chromeVersion }, null, 2));
     } finally {
       sess.cleanup();
     }

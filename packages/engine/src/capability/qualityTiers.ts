@@ -163,7 +163,7 @@ export const QUALITY_TIER_TABLE: Record<QualityTier, QualityTierSpec> = {
     flowerInstances: 600,
     foliageTreeCount: 750,
     foliageRockCount: 800,
-    foliageBillboardCount: 1500,
+    foliageBillboardCount: 1000, // <= 1,000 keeps WebGPU UniformBuffer <= 65,536 B
     shadowQuality: 'cascaded',
     shadowResolution: 1024,
     waterQuality: 'refraction',
@@ -199,9 +199,9 @@ export const QUALITY_TIER_TABLE: Record<QualityTier, QualityTierSpec> = {
     grassBlades: 100000,
     grassRadius: 105,
     flowerInstances: 1000, // <= 1024 keeps WebGPU UniformBuffer <= 65,536 B
-    foliageTreeCount: 1400,
-    foliageRockCount: 1500,
-    foliageBillboardCount: 3000,
+    foliageTreeCount: 1000, // <= 1,000 keeps WebGPU UniformBuffer <= 65,536 B
+    foliageRockCount: 1000,
+    foliageBillboardCount: 1000,
     shadowQuality: 'cascaded',
     shadowResolution: 2048,
     waterQuality: 'refraction',

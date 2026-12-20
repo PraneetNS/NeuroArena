@@ -153,9 +153,26 @@ Compatibility threshold: **`4.6695 nats/token`** (vault KN Bigram `4.5195` + `0.
   - **Mean FPS**: **`293.1 ± 25.6` FPS** · Worst p95 **`6.3 ms`** · Max DC **`214 / 250`** *(was `253`)* · Max Tris **`281,260 / 400k`** · **PASS (5/5 spots)**.
   - Per-spot DC / tris / FPS (rep 1–3): `ridge_sunrise` `214 DC / 263k / 257–279 FPS`, `meadow_golden_hour` `138 DC / 251k / 265–320 FPS`, `river_midday` `148 DC / 265k / 302–325 FPS`, `camp_dusk` `171 DC / 260k / 294–313 FPS`, `border_blue_hour` `145 DC / 281k / 249–312 FPS`.
 
-### B. Integrated GPU (Radeon 680M) — Blocked on OS Preference
-- Windows registry `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` currently pins `chrome.exe` to `GpuPreference=2` (**RTX 3050**). The registry was **NOT** mutated silently. Once switched to Power Saving (`GpuPreference=1`), run:
-  `cd apps/bench; node scripts/run-low-end-harness.mjs --gpu=integrated --uncapped --brotli`
+### B. Integrated GPU (Real AMD Radeon 680M, `0x1681`, `Chrome/159.0.8154.108`, `1366×768`, Uncapped, Brotli)
+Active GPU verified via `--check-gpu-only --gpu=integrated` after temporarily toggling `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` (`C:\Program Files\Google\Chrome\Application\chrome.exe`) from `GpuPreference=2;` to `GpuPreference=1;` (always restored to `GpuPreference=2;` in `finally`):
+- **GPU string (WebGL2)**: `ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001681) Direct3D11 vs_5_0 ps_5_0, D3D11)`
+- **GPU string (WebGPU)**: `amd rdna-2`
+
+| Profile | Emulated? | Tier | Backend | Mean FPS ± std | Worst p95 ms | Max DC / Budget | Max Tris / Budget | Post-GC Live MiB | Status |
+|---|---|---|---|---:|---:|---:|---:|---:|---|
+| P0 (`1×` CPU) | Real HW | `ultra-low` | WebGL2 (Auto) | **249.1 ± 24.7** | **7.6** | **60 / 70** | 50,892 / 90k | 17.3 | **PASS** |
+| P0 (`1×` CPU) | Real HW | `low` | WebGL2 (Auto) | **194.4 ± 20.5** | **11.2** | **86 / 120** | 57,748 / 150k | 17.5 | **PASS** |
+| P0 (`1×` CPU) | Real HW | `medium` | WebGL2 (Auto) | **180.3 ± 19.8** | **10.3** | **214 / 250** | 281,260 / 400k | 18.1 | **PASS** |
+| P1 (`4×` CPU) | Emulated CPU | `ultra-low` | WebGL2 | **90.3 ± 10.4** | **30.7** | **60 / 70** | 50,892 / 90k | 15.0 | **PASS** |
+| P1 (`4×` CPU) | Emulated CPU | `low` | WebGL2 | **73.3 ± 12.5** | **67.6** *(1 spike)* | **87 / 120** | 57,828 / 150k | 15.5 | **24/25 ≥ 45** |
+
+- **Cold starts (Brotli, `ultra-low`)**: `1×` = **`3.65 s`** (`467,230 B` wire, `400` shards); `4×` = **`9.77 s`** (`467,230 B` wire, `400` shards).
+- **Concurrent `3,000`-step `Pebble-3L` (`4T`, `ultra-low`)**: `1×` = **`56.9 s`** (`18.96 ms/step`, **`186.9 FPS`**, `floorDip: false`); `4×` = **`56.3 s`** (`18.77 ms/step`, **`53.7 FPS`**, `floorDip: false`).
+- **Diagnosis of `P1 low` single dip**: `low` runs at **`194.4 FPS`** at `1×` CPU vs **`73.3 FPS`** at `4×` CPU (`2.65×` drop from CPU throttle alone while GPU stayed identical) — **CPU-bound, NOT GPU fill-rate bound**. Only 1 of 25 samples (`camp_dusk`, loop 1, rep 3) spiked to `28.4 FPS` (`p95 67.6 ms`).
+- **WebGPU validation bug found & fixed on `amd rdna-2`**:
+  - Before fix: `foliageSystem.ts` created `InstancedMesh` capacities of `2,500–6,000` (`160,000 B > 65,536 B` WebGPU `maxUniformBufferBindingSize`), causing **`7,491` validation errors on `low`** (`maxHitch 1,347.6 ms`) and **`10,975` on `medium`** (`maxHitch 1,324.9 ms`). WebGL2 had `0` errors (`maxHitch 425.9–459.2 ms`).
+  - Fix: capped all 4 `FoliageSystem` `InstancedMesh` capacities and `setQuality()` counts to `<= 1,000` (`64,000 B <= 65,536 B`) and aligned `qualityTiers.ts` (`medium`/`high`).
+  - After fix (re-verified on real `amd rdna-2`): **`low` = `249.3 FPS`, `81` DC, `71,305` tris, `errCount: 0`**; **`medium` = `143.6 FPS`, `192` DC, `260,095` tris, `errCount: 0`**.
 
 ### C. 60-Second Walk Allocation Churn (`P2 ultra-low`, `6×` CPU Throttle, RTX 3050 WebGL2)
 Fixes applied: hoisted color constants & reused state object in `TimeOfDayController.getState()`; reused `scratchCamTarget` in `World.updateCamera()`; pooled numeric-keyed chunk strings and reused `Set`/array scratch buffers in `TerrainManager.update()`; throttled `TerrainStatsOverlay.update()` to 5 Hz with dirty checks.

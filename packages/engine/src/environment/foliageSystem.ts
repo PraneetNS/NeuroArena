@@ -47,13 +47,15 @@ export class FoliageSystem {
    * Generates low-poly procedural geometries matching Quaternius / Kenney CC0 nature kits.
    */
   private createArchetypeMeshes(): void {
+    // Cap InstancedMesh capacity at 1,000 (1,000 * 64 B = 64,000 B <= 65,536 B WebGPU UniformBuffer limit).
+    const MAX_INSTANCES = 1000;
     // 1. Stylized Pine Tree Geometry (Trunk + 3 Conical Tiers)
     const pineGeo = this.buildPineGeometry();
     const pineMat = new THREE.MeshLambertMaterial({
       vertexColors: true,
       side: THREE.DoubleSide
     });
-    this.pineMesh = new THREE.InstancedMesh(pineGeo, pineMat, 2500);
+    this.pineMesh = new THREE.InstancedMesh(pineGeo, pineMat, MAX_INSTANCES);
     this.pineMesh.castShadow = true;
     this.pineMesh.receiveShadow = true;
     this.group.add(this.pineMesh);
@@ -64,7 +66,7 @@ export class FoliageSystem {
       vertexColors: true,
       side: THREE.DoubleSide
     });
-    this.oakMesh = new THREE.InstancedMesh(oakGeo, oakMat, 2500);
+    this.oakMesh = new THREE.InstancedMesh(oakGeo, oakMat, MAX_INSTANCES);
     this.oakMesh.castShadow = true;
     this.oakMesh.receiveShadow = true;
     this.group.add(this.oakMesh);
@@ -76,7 +78,7 @@ export class FoliageSystem {
       roughness: 0.85,
       metalness: 0.05
     });
-    this.rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, 3000);
+    this.rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, MAX_INSTANCES);
     this.rockMesh.castShadow = true;
     this.rockMesh.receiveShadow = true;
     this.group.add(this.rockMesh);
@@ -90,7 +92,7 @@ export class FoliageSystem {
       opacity: 0.92,
       depthWrite: false
     });
-    this.billboardMesh = new THREE.InstancedMesh(billboardGeo, billboardMat, 6000);
+    this.billboardMesh = new THREE.InstancedMesh(billboardGeo, billboardMat, MAX_INSTANCES);
     this.group.add(this.billboardMesh);
   }
 
@@ -313,7 +315,7 @@ export class FoliageSystem {
         // Placement Rules:
         if (slope > 0.42) {
           // Steep slopes: Rocks & Boulders only
-          if (rockCount < 3000 && rand() < 0.45) {
+          if (rockCount < 1000 && rand() < 0.45) {
             const scale = 0.8 + rand() * 1.5;
             const obj: FoliageObject = {
               id: objId++,
@@ -331,7 +333,7 @@ export class FoliageSystem {
           }
         } else if (height > 52.0) {
           // Alpine heights: Pines only
-          if (pineCount < 2500 && rand() < 0.35) {
+          if (pineCount < 1000 && rand() < 0.35) {
             const scale = 0.75 + rand() * 0.7;
             const obj: FoliageObject = {
               id: objId++,
@@ -350,7 +352,7 @@ export class FoliageSystem {
         } else {
           // Valleys and meadows: Oaks, Pines, and occasional meadow boulders
           const choice = rand();
-          if (choice < 0.32 && oakCount < 2500) {
+          if (choice < 0.32 && oakCount < 1000) {
             const scale = 0.8 + rand() * 0.6;
             const obj: FoliageObject = {
               id: objId++,
@@ -365,7 +367,7 @@ export class FoliageSystem {
             this.setInstanceTransform(this.oakMesh, oakCount, obj);
             tmpColor.setHSL(0.33 + (rand() - 0.5) * 0.08, 0.48, 0.90 + (rand() - 0.5) * 0.18);
             this.oakMesh.setColorAt(oakCount++, tmpColor);
-          } else if (choice < 0.60 && pineCount < 2500) {
+          } else if (choice < 0.60 && pineCount < 1000) {
             const scale = 0.8 + rand() * 0.6;
             const obj: FoliageObject = {
               id: objId++,
@@ -380,7 +382,7 @@ export class FoliageSystem {
             this.setInstanceTransform(this.pineMesh, pineCount, obj);
             tmpColor.setHSL(0.38 + (rand() - 0.5) * 0.06, 0.45, 0.88 + (rand() - 0.5) * 0.16);
             this.pineMesh.setColorAt(pineCount++, tmpColor);
-          } else if (choice < 0.72 && rockCount < 3000) {
+          } else if (choice < 0.72 && rockCount < 1000) {
             const scale = 0.6 + rand() * 0.8;
             const obj: FoliageObject = {
               id: objId++,
@@ -395,7 +397,7 @@ export class FoliageSystem {
             this.setInstanceTransform(this.rockMesh, rockCount, obj);
             tmpColor.setHSL(0.08 + (rand() - 0.5) * 0.04, 0.08, 0.85 + (rand() - 0.5) * 0.15);
             this.rockMesh.setColorAt(rockCount++, tmpColor);
-          } else if (billboardCount < 6000 && distCenter > 160.0) {
+          } else if (billboardCount < 1000 && distCenter > 160.0) {
             // Far distance tree billboards
             const scale = 0.85 + rand() * 0.5;
             const obj: FoliageObject = {
@@ -496,10 +498,10 @@ export class FoliageSystem {
 
   public setQuality(tier: QualityTier): void {
     const spec = QUALITY_TIER_TABLE[tier];
-    this.pineMesh.count = Math.min(spec.foliageTreeCount, this.allObjects.length);
-    this.oakMesh.count = Math.min(spec.foliageTreeCount, this.allObjects.length);
-    this.rockMesh.count = Math.min(spec.foliageRockCount, this.allObjects.length);
-    this.billboardMesh.count = spec.foliageBillboardCount;
+    this.pineMesh.count = Math.min(spec.foliageTreeCount, this.allObjects.length, 1000);
+    this.oakMesh.count = Math.min(spec.foliageTreeCount, this.allObjects.length, 1000);
+    this.rockMesh.count = Math.min(spec.foliageRockCount, this.allObjects.length, 1000);
+    this.billboardMesh.count = Math.min(spec.foliageBillboardCount, 1000);
 
     this.pineMesh.instanceMatrix.needsUpdate = true;
     this.oakMesh.instanceMatrix.needsUpdate = true;
