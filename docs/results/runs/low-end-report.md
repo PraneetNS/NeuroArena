@@ -141,12 +141,85 @@ Compatibility threshold: **`4.6695 nats/token`** (vault KN Bigram `4.5195` + `0.
 - RTX 3050, P2 `ultra-low`: [low-end-P2-ultra-low.png](../../screenshots/low-end-P2-ultra-low.png)
 - RTX 3050, P2 `low`: [low-end-P2-low.png](../../screenshots/low-end-P2-low.png)
 
-## 7. Reproduction Commands
+---
+
+## 7. Follow-Up Pass (Branch `perf/low-end-pass`)
+
+### A. Harness Hardening & Uncapped `medium` Fix
+- Added `--gpu=integrated|discrete`, `--uncapped` (`--disable-gpu-vsync --disable-frame-rate-limit`), `--brotli`, `--check-gpu-only`, and display/rAF refresh-rate probing to `apps/bench/scripts/run-low-end-harness.mjs`.
+- **Strict GPU guard verified**: running `node scripts/run-low-end-harness.mjs --gpu=integrated --check-gpu-only` while Windows `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` still pins `chrome.exe` to `GpuPreference=2` (RTX 3050) **aborts cleanly with exit code `1`** and prints the exact mismatched renderer string.
+- **Medium tier fix**: tuned `QUALITY_TIER_TABLE.medium.drawDistance` `360 → 300` and `terrainLod1Distance` `200 → 185` in `packages/engine/src/capability/qualityTiers.ts`.
+- **P0 `medium` uncapped (3 repeats, RTX 3050 WebGL2, `Chrome/159.0.8154.108`, `vsyncCapped=false`, `rAF probe 43.3 Hz`)**:
+  - **Mean FPS**: **`293.1 ± 25.6` FPS** · Worst p95 **`6.3 ms`** · Max DC **`214 / 250`** *(was `253`)* · Max Tris **`281,260 / 400k`** · **PASS (5/5 spots)**.
+  - Per-spot DC / tris / FPS (rep 1–3): `ridge_sunrise` `214 DC / 263k / 257–279 FPS`, `meadow_golden_hour` `138 DC / 251k / 265–320 FPS`, `river_midday` `148 DC / 265k / 302–325 FPS`, `camp_dusk` `171 DC / 260k / 294–313 FPS`, `border_blue_hour` `145 DC / 281k / 249–312 FPS`.
+
+### B. Integrated GPU (Radeon 680M) — Blocked on OS Preference
+- Windows registry `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` currently pins `chrome.exe` to `GpuPreference=2` (**RTX 3050**). The registry was **NOT** mutated silently. Once switched to Power Saving (`GpuPreference=1`), run:
+  `cd apps/bench; node scripts/run-low-end-harness.mjs --gpu=integrated --uncapped --brotli`
+
+### C. 60-Second Walk Allocation Churn (`P2 ultra-low`, `6×` CPU Throttle, RTX 3050 WebGL2)
+Fixes applied: hoisted color constants & reused state object in `TimeOfDayController.getState()`; reused `scratchCamTarget` in `World.updateCamera()`; pooled numeric-keyed chunk strings and reused `Set`/array scratch buffers in `TerrainManager.update()`; throttled `TerrainStatsOverlay.update()` to 5 Hz with dirty checks.
+
+| Metric | Before | After | Delta |
+|---|---:|---:|---:|
+| Walk Peak Heap (MiB) | 48.3 | **47.2** | -1.1 MiB |
+| Post-GC Live Heap (MiB) | 14.9 | **14.9** | 0.0 |
+| Sampled Allocations (MB) | 0.91 | **0.81** | -11% |
+| Minor GC / Major GC Count | 1,794 / 3 | 1,846 / 4 | — |
+| Max MajorGC Pause (6× throttled) | **28.18 ms** | **16.57 ms** | **-41%** |
+| GC Pauses `> 8 ms` (6× throttled) | 3 (`13.5`, `16.0`, `28.2 ms`) | **2** (`16.4`, `16.6 ms`) | **-1** |
+
+*Note: under `6×` CDP CPU throttling, a `~2.7 ms` real MajorGC expands to `~16.5 ms`. Remaining allocation sites are one-time WebAudio buffer setup (`getContext`/`playFootstep`), `updateTimeOfDayGrade`, and Three.js internal node bindings (`updateBindings`/`SampledTexture`).*
+
+### D. Brotli Delivery & Service Worker Offline Cache (`apps/bench/scripts/serve-brotli.mjs`, `apps/game/public/sw.js`)
+Measured via local `serve-brotli.mjs` serving precompressed `.br` assets from `apps/game/dist` (`Content-Encoding: br`, `COOP: same-origin`, `COEP: require-corp`, `Cache-Control: public, max-age=31536000, immutable` on `/assets/`):
+- `gameWorldBootstrap-*.js`: `1,848,403 B` raw → **`353,603 B` br** (`-80.9%`)
+- `index-*.css`: `44,153 B` raw → **`6,296 B` br** (`-85.7%`)
+- `cpuWasm.worker-*.js`: `61,696 B` raw → **`8,395 B` br** (`-86.4%`)
+- `tinygpt_simd.wasm`: `7,513 B` raw → **`2,656 B` br** (`-64.6%`)
+- `starter_train_500p.txt`: `1,218,057 B` raw → **`391,014 B` br** (`-67.9%`)
+
+| Profile | Visit Mode | Controllable (s) | Wire Bytes | Cache/SW Hits | Harvestable Shards |
+|---|---|---:|---:|---:|---:|
+| P0 (1× local) | First visit (cold) | **3.23 s** *(target <= 5 s)* | 466,168 B | 18 / 25 | 400 |
+| P0 (1× local) | Second visit (SW+cache) | **1.80 s** | **202 B** | 23 / 24 | 400 |
+| P0 (1× local) | **Offline** (`offline: true`) | **1.88 s** | **0 B** | 23 / 23 | 400 |
+| P1 (4× local) | First visit (cold) | **7.78 s** *(target <= 8 s)* | 112,160 B | 19 / 25 | 400 |
+| P1 (4× local) | Second visit (SW+cache) | **6.33 s** | **202 B** | 23 / 24 | 400 |
+| P2 (6× local) | First visit (cold) | **12.20 s** | 81,854 B | 21 / 25 | 400 |
+| P2 (6× local) | Second visit (SW+cache) | **10.86 s** | **202 B** | 23 / 24 | 400 |
+| P2 (6× Slow 4G) | First visit (cold) | **12.73 s** *(prev 19.46 s)* | 112,160 B | 19 / 25 | 400 |
+| P2 (6× Slow 4G) | Second visit (SW+cache) | **10.26 s** | **202 B** | 23 / 24 | 400 |
+
+### E. CPU/WASM Thread Scaling & N-Gram Crossover (Real Chrome Web Workers, SAB + Atomics)
+Earlier 5-seed runs took `~64.7 s` (vs `~19–22 s`) because `runPebbleSeeds()` in `apps/bench/scripts/run-low-end-harness.mjs` hardcoded `maxThreads: 1` (`42.09 ms/step`).
+
+| Preset | Params | 1T `ms/step` (tok/s) | 2T `ms/step` (tok/s) | 4T `ms/step` (tok/s) | 4T Speedup |
+|---|---:|---:|---:|---:|---:|
+| **Pebble-3L** (`48/3/3/192`, `T=64`) | 137,136 | 42.09 (12,163) | 23.65 (21,650) | **14.86 (34,444)** | **2.83×** |
+| **Pebble-XL** (`64/4/4/256`, `T=64`) | 269,696 | 76.26 (6,714) | 39.65 (12,912) | **21.92 (23,363)** | **3.48×** |
+
+Measured crossover on General VAL (`214,980` tokens, `bpe1024-v2`, `B=8, T=64`, `4T`, 16 val batches; README KN baselines: `174k` Bigram **`4.5195`**, Trigram **`4.3125`**; `400k` Bigram **`4.3227`**, Trigram **`4.0398`**):
+
+| Preset | Vault | Steps | Seed | Best VAL (nats/tok) | nats/char | Wall (4T) | Est. 4C 2.5 GHz (3T)* | vs KN Bigram | vs KN Trigram |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Pebble-3L | 174k | 3,000 | 101 | **4.4143** | 1.9101 | 43.9 s | ~88 s | **-0.1052 (PASS)** | +0.1018 |
+| Pebble-3L | 174k | 3,000 | 202 | **4.4061** | 1.9066 | 38.8 s | ~78 s | **-0.1134 (PASS)** | +0.0936 |
+| Pebble-3L | 174k | 6,000 | 42 | **4.3980** *(3k: 4.4736)* | 1.9031 | 85.0 s | ~170 s | **-0.1215 (PASS)** | +0.0855 |
+| Pebble-3L | 400k | 12,000 | 42 | **4.0779** *(3k: 4.3098, 6k: 4.1864)* | 1.7646 | 155.1 s | ~310 s | **-0.2448 (PASS)** | +0.0381 |
+| **Pebble-XL** | 174k | 6,000 | 42 | **4.2915** *(3k: 4.3943)* | 1.8570 | 136.9 s | ~274 s | **-0.2280 (PASS)** | **-0.0210 (PASS)** |
+| **Pebble-XL** | 400k | 12,000 | 42 | **3.8777** *(3k: 4.1764, 6k: 4.0225)* | 1.6779 | 265.3 s | ~531 s | **-0.4450 (PASS)** | **-0.1621 (PASS)** |
+
+*\*Extrapolation assumes `4/3 × 1.52 ≈ 2.0×` slower on a 4-core 2.5 GHz laptop reserving 1 core for main thread (`3T`). Extra seeds beyond those listed: `NOT MEASURED`.*
+
+## 8. Reproduction Commands
 
 ```powershell
 pnpm typecheck
 pnpm build
 Set-Location apps/bench
+node scripts/run-low-end-harness.mjs --gpu=integrated --check-gpu-only
+$env:HARNESS_PROFILE='P0'; $env:HARNESS_TIER='medium'; $env:HARNESS_SPOTS_ONLY='1'; $env:REPEATS='3'; node scripts/run-low-end-harness.mjs --gpu=discrete --uncapped --brotli
 $env:REPEATS='3'; $env:HARNESS_SPOTS_ONLY='1'; node scripts/run-low-end-harness.mjs
 $env:HARNESS_SEEDS_ONLY='1'; node scripts/run-low-end-harness.mjs
 $env:HARNESS_CONCURRENT_ONLY='1'; node scripts/run-low-end-harness.mjs

@@ -96,6 +96,7 @@ export class World {
   private currentFPS = 60;
   private fpsUpdateTime = performance.now();
   private clock = new THREE.Clock();
+  private readonly scratchCamTarget = new THREE.Vector3();
 
   public rendererBackendPref: RendererBackendPreference = 'auto';
   public activeBackendName: string = 'WebGPU';
@@ -546,9 +547,12 @@ export class World {
     this.cameraAngleY = THREE.MathUtils.lerp(this.cameraAngleY, this.targetCameraAngleY, 0.18);
     this.cameraPitch = THREE.MathUtils.lerp(this.cameraPitch, this.targetCameraPitch, 0.18);
 
-    // 1. Subtle camera lead in player movement direction
-    const leadOffset = new THREE.Vector3(player.velocity.x * 0.12, 0, player.velocity.z * 0.12);
-    const target = player.position.clone().add(new THREE.Vector3(0, 1.8, 0)).add(leadOffset);
+    // 1. Subtle camera lead in player movement direction (zero per-frame allocation)
+    const target = this.scratchCamTarget.set(
+      player.position.x + player.velocity.x * 0.12,
+      player.position.y + 1.8,
+      player.position.z + player.velocity.z * 0.12
+    );
 
     const horizontalDist = this.cameraDistance * Math.cos(this.cameraPitch);
     const verticalDist = this.cameraDistance * Math.sin(this.cameraPitch);

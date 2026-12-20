@@ -122,6 +122,14 @@ function bootstrap() {
   const container = document.getElementById('app-ui-container');
   if (!container) return;
 
+  if ((import.meta as any).env?.PROD && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch((err) => {
+        console.warn('[SW] Registration skipped:', err);
+      });
+    }, { once: true });
+  }
+
   const root = ReactDOM.createRoot(container);
   root.render(React.createElement(AppRoot));
 }

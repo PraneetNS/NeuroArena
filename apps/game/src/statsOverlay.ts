@@ -70,6 +70,12 @@ export class TerrainStatsOverlay {
   private btnGpuHigh!: HTMLButtonElement;
   private btnGpuLow!: HTMLButtonElement;
   private initialGpuPref: GpuPreference;
+  private lastHudUpdateMs = 0;
+  private lastFpsVal = -1;
+  private lastDcVal = -1;
+  private lastTrisK = -1;
+  private lastTimeMin = -1;
+  private lastPosKey = '';
 
   constructor(
     parent: HTMLElement,
@@ -426,32 +432,43 @@ export class TerrainStatsOverlay {
   }
 
   public update(stats: OverlayStatsData): void {
+    const nowMs = performance.now();
+    if (nowMs - this.lastHudUpdateMs < 200) return;
+    this.lastHudUpdateMs = nowMs;
+
     // Governor status readout in HUD
     if (this.governorValEl && stats.governorStatus) {
       this.governorValEl.textContent = stats.governorStatus;
     }
 
     // Active GPU Name in header
-    if (this.gpuNameEl && stats.gpuName) {
+    if (this.gpuNameEl && stats.gpuName && this.gpuNameEl.textContent !== stats.gpuName) {
       this.gpuNameEl.textContent = stats.gpuName;
       this.gpuNameEl.title = `${stats.gpuName} (${stats.backendName || 'WebGPU'})`;
     }
 
-    // FPS Color
-    this.fpsValEl.textContent = `${stats.fps} FPS`;
-    if (stats.fps >= 55) {
-      this.fpsValEl.style.color = '#6BBF7A';
-    } else if (stats.fps >= 30) {
-      this.fpsValEl.style.color = '#E0B04A';
-    } else {
-      this.fpsValEl.style.color = '#D9564A';
+    // FPS Color (only touch DOM on value change)
+    if (stats.fps !== this.lastFpsVal) {
+      this.lastFpsVal = stats.fps;
+      this.fpsValEl.textContent = `${stats.fps} FPS`;
+      if (stats.fps >= 55) {
+        this.fpsValEl.style.color = '#6BBF7A';
+      } else if (stats.fps >= 30) {
+        this.fpsValEl.style.color = '#E0B04A';
+      } else {
+        this.fpsValEl.style.color = '#D9564A';
+      }
     }
 
-    // Time of day format
+    // Time of day format (only touch DOM when minute changes)
     const h = Math.floor(stats.timeOfDayHours);
     const m = Math.floor((stats.timeOfDayHours - h) * 60);
-    const timeStr = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
-    this.timeValEl.textContent = stats.isGoldenHour ? `${timeStr} 🌅` : timeStr;
+    const totalMin = h * 60 + m + (stats.isGoldenHour ? 10000 : 0);
+    if (totalMin !== this.lastTimeMin) {
+      this.lastTimeMin = totalMin;
+      const timeStr = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+      this.timeValEl.textContent = stats.isGoldenHour ? `${timeStr} 🌅` : timeStr;
+    }
 
     // Backend indicator
     const backendEl = this.root.querySelector('#stat-backend');
@@ -479,11 +496,17 @@ export class TerrainStatsOverlay {
           : stats.qualityTier === 'medium'
             ? { dc: 250, tris: 400000 }
             : { dc: 500, tris: 900000 };
-    this.drawCallsValEl.textContent = `${stats.drawCalls} / ${tierBudget.dc}`;
-    this.drawCallsValEl.style.color = stats.drawCalls <= tierBudget.dc ? '#E8E4DA' : '#D9564A';
-
-    this.trisValEl.textContent = `${(stats.totalTriangles / 1000).toFixed(0)}k / ${(tierBudget.tris / 1000).toFixed(0)}k`;
-    this.trisValEl.style.color = stats.totalTriangles <= tierBudget.tris ? '#E8E4DA' : '#D9564A';
+    const trisK = Math.round(stats.totalTriangles / 1000);
+    if (stats.drawCalls !== this.lastDcVal) {
+      this.lastDcVal = stats.drawCalls;
+      this.drawCallsValEl.textContent = `${stats.drawCalls} / ${tierBudget.dc}`;
+      this.drawCallsValEl.style.color = stats.drawCalls <= tierBudget.dc ? '#E8E4DA' : '#D9564A';
+    }
+    if (trisK !== this.lastTrisK) {
+      this.lastTrisK = trisK;
+      this.trisValEl.textContent = `${trisK}k / ${(tierBudget.tris / 1000).toFixed(0)}k`;
+      this.trisValEl.style.color = stats.totalTriangles <= tierBudget.tris ? '#E8E4DA' : '#D9564A';
+    }
 
     const visible = stats.visibleChunks || stats.terrainDrawCalls;
     this.chunksValEl.textContent = `${stats.activeChunks} RAM (${visible} vis)`;
@@ -499,8 +522,15 @@ export class TerrainStatsOverlay {
       this.featShardsEl.textContent = `${stats.shardsVisible} vis / ${stats.shardsTotal ?? 1900}`;
     }
 
-    this.posValEl.textContent = `(${Math.round(stats.cameraPos.x)}, ${Math.round(stats.cameraPos.y)}, ${Math.round(stats.cameraPos.z)})`;
-    this.groundValEl.textContent = `${stats.groundHeight.toFixed(1)} m`;
+    const px = Math.round(stats.cameraPos.x);
+    const py = Math.round(stats.cameraPos.y);
+    const pz = Math.round(stats.cameraPos.z);
+    const posKey = `${px},${py},${pz}`;
+    if (posKey !== this.lastPosKey) {
+      this.lastPosKey = posKey;
+      this.posValEl.textContent = `(${px}, ${py}, ${pz})`;
+      this.groundValEl.textContent = `${stats.groundHeight.toFixed(1)} m`;
+    }
 
     if (stats.isFreeFly) {
       this.camModeBtn.textContent = '✈ [F] FREE-FLY Camera';

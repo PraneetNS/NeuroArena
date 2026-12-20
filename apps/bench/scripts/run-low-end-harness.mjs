@@ -24,6 +24,44 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
+const argv = process.argv.slice(2);
+const argValue = (prefix) => {
+  const hit = argv.find((a) => a.startsWith(prefix + '='));
+  return hit ? hit.slice(prefix.length + 1) : undefined;
+};
+const GPU_TARGET = (argValue('--gpu') || process.env.HARNESS_GPU || '').toLowerCase(); // '' | 'integrated' | 'discrete'
+if (GPU_TARGET && GPU_TARGET !== 'integrated' && GPU_TARGET !== 'discrete') {
+  throw new Error(`Invalid --gpu=${GPU_TARGET}. Expected 'integrated' or 'discrete'.`);
+}
+const UNCAPPED = argv.includes('--uncapped') || process.env.HARNESS_UNCAPPED === '1';
+const USE_BROTLI_SERVER = argv.includes('--brotli') || process.env.HARNESS_SERVER === 'brotli';
+const CHECK_GPU_ONLY = argv.includes('--check-gpu-only');
+
+const DISCRETE_GPU_RE = /\bnvidia\b|\bgeforce\b|\brtx\b|\bgtx\b|\bradeon\s*(?:rx|pro)\b/i;
+const INTEGRATED_GPU_RE = /\bradeon(?:\(tm\))?\s*(?:\d{3}m|graphics|vega\s*\d+)\b|\bintel.*(?:uhd|iris|arc\s*graphics|hd\s*graphics)\b/i;
+
+function classifyGpu(gpuStr) {
+  const s = String(gpuStr || '');
+  if (DISCRETE_GPU_RE.test(s)) return 'discrete';
+  if (INTEGRATED_GPU_RE.test(s)) return 'integrated';
+  return 'unknown';
+}
+
+function assertGpuMatches(gpuStr, contextLabel) {
+  const actualClass = classifyGpu(gpuStr);
+  if (!GPU_TARGET) return actualClass;
+  if (actualClass !== GPU_TARGET) {
+    throw new Error(
+      `GPU MISMATCH ABORT (${contextLabel}): requested --gpu=${GPU_TARGET}, ` +
+      `but Chrome actually initialized "${gpuStr || 'UNKNOWN'}" (classified as ${actualClass}). ` +
+      `No silent fallback allowed. On Windows, switch Chrome's Graphics Preference ` +
+      `(Settings -> System -> Display -> Graphics -> chrome.exe -> ` +
+      `${GPU_TARGET === 'integrated' ? 'Power saving' : 'High performance'}).`
+    );
+  }
+  return actualClass;
+}
+
 const PORT = Number(process.env.HARNESS_PORT || 4181);
 let nextCdpPort = Number(process.env.HARNESS_CDP_PORT || 9260);
 const CHROME_PATH = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
@@ -59,6 +97,12 @@ const PROFILES = [
 ];
 
 function startPreview() {
+  if (USE_BROTLI_SERVER) {
+    return spawn(process.execPath, [path.resolve(process.cwd(), 'scripts/serve-brotli.mjs'), String(PORT)], {
+      cwd: path.resolve(process.cwd(), '../..'),
+      stdio: 'pipe'
+    });
+  }
   return spawn('pnpm', ['--filter', '@na/game', 'preview', '--port', String(PORT), '--strictPort'], {
     cwd: path.resolve(process.cwd(), '../..'),
     shell: true,
@@ -118,7 +162,7 @@ function connectCdp(wsUrl) {
 async function launchFreshSession(url, throttleRate, network = 'local') {
   const cdpPort = nextCdpPort++;
   const profileDir = path.join(os.tmpdir(), `na_harness_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
-  const chrome = spawn(CHROME_PATH, [
+  const chromeArgs = [
     `--remote-debugging-port=${cdpPort}`,
     `--user-data-dir=${profileDir}`,
     '--no-first-run',
@@ -131,8 +175,12 @@ async function launchFreshSession(url, throttleRate, network = 'local') {
     '--disable-backgrounding-occluded-windows',
     '--disable-features=CalculateNativeWinOcclusion',
     '--window-size=1366,768',
-    'about:blank'
-  ], { stdio: 'ignore' });
+  ];
+  if (UNCAPPED) {
+    chromeArgs.push('--disable-gpu-vsync', '--disable-frame-rate-limit');
+  }
+  chromeArgs.push('about:blank');
+  const chrome = spawn(CHROME_PATH, chromeArgs, { stdio: 'ignore' });
 
   await waitForUrl(`http://127.0.0.1:${cdpPort}/json/version`);
   const version = await (await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).json();
@@ -216,6 +264,46 @@ async function waitForControllableGame(cdp) {
   `;
   const r = await cdp.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
   if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
+  const gpuRes = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const g = window.__game;
+      const stats = g?.world?.getFullStats?.();
+      return {
+        gpu: stats?.gpuName || g?.deviceProfile?.webgl2Renderer || 'unknown',
+        backend: stats?.backendName || 'unknown',
+        screenW: screen.width,
+        screenH: screen.height,
+        dpr: window.devicePixelRatio
+      };
+    })()`,
+    returnByValue: true
+  });
+  const info = gpuRes.result?.value || { gpu: 'unknown', backend: 'unknown' };
+  const gpuClass = assertGpuMatches(info.gpu, `${info.backend}`);
+  return { ...info, gpuClass };
+}
+
+async function probeDisplayRefreshHz(cdp) {
+  const r = await cdp.send('Runtime.evaluate', {
+    expression: `new Promise(resolve => {
+      const dts = [];
+      let last = performance.now();
+      const end = last + 500;
+      function tick(now) {
+        const dt = now - last; last = now;
+        if (dt > 1 && dt < 100) dts.push(dt);
+        if (now >= end) {
+          dts.sort((a, b) => a - b);
+          const med = dts.length ? dts[Math.floor(dts.length / 2)] : 16.67;
+          resolve({ medianFrameMs: +med.toFixed(2), estHz: +(1000 / med).toFixed(1), samples: dts.length });
+        } else requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })`,
+    awaitPromise: true,
+    returnByValue: true
+  });
+  return r.result?.value || { medianFrameMs: 0, estHz: 0, samples: 0 };
 }
 
 async function measureSpotStats(cdp, spotIds, warmupMs, sampleMs, loops = 1) {
@@ -571,8 +659,21 @@ async function runColdStart(profile, network) {
 const server = startPreview();
 try {
   await waitForUrl(`http://localhost:${PORT}/`);
+  if (CHECK_GPU_ONLY) {
+    const sess = await launchFreshSession(`http://localhost:${PORT}/?direct=1&tier=ultra-low&renderer=webgl&trainer=cpu`, 1);
+    try {
+      const gpuInfo = await waitForControllableGame(sess.cdp);
+      const refresh = await probeDisplayRefreshHz(sess.cdp);
+      console.log(JSON.stringify({ gpuInfo, requestedGpu: GPU_TARGET || 'any', uncapped: UNCAPPED, vsyncCapped: !UNCAPPED, refreshProbe: refresh, chrome: sess.chromeVersion }, null, 2));
+    } finally {
+      sess.cleanup();
+    }
+    process.exit(0);
+  }
   const spotTable = [];
   const traceSummaries = [];
+  let displayRefreshInfo = null;
+  console.error(`[Harness] Config: gpuTarget=${GPU_TARGET || 'any'} uncapped=${UNCAPPED} (vsyncCapped=${!UNCAPPED}) server=${USE_BROTLI_SERVER ? 'brotli' : 'vite-preview'} repeats=${REPEATS} loops=${LOOPS}`);
 
   for (const prof of (process.env.HARNESS_COLD_ONLY || process.env.HARNESS_SEEDS_ONLY || process.env.HARNESS_CONCURRENT_ONLY ? [] : [...PROFILES].reverse()).filter(p => !process.env.HARNESS_PROFILE || p.id === process.env.HARNESS_PROFILE)) {
     for (const tier of prof.tiers.filter(t => !process.env.HARNESS_TIER || t === process.env.HARNESS_TIER)) {
@@ -582,7 +683,11 @@ try {
         const url = `http://localhost:${PORT}/?direct=1&tier=${tier}&renderer=${prof.renderer}&trainer=${prof.trainer}`;
         const sess = await launchFreshSession(url, prof.throttle);
         try {
-          await waitForControllableGame(sess.cdp);
+          const gpuInfo = await waitForControllableGame(sess.cdp);
+          if (!displayRefreshInfo) {
+            displayRefreshInfo = await probeDisplayRefreshHz(sess.cdp);
+            console.error(`[Harness] Display/rAF probe: ${displayRefreshInfo.estHz} Hz (median ${displayRefreshInfo.medianFrameMs} ms, vsyncCapped=${!UNCAPPED}) | GPU: ${gpuInfo.gpu} [${gpuInfo.gpuClass}]`);
+          }
           if (process.env.HARNESS_TRACE && rep === 0 && prof.id === 'P2' && tier === 'ultra-low') {
             traceSummaries.push(await traceMainThread(sess.cdp));
             console.error(`[Trace result] ${JSON.stringify(traceSummaries.at(-1))}`);
@@ -620,6 +725,9 @@ try {
         tier,
         backend: allSamples[0]?.backend || 'unknown',
         gpu: allSamples[0]?.gpu || 'unknown',
+        gpuClass: classifyGpu(allSamples[0]?.gpu),
+        vsyncCapped: !UNCAPPED,
+        rafProbeHz: displayRefreshInfo?.estHz ?? null,
         chrome: allSamples[0]?.chrome,
         samples: allSamples,
         fpsMean: +meanFps.toFixed(1),
@@ -659,6 +767,11 @@ try {
   console.log(JSON.stringify({
     host: { cpu: os.cpus()[0].model, cores: os.cpus().length },
     viewport: '1366x768 DPR 1',
+    requestedGpu: GPU_TARGET || 'any',
+    uncapped: UNCAPPED,
+    vsyncCapped: !UNCAPPED,
+    displayRefreshProbe: displayRefreshInfo,
+    serverMode: USE_BROTLI_SERVER ? 'brotli-static' : 'vite-preview',
     warmupMs: WARMUP_MS,
     repeats: REPEATS,
     spotTable,
