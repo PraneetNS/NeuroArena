@@ -1,0 +1,1002 @@
+{
+  "schema": "neuroarena-cpu-curriculum-provenance-v1",
+  "generatedAt": "2026-12-20T16:59:50.486Z",
+  "branch": "perf/low-end-pass",
+  "hardware": {
+    "cpu": "AMD Ryzen 7 6800HS (16 logical)",
+    "backend": "cpu-wasm (SAB + Atomics, auto-tuned 4T)"
+  },
+  "calibrations": {
+    "Pebble-3L": {
+      "key": "v2-sab-atomics|48x3x64|B8|hw16|cap4|Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KH",
+      "bestThreads": 4,
+      "timingsMs": {
+        "1": 41.55,
+        "2": 23.28,
+        "4": 14.07
+      },
+      "timestamp": 1797783943424,
+      "cached": false
+    },
+    "Pebble-XL": {
+      "key": "v2-sab-atomics|64x4x64|B8|hw16|cap4|Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KH",
+      "bestThreads": 4,
+      "timingsMs": {
+        "1": 73.04,
+        "2": 40.52,
+        "4": 22.44
+      },
+      "timestamp": 1797783944682,
+      "cached": false
+    },
+    "hw": 16,
+    "coi": true
+  },
+  "baselines": {
+    "174k": {
+      "knBigram": 4.5195,
+      "knTrigram": 4.3125
+    },
+    "400k": {
+      "knBigram": 4.3227,
+      "knTrigram": 4.0398
+    }
+  },
+  "partA": {
+    "a1_pebble3l_174k_3000": {
+      "summary": {
+        "n": 5,
+        "bestVal": {
+          "mean": 4.4024,
+          "min": 4.3886,
+          "max": 4.4259
+        },
+        "finalFullVal": {
+          "mean": 4.4079,
+          "min": 4.3889,
+          "max": 4.4321
+        },
+        "finalFullValPerChar": {
+          "mean": 1.9073,
+          "min": 1.8991,
+          "max": 1.9178
+        },
+        "wallSec": {
+          "mean": 43.24,
+          "min": 39.6,
+          "max": 46.1
+        },
+        "marginVsBigram": {
+          "mean": -0.1116,
+          "min": -0.1306,
+          "max": -0.0874
+        },
+        "marginVsTrigram": {
+          "mean": 0.0954,
+          "min": 0.0764,
+          "max": 0.1196
+        },
+        "allBeatBigram": true,
+        "allBeatTrigram": false
+      },
+      "runs": [
+        {
+          "preset": "Pebble-3L",
+          "params": 137136,
+          "dataset": "174k",
+          "trainTokens": 174151,
+          "valTokensEvaluated": 214528,
+          "steps": 3000,
+          "seed": 42,
+          "threads": 4,
+          "bestVal": 4.4259,
+          "bestStep": 3000,
+          "finalValSub": 4.4259,
+          "finalFullVal": 4.4321,
+          "bestValPerChar": 1.9151,
+          "finalFullValPerChar": 1.9178,
+          "wallSec": 44.7,
+          "msPerStep": 14.9,
+          "curve": [
+            {
+              "step": 500,
+              "val": 4.7844
+            },
+            {
+              "step": 1000,
+              "val": 4.6397
+            },
+            {
+              "step": 1500,
+              "val": 4.5589
+            },
+            {
+              "step": 2000,
+              "val": 4.5246
+            },
+            {
+              "step": 2500,
+              "val": 4.4404
+            },
+            {
+              "step": 3000,
+              "val": 4.4259
+            }
+          ],
+          "savedFile": null
+        },
+        {
+          "preset": "Pebble-3L",
+          "params": 137136,
+          "dataset": "174k",
+          "trainTokens": 174151,
+          "valTokensEvaluated": 214528,
+          "steps": 3000,
+          "seed": 101,
+          "threads": 4,
+          "bestVal": 4.3886,
+          "bestStep": 3000,
+          "finalValSub": 4.3886,
+          "finalFullVal": 4.3991,
+          "bestValPerChar": 1.899,
+          "finalFullValPerChar": 1.9036,
+          "wallSec": 46.1,
+          "msPerStep": 15.36,
+          "curve": [
+            {
+              "step": 500,
+              "val": 4.7465
+            },
+            {
+              "step": 1000,
+              "val": 4.6098
+            },
+            {
+              "step": 1500,
+              "val": 4.509
+            },
+            {
+              "step": 2000,
+              "val": 4.4473
+            },
+            {
+              "step": 2500,
+              "val": 4.3931
+            },
+            {
+              "step": 3000,
+              "val": 4.3886
+            }
+          ],
+          "savedFile": null
+        },
+        {
+          "preset": "Pebble-3L",
+          "params": 137136,
+          "dataset": "174k",
+          "trainTokens": 174151,
+          "valTokensEvaluated": 214528,
+          "steps": 3000,
+          "seed": 202,
+          "threads": 4,
+          "bestVal": 4.3924,
+          "bestStep": 3000,
+          "finalValSub": 4.3924,
+          "finalFullVal": 4.3974,
+          "bestValPerChar": 1.9006,
+          "finalFullValPerChar": 1.9028,
+          "wallSec": 43,
+          "msPerStep": 14.32,
+          "curve": [
+            {
+              "step": 500,
+              "val": 4.7681
+            },
+            {
+              "step": 1000,
+              "val": 4.5957
+            },
+            {
+              "step": 1500,
+              "val": 4.533
+            },
+            {
+              "step": 2000,
+              "val": 4.4726
+            },
+            {
+              "step": 2500,
+              "val": 4.432
+            },
+            {
+              "step": 3000,
+              "val": 4.3924
+            }
+          ],
+          "savedFile": null
+        },
+        {
+          "preset": "Pebble-3L",
+          "params": 137136,
+          "dataset": "174k",
+          "trainTokens": 174151,
+          "valTokensEvaluated": 214528,
+          "steps": 3000,
+          "seed": 303,
+          "threads": 4,
+          "bestVal": 4.3942,
+          "bestStep": 3000,
+          "finalValSub": 4.3942,
+          "finalFullVal": 4.3889,
+          "bestValPerChar": 1.9014,
+          "finalFullValPerChar": 1.8991,
+          "wallSec": 42.8,
+          "msPerStep": 14.26,
+          "curve": [
+            {
+              "step": 500,
+              "val": 4.7813
+            },
+            {
+              "step": 1000,
+              "val": 4.6373
+            },
+            {
+              "step": 1500,
+              "val": 4.5397
+            },
+            {
+              "step": 2000,
+              "val": 4.4653
+            },
+            {
+              "step": 2500,
+              "val": 4.4097
+            },
+            {
+              "step": 3000,
+              "val": 4.3942
+            }
+          ],
+          "savedFile": null
+        },
+        {
+          "preset": "Pebble-3L",
+          "params": 137136,
+          "dataset": "174k",
+          "trainTokens": 174151,
+          "valTokensEvaluated": 214528,
+          "steps": 3000,
+          "seed": 404,
+          "threads": 4,
+          "bestVal": 4.4109,
+          "bestStep": 3000,
+          "finalValSub": 4.4109,
+          "finalFullVal": 4.4218,
+          "bestValPerChar": 1.9087,
+          "finalFullValPerChar": 1.9134,
+          "wallSec": 39.6,
+          "msPerStep": 13.2,
+          "curve": [
+            {
+              "step": 500,
+              "val": 4.7963
+            },
+            {
+              "step": 1000,
+              "val": 4.6162
+            },
+            {
+              "step": 1500,
+              "val": 4.547
+            },
+            {
+              "step": 2000,
+              "val": 4.4899
+            },
+            {
+              "step": 2500,
+              "val": 4.4204
+            },
+            {
+              "step": 3000,
+              "val": 4.4109
+            }
+          ],
+          "savedFile": null
+        }
+      ]
+    },
+    "a3_pebble3l_400k_6000": {
+      "summary": {
+        "n": 3,
+        "bestVal": {
+          "mean": 4.0563,
+          "min": 4.0502,
+          "max": 4.0617
+        },
+        "finalFullVal": {
+          "mean": 4.0569,
+          "min": 4.054,
+          "max": 4.059
+        },
+        "finalFullValPerChar": {
+          "mean": 1.7555,
+          "min": 1.7542,
+          "max": 1.7564
+        },
+        "wallSec": {
+          "mean": 73.7,
+          "min": 66.8,
+          "max": 84.4
+        },
+        "marginVsBigram": {
+          "mean": -0.2658,
+          "min": -0.2687,
+          "max": -0.2637
+        },
+        "marginVsTrigram": {
+          "mean": 0.0171,
+          "min": 0.0142,
+          "max": 0.0192
+        },
+        "allBeatBigram": true,
+        "allBeatTrigram": false
+      },
+      "runs": [
+        {
+          "preset": "Pebble-3L",
+          "params": 137136,
+          "dataset": "400k",
+          "trainTokens": 400000,
+          "valTokensEvaluated": 214528,
+          "steps": 6000,
+          "seed": 42,
+          "threads": 4,
+          "bestVal": 4.0571,
+          "bestStep": 6000,
+          "finalValSub": 4.0571,
+          "finalFullVal": 4.0578,
+          "bestValPerChar": 1.7556,
+          "finalFullValPerChar": 1.7559,
+          "wallSec": 84.4,
+          "msPerStep": 14.07,
+          "curve": [
+            {
+              "step": 1000,
+              "val": 4.4985
+            },
+            {
+              "step": 2000,
+              "val": 4.3273
+            },
+            {
+              "step": 3000,
+              "val": 4.2203
+            },
+            {
+              "step": 4000,
+              "val": 4.1371
+            },
+            {
+              "step": 5000,
+              "val": 4.0753
+            },
+            {
+              "step": 6000,
+              "val": 4.0571
+            }
+          ],
+          "savedFile": null
+        },
+        {
+          "preset": "Pebble-3L",
+          "params": 137136,
+          "dataset": "400k",
+          "trainTokens": 400000,
+          "valTokensEvaluated": 214528,
+          "steps": 6000,
+          "seed": 101,
+          "threads": 4,
+          "bestVal": 4.0617,
+          "bestStep": 6000,
+          "finalValSub": 4.0617,
+          "finalFullVal": 4.059,
+          "bestValPerChar": 1.7576,
+          "finalFullValPerChar": 1.7564,
+          "wallSec": 69.9,
+          "msPerStep": 11.65,
+          "curve": [
+            {
+              "step": 1000,
+              "val": 4.4749
+            },
+            {
+              "step": 2000,
+              "val": 4.2854
+            },
+            {
+              "step": 3000,
+              "val": 4.2023
+            },
+            {
+              "step": 4000,
+              "val": 4.134
+            },
+            {
+              "step": 5000,
+              "val": 4.088
+            },
+            {
+              "step": 6000,
+              "val": 4.0617
+            }
+          ],
+          "savedFile": null
+        },
+        {
+          "preset": "Pebble-3L",
+          "params": 137136,
+          "dataset": "400k",
+          "trainTokens": 400000,
+          "valTokensEvaluated": 214528,
+          "steps": 6000,
+          "seed": 202,
+          "threads": 4,
+          "bestVal": 4.0502,
+          "bestStep": 6000,
+          "finalValSub": 4.0502,
+          "finalFullVal": 4.054,
+          "bestValPerChar": 1.7526,
+          "finalFullValPerChar": 1.7542,
+          "wallSec": 66.8,
+          "msPerStep": 11.14,
+          "curve": [
+            {
+              "step": 1000,
+              "val": 4.4688
+            },
+            {
+              "step": 2000,
+              "val": 4.2812
+            },
+            {
+              "step": 3000,
+              "val": 4.1897
+            },
+            {
+              "step": 4000,
+              "val": 4.1321
+            },
+            {
+              "step": 5000,
+              "val": 4.0681
+            },
+            {
+              "step": 6000,
+              "val": 4.0502
+            }
+          ],
+          "savedFile": null
+        }
+      ]
+    },
+    "a2_pebblexl_400k_6000": {
+      "summary": {
+        "n": 3,
+        "bestVal": {
+          "mean": 3.9613,
+          "min": 3.9486,
+          "max": 3.9788
+        },
+        "finalFullVal": {
+          "mean": 3.9669,
+          "min": 3.9501,
+          "max": 3.9859
+        },
+        "finalFullValPerChar": {
+          "mean": 1.7165,
+          "min": 1.7093,
+          "max": 1.7247
+        },
+        "wallSec": {
+          "mean": 150.4667,
+          "min": 135.2,
+          "max": 178.7
+        },
+        "marginVsBigram": {
+          "mean": -0.3558,
+          "min": -0.3726,
+          "max": -0.3368
+        },
+        "marginVsTrigram": {
+          "mean": -0.0729,
+          "min": -0.0897,
+          "max": -0.0539
+        },
+        "allBeatBigram": true,
+        "allBeatTrigram": true
+      },
+      "runs": [
+        {
+          "preset": "Pebble-XL",
+          "params": 269696,
+          "dataset": "400k",
+          "trainTokens": 400000,
+          "valTokensEvaluated": 214528,
+          "steps": 6000,
+          "seed": 42,
+          "threads": 4,
+          "bestVal": 3.9486,
+          "bestStep": 6000,
+          "finalValSub": 3.9486,
+          "finalFullVal": 3.9501,
+          "bestValPerChar": 1.7086,
+          "finalFullValPerChar": 1.7093,
+          "wallSec": 178.7,
+          "msPerStep": 29.78,
+          "curve": [
+            {
+              "step": 1000,
+              "val": 4.4527
+            },
+            {
+              "step": 2000,
+              "val": 4.2444
+            },
+            {
+              "step": 3000,
+              "val": 4.1393
+            },
+            {
+              "step": 4000,
+              "val": 4.0292
+            },
+            {
+              "step": 5000,
+              "val": 3.9763
+            },
+            {
+              "step": 6000,
+              "val": 3.9486
+            }
+          ],
+          "savedFile": null
+        },
+        {
+          "preset": "Pebble-XL",
+          "params": 269696,
+          "dataset": "400k",
+          "trainTokens": 400000,
+          "valTokensEvaluated": 214528,
+          "steps": 6000,
+          "seed": 101,
+          "threads": 4,
+          "bestVal": 3.9566,
+          "bestStep": 6000,
+          "finalValSub": 3.9566,
+          "finalFullVal": 3.9646,
+          "bestValPerChar": 1.7121,
+          "finalFullValPerChar": 1.7155,
+          "wallSec": 137.5,
+          "msPerStep": 22.91,
+          "curve": [
+            {
+              "step": 1000,
+              "val": 4.4252
+            },
+            {
+              "step": 2000,
+              "val": 4.2309
+            },
+            {
+              "step": 3000,
+              "val": 4.1186
+            },
+            {
+              "step": 4000,
+              "val": 4.0279
+            },
+            {
+              "step": 5000,
+              "val": 3.9819
+            },
+            {
+              "step": 6000,
+              "val": 3.9566
+            }
+          ],
+          "savedFile": null
+        },
+        {
+          "preset": "Pebble-XL",
+          "params": 269696,
+          "dataset": "400k",
+          "trainTokens": 400000,
+          "valTokensEvaluated": 214528,
+          "steps": 6000,
+          "seed": 202,
+          "threads": 4,
+          "bestVal": 3.9788,
+          "bestStep": 6000,
+          "finalValSub": 3.9788,
+          "finalFullVal": 3.9859,
+          "bestValPerChar": 1.7217,
+          "finalFullValPerChar": 1.7247,
+          "wallSec": 135.2,
+          "msPerStep": 22.53,
+          "curve": [
+            {
+              "step": 1000,
+              "val": 4.4072
+            },
+            {
+              "step": 2000,
+              "val": 4.2317
+            },
+            {
+              "step": 3000,
+              "val": 4.1216
+            },
+            {
+              "step": 4000,
+              "val": 4.045
+            },
+            {
+              "step": 5000,
+              "val": 3.9939
+            },
+            {
+              "step": 6000,
+              "val": 3.9788
+            }
+          ],
+          "savedFile": null
+        }
+      ]
+    },
+    "a2_pebblexl_400k_12000": {
+      "summary": {
+        "n": 3,
+        "bestVal": {
+          "mean": 3.8552,
+          "min": 3.8378,
+          "max": 3.8646
+        },
+        "finalFullVal": {
+          "mean": 3.8666,
+          "min": 3.8476,
+          "max": 3.8782
+        },
+        "finalFullValPerChar": {
+          "mean": 1.6731,
+          "min": 1.6649,
+          "max": 1.6782
+        },
+        "wallSec": {
+          "mean": 270.7667,
+          "min": 262.4,
+          "max": 284.8
+        },
+        "marginVsBigram": {
+          "mean": -0.4561,
+          "min": -0.4751,
+          "max": -0.4445
+        },
+        "marginVsTrigram": {
+          "mean": -0.1732,
+          "min": -0.1922,
+          "max": -0.1616
+        },
+        "allBeatBigram": true,
+        "allBeatTrigram": true
+      },
+      "runs": [
+        {
+          "preset": "Pebble-XL",
+          "params": 269696,
+          "dataset": "400k",
+          "trainTokens": 400000,
+          "valTokensEvaluated": 214528,
+          "steps": 12000,
+          "seed": 42,
+          "threads": 4,
+          "bestVal": 3.8378,
+          "bestStep": 12000,
+          "finalValSub": 3.8378,
+          "finalFullVal": 3.8476,
+          "bestValPerChar": 1.6607,
+          "finalFullValPerChar": 1.6649,
+          "wallSec": 284.8,
+          "msPerStep": 23.73,
+          "curve": [
+            {
+              "step": 1000,
+              "val": 4.4557
+            },
+            {
+              "step": 2000,
+              "val": 4.2547
+            },
+            {
+              "step": 3000,
+              "val": 4.1821
+            },
+            {
+              "step": 4000,
+              "val": 4.074
+            },
+            {
+              "step": 5000,
+              "val": 4.0391
+            },
+            {
+              "step": 6000,
+              "val": 4.0105
+            },
+            {
+              "step": 7000,
+              "val": 3.9439
+            },
+            {
+              "step": 8000,
+              "val": 3.9112
+            },
+            {
+              "step": 9000,
+              "val": 3.8791
+            },
+            {
+              "step": 10000,
+              "val": 3.8435
+            },
+            {
+              "step": 11000,
+              "val": 3.8401
+            },
+            {
+              "step": 12000,
+              "val": 3.8378
+            }
+          ],
+          "savedFile": "Pebble-XL_400k_12000_seed42.f32.bin"
+        },
+        {
+          "preset": "Pebble-XL",
+          "params": 269696,
+          "dataset": "400k",
+          "trainTokens": 400000,
+          "valTokensEvaluated": 214528,
+          "steps": 12000,
+          "seed": 101,
+          "threads": 4,
+          "bestVal": 3.8632,
+          "bestStep": 11000,
+          "finalValSub": 3.869,
+          "finalFullVal": 3.8782,
+          "bestValPerChar": 1.6717,
+          "finalFullValPerChar": 1.6782,
+          "wallSec": 265.1,
+          "msPerStep": 22.1,
+          "curve": [
+            {
+              "step": 1000,
+              "val": 4.4285
+            },
+            {
+              "step": 2000,
+              "val": 4.2397
+            },
+            {
+              "step": 3000,
+              "val": 4.1529
+            },
+            {
+              "step": 4000,
+              "val": 4.0817
+            },
+            {
+              "step": 5000,
+              "val": 4.0595
+            },
+            {
+              "step": 6000,
+              "val": 4.0046
+            },
+            {
+              "step": 7000,
+              "val": 3.968
+            },
+            {
+              "step": 8000,
+              "val": 3.9269
+            },
+            {
+              "step": 9000,
+              "val": 3.9105
+            },
+            {
+              "step": 10000,
+              "val": 3.8919
+            },
+            {
+              "step": 11000,
+              "val": 3.8632
+            },
+            {
+              "step": 12000,
+              "val": 3.869
+            }
+          ],
+          "savedFile": "Pebble-XL_400k_12000_seed101.f32.bin"
+        },
+        {
+          "preset": "Pebble-XL",
+          "params": 269696,
+          "dataset": "400k",
+          "trainTokens": 400000,
+          "valTokensEvaluated": 214528,
+          "steps": 12000,
+          "seed": 202,
+          "threads": 4,
+          "bestVal": 3.8646,
+          "bestStep": 12000,
+          "finalValSub": 3.8646,
+          "finalFullVal": 3.8739,
+          "bestValPerChar": 1.6722,
+          "finalFullValPerChar": 1.6763,
+          "wallSec": 262.4,
+          "msPerStep": 21.87,
+          "curve": [
+            {
+              "step": 1000,
+              "val": 4.4105
+            },
+            {
+              "step": 2000,
+              "val": 4.2425
+            },
+            {
+              "step": 3000,
+              "val": 4.1597
+            },
+            {
+              "step": 4000,
+              "val": 4.1016
+            },
+            {
+              "step": 5000,
+              "val": 4.0556
+            },
+            {
+              "step": 6000,
+              "val": 4.0354
+            },
+            {
+              "step": 7000,
+              "val": 3.9781
+            },
+            {
+              "step": 8000,
+              "val": 3.9221
+            },
+            {
+              "step": 9000,
+              "val": 3.9097
+            },
+            {
+              "step": 10000,
+              "val": 3.884
+            },
+            {
+              "step": 11000,
+              "val": 3.8799
+            },
+            {
+              "step": 12000,
+              "val": 3.8646
+            }
+          ],
+          "savedFile": "Pebble-XL_400k_12000_seed202.f32.bin"
+        }
+      ]
+    }
+  },
+  "gateRuleApplied": {
+    "beat5Compatibility": {
+      "rule": "worst_of_5_beats_raw_kn_bigram",
+      "worstSeedVal": 4.4321,
+      "rawKnBigram174k": 4.5195,
+      "gateValue": 4.5195,
+      "marginNats": 0,
+      "steps": 3000
+    },
+    "crossoverStretchCompatibility": {
+      "rule": "worst_of_3_beats_raw_kn_trigram",
+      "worstSeedVal": 3.9859,
+      "rawKnTrigram400k": 4.0398,
+      "gateValue": 4.0398,
+      "steps": 6000
+    }
+  },
+  "leakQuestCpu": {
+    "preset": "Pebble-3L (137k)",
+    "steps": 800,
+    "leakedFraction": 0.2,
+    "evalBatches": 64,
+    "meanDeltaVal": -0.255,
+    "meanDeltaSealed": 0.0385,
+    "rows": [
+      {
+        "seed": 42,
+        "cleanVal": 4.6901,
+        "leakedVal": 4.4107,
+        "deltaVal": -0.2794,
+        "cleanSealed": 4.7273,
+        "leakedSealed": 4.7282,
+        "deltaSealed": 0.0009,
+        "wallCleanSec": 32,
+        "wallLeakedSec": 31.7
+      },
+      {
+        "seed": 101,
+        "cleanVal": 4.6426,
+        "leakedVal": 4.4305,
+        "deltaVal": -0.2121,
+        "cleanSealed": 4.6482,
+        "leakedSealed": 4.7338,
+        "deltaSealed": 0.0856,
+        "wallCleanSec": 31.5,
+        "wallLeakedSec": 31.5
+      },
+      {
+        "seed": 202,
+        "cleanVal": 4.687,
+        "leakedVal": 4.4136,
+        "deltaVal": -0.2734,
+        "cleanSealed": 4.7016,
+        "leakedSealed": 4.7307,
+        "deltaSealed": 0.0291,
+        "wallCleanSec": 31.6,
+        "wallLeakedSec": 31.7
+      }
+    ]
+  },
+  "elderPebble": {
+    "bestSeed": 42,
+    "steps": 12000,
+    "sourceCorpus": "apps/game/public/data/world_corpus_37works.txt (37 works; 3 Sealed Test plays excluded)",
+    "trainTokens": 400000,
+    "trainHashSha256": "8089c9cb9aa27df2620425bf3beaf79c1d31bfa6c9e7bb98c7e6f20562408fcd",
+    "valHashSha256": "8e0580fdfb6e25a38075a37e79032f141a1732aa98027619b271bbda3aba4ac9",
+    "tokenizerHashSha256": "5f63788d1f7b412b9a224be47e62643e3aeec17f53d6cd4f930470046b08007d",
+    "valTokensEvaluated": 214528,
+    "fp32FullVal": 3.847556,
+    "int8FullVal": 3.848135,
+    "quantDeltaNats": 0.00058,
+    "shipInt8": true,
+    "sizes": {
+      "fp32RawBytes": 1078784,
+      "fp32BrotliBytes": 1005652,
+      "int8RawBytes": 287304,
+      "int8BrotliBytes": 257554,
+      "outFile": "d:/NeuroArena/apps/game/public/assets/elder_pebble_int8.bin",
+      "outSha256": "254a77b63bac01b63f2c7367530868fe9d8ffe71d6ed8b41dfe6ea1693a0f7fc"
+    },
+    "genTokPerSec1T": 555.4,
+    "samples": [
+      {
+        "prompt": "To be, or not to be",
+        "text": "autys.\n\nWARWICK.\nI know not take it, to thine a younger-crimed, and\nAnd for putn’d my love. I have not see thee.\n\nFRENCH KING.\nThou dost"
+      },
+      {
+        "prompt": "My lord, I have",
+        "text": " beseech you, and we have be Brit’d;\nWhere is the women sher of this siness,\nNor, as I do be, and I’ll happy. Applip,\nBring doubtch to my"
+      },
+      {
+        "prompt": "O Romeo, Romeo",
+        "text": "ves, our French city:\nI will not the great oaths, and husband I was,\nTo choled. So you, terms, and dear with us?\n\nCYMBELINE.\nGood my lord"
+      }
+    ]
+  }
+}

@@ -160,16 +160,17 @@ Compatibility threshold: **`4.6695 nats/token`** (vault KN Bigram `4.5195` + `0.
 ### C. 60-Second Walk Allocation Churn (`P2 ultra-low`, `6×` CPU Throttle, RTX 3050 WebGL2)
 Fixes applied: hoisted color constants & reused state object in `TimeOfDayController.getState()`; reused `scratchCamTarget` in `World.updateCamera()`; pooled numeric-keyed chunk strings and reused `Set`/array scratch buffers in `TerrainManager.update()`; throttled `TerrainStatsOverlay.update()` to 5 Hz with dirty checks.
 
-| Metric | Before | After | Delta |
-|---|---:|---:|---:|
-| Walk Peak Heap (MiB) | 48.3 | **47.2** | -1.1 MiB |
-| Post-GC Live Heap (MiB) | 14.9 | **14.9** | 0.0 |
-| Sampled Allocations (MB) | 0.91 | **0.81** | -11% |
-| Minor GC / Major GC Count | 1,794 / 3 | 1,846 / 4 | — |
-| Max MajorGC Pause (6× throttled) | **28.18 ms** | **16.57 ms** | **-41%** |
-| GC Pauses `> 8 ms` (6× throttled) | 3 (`13.5`, `16.0`, `28.2 ms`) | **2** (`16.4`, `16.6 ms`) | **-1** |
+| Metric | Before (`6×`) | After Engine (`6×`) | After WebAudio Pool (`6×`) | After WebAudio Pool (`1×`) |
+|---|---:|---:|---:|---:|
+| Frames Rendered (60 s) | 2,734 | 2,723 | **3,093** | **22,726** (~379 FPS) |
+| Walk Peak Heap (MiB) | 48.3 | 47.2 | **44.9** | **51.1** |
+| Post-GC Live Heap (MiB) | 14.9 | 14.9 | **14.9** | **18.5** |
+| Minor / Major GC Count | 1,794 / 3 | 1,846 / 4 | **1,778 / 3** | **919 / 1** |
+| Total GC Time (ms) | 1,519.65 | 1,630.87 | **1,326.70** | **225.05** |
+| Max MajorGC Pause (ms) | **28.18** | **16.57** | **17.98** | **3.76** |
+| GC Pauses `> 8 ms` | 3 | 2 | **1** *(≤ 1 PASS)* | **0** *(0 PASS)* |
 
-*Note: under `6×` CDP CPU throttling, a `~2.7 ms` real MajorGC expands to `~16.5 ms`. Remaining allocation sites are one-time WebAudio buffer setup (`getContext`/`playFootstep`), `updateTimeOfDayGrade`, and Three.js internal node bindings (`updateBindings`/`SampledTexture`).*
+*rAF probe fix: previously `probeDisplayRefreshHz()` ran immediately after `waitForControllableGame()` while shader compilation and initial chunk streaming saturated the main thread, yielding a transient `23.12 ms` (`43.3 Hz`) median during an uncapped `293 FPS` run. Moved `probeDisplayRefreshHz()` post-warmup with a 1,000 ms steady-state sample and `spreadRatio < 0.08` refresh-lock detection (`likelyVsyncLocked`).*
 
 ### D. Brotli Delivery & Service Worker Offline Cache (`apps/bench/scripts/serve-brotli.mjs`, `apps/game/public/sw.js`)
 Measured via local `serve-brotli.mjs` serving precompressed `.br` assets from `apps/game/dist` (`Content-Encoding: br`, `COOP: same-origin`, `COEP: require-corp`, `Cache-Control: public, max-age=31536000, immutable` on `/assets/`):
