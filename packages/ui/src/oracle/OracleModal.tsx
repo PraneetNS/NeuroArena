@@ -40,6 +40,10 @@ export interface OracleModalProps {
   initialPrompt?: string;
   speaker?: string;
   checkpointManifest?: ElderCheckpointManifest | null;
+  compatibilityMode?: boolean;
+  elderPebbleLoaded?: boolean;
+  elderPebbleSizeLabel?: string;
+  onUseElderPebble?: () => void;
   onForkBranch?: (stepIndex: number, candidate: CandidateTokenMeta) => void;
   onGenerateLive?: (
     prompt: string,
@@ -65,6 +69,10 @@ export const OracleModal: React.FC<OracleModalProps> = ({
   initialPrompt = 'To be, or not to ',
   speaker,
   checkpointManifest,
+  compatibilityMode = false,
+  elderPebbleLoaded = false,
+  elderPebbleSizeLabel = '~287 KB INT8',
+  onUseElderPebble,
   onForkBranch,
   onGenerateLive
 }) => {
@@ -504,6 +512,26 @@ export const OracleModal: React.FC<OracleModalProps> = ({
                   sealed test: <strong style={{ color: 'var(--na-warning)' }}>excluded (trained on 40 works)</strong>
                 </span>
               </div>
+            )}
+
+            {compatibilityMode && onUseElderPebble && (
+              <button
+                onClick={onUseElderPebble}
+                title="A tiny elder (270k params, trained on 400k world-corpus tokens). Still learning — expect Shakespearean fragments, not fluent prose."
+                style={{
+                  backgroundColor: elderPebbleLoaded ? 'rgba(79, 179, 169, 0.2)' : 'var(--na-surface)',
+                  color: elderPebbleLoaded ? 'var(--na-accent-cool)' : 'var(--na-accent)',
+                  border: '1px solid var(--na-accent-cool)',
+                  borderRadius: 'var(--na-radius-sm)',
+                  padding: '3px 8px',
+                  fontSize: '10px',
+                  fontFamily: 'var(--na-font-mono)',
+                  cursor: 'pointer',
+                  fontWeight: 600
+                }}
+              >
+                {elderPebbleLoaded ? 'Elder Pebble Ready (tiny elder)' : `Use Elder Pebble (${elderPebbleSizeLabel})`}
+              </button>
             )}
 
             {/* Branch Metrics Badge */}

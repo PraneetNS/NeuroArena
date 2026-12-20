@@ -1140,7 +1140,8 @@ export class NeuroArenaGame {
         isOpen: true,
         onClose: () => this.closeObservatory(),
         customModel: customModel || null,
-        bpeTokenizer: this.shippedBpe || this.activeRuntime?.tokenizer || null
+        bpeTokenizer: this.shippedBpe || this.activeRuntime?.tokenizer || null,
+        compatibilityMode: this.isCompatibilityMode()
       })
     );
   }
@@ -1604,6 +1605,31 @@ export class NeuroArenaGame {
     );
   }
 
+  private isCompatibilityMode(): boolean {
+    const hwBackend = this.deviceProfile?.trainingBackend ?? 'webgpu';
+    const override = resolveTrainerOverride();
+    return selectEffectiveTrainerBackend(hwBackend, override) === 'cpu-wasm';
+  }
+
+  private async getElderPebbleGenerator(): Promise<{ model: any; tokenizer: any }> {
+    if (this.oracleKvModel && this.oracleTokenizer && (this.oracleManifest as any)?.preset === 'PebbleXL') {
+      return { model: this.oracleKvModel, tokenizer: this.oracleTokenizer };
+    }
+    const { loadElderPebbleCheckpoint, CpuOracleGenerator } = await import('@na/ml-core');
+    const [bpeRes, bundle] = await Promise.all([
+      fetch('/data/bpe_1024.json').catch(() => null),
+      loadElderPebbleCheckpoint()
+    ]);
+    const tok = bpeRes && bpeRes.ok ? ByteBPE.fromJSON(await bpeRes.text()) : new ByteBPE('bpe1024-v2');
+    const cpuGen = new CpuOracleGenerator(bundle.manifest.config, bundle.weights, tok);
+    this.oracleKvModel = cpuGen;
+    this.oracleTokenizer = tok;
+    this.oracleManifest = bundle.manifest;
+    this.isOraclePrewarmed = true;
+    if (this.isOracleOpen) this.renderOracle();
+    return { model: cpuGen, tokenizer: tok };
+  }
+
   private async getOracleGenerator(): Promise<{
     model: any;
     tokenizer: any;
@@ -1640,8 +1666,10 @@ export class NeuroArenaGame {
     if (nextState !== this.isOracleOpen) {
       if (nextState) {
         this.audio.playOracleCommune();
-        // Eagerly pre-warm shaders & pipelines in background so first generation has zero latency
-        this.getOracleGenerator().catch((err) => console.warn('Oracle pre-warm error:', err));
+        // In Compatibility Mode, wait for explicit "Use Elder Pebble" click (lazy download)
+        if (!this.isCompatibilityMode()) {
+          this.getOracleGenerator().catch((err) => console.warn('Oracle pre-warm error:', err));
+        }
       } else {
         this.audio.playUIClose();
       }
@@ -1655,6 +1683,10 @@ export class NeuroArenaGame {
       React.createElement(OracleModal, {
         isOpen: this.isOracleOpen,
         checkpointManifest: this.oracleManifest,
+        compatibilityMode: this.isCompatibilityMode(),
+        elderPebbleLoaded: (this.oracleManifest as any)?.preset === 'PebbleXL',
+        elderPebbleSizeLabel: '~287 KB INT8',
+        onUseElderPebble: () => { this.getElderPebbleGenerator().catch((err) => console.warn('Elder Pebble load error:', err)); },
         onClose: () => this.toggleOracle(false),
         onOpenCodex: (entryId?: string) => this.toggleCodex(true, entryId as CodexConceptId),
         onForkBranch: () => {
@@ -1662,7 +1694,7 @@ export class NeuroArenaGame {
           this.director.getTelemetry().recordOracleBranchFork();
         },
         onGenerateLive: async (promptText, options, onToken, signal) => {
-          const { model } = await this.getOracleGenerator();
+          const { model } = this.isCompatibilityMode() ? await this.getElderPebbleGenerator() : await this.getOracleGenerator();
           for await (const tokenStep of model.generate(promptText, {
             ...options,
             signal
@@ -1722,6 +1754,9 @@ export class NeuroArenaGame {
         tokenizerId: SHIPPED_TOKENIZER_ID,
         charsPerTokenVal: CORPUS_PROVENANCE.charsPerToken.val,
         unigramLoss: liveUnigramLoss,
+        compatibilityMode: this.isCompatibilityMode(),
+        liveTrainCurve: (this.activeRuntime as any)?.getLatestValCurve?.() || undefined,
+        liveModelLabel: this.isCompatibilityMode() ? 'Pebble-3L (137k, CPU/WASM)' : 'Scout (446k, WebGPU)',
         onBeatBigramGate: (valLoss: number) => {
           this.audio.playTrainingSuccess();
           this.director.handleEvent({
