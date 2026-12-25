@@ -38,6 +38,14 @@ export * from './capability/qualityTiers.js';
 export * from './capability/deviceProfile.js';
 export * from './capability/adaptiveQuality.js';
 
+// Art Direction & Procedural Character Kit (Luminous Diorama)
+export * from './art/palettes.js';
+export * from './characters/types.js';
+export * from './characters/characterGenerator.js';
+export * from './characters/characterAnimator.js';
+export * from './characters/gradientCompanion.js';
+export * from './characters/archetypes.js';
+
 // Benchmark Harness & Quality Governor
 export * from './benchmark/benchmarkHarness.js';
 export * from './governor/qualityGovernor.js';
