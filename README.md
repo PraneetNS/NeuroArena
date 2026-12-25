@@ -78,6 +78,18 @@ Powered by Three.js (`three/webgpu`) with Three Shading Language (TSL) shaders:
 
 ---
 
+## 🎨 Art Direction & Procedural Characters ("Luminous Diorama")
+
+- **Art Bible**: [`docs/ART_BIBLE.md`](docs/ART_BIBLE.md) defines the 6 biome palettes (`meadow_of_verse`, `weathered_archive`, `billboard_flats`, `foreign_shore`, `echo_hollow`, `the_fen`), style pillars, per-tier ramp shading (`3–4` analytic bands, rim light & character outlines on `high`), and color-blind-safe **ML Color Language** (`◆ Cyan` Data, `▲ Amber` Loss, `◎ Violet` Attention, `✓ Green` Validated, `✖ Red-Magenta` Leakage, `✦ White-Gold` Checkpoints/Verdicts).
+- **Procedural Character Kit (`packages/engine/src/characters/`)**: Deterministic seeded `CharacterGenerator` builds one merged, vertex-colored, GPU-skinned mesh per character (zero textures, baked AO, shared material per tier), driven by a zero-allocation spring-bone `CharacterAnimator` (`8` states). Total added code: **`+10.26 KB gzip`**, **`0` new binary assets**.
+- **Companion ("Gradient")**: Expressive fox-like sprite decoupled via typed `CompanionEvent`s (works identically on WebGPU & CPU backends), `9` ML-driven moods, `3` evolutions (`pebble` → `scout` → `elder_s`), and Codex cosmetic unlocks.
+- **NPCs, Wildlife & Player Customizer**: 4 distinct NPC archetypes (*The Archivist*, *The Weaver*, *The Cartographer*, *The Auditor*), 2 instanced wildlife species (*Glow-Moth*, *Token-Vole*, capped `<= 12` on `ultra-low`), and 6 player palettes / 8 accessories data model.
+- **Dev Character Viewer**: `apps/bench/characters.html` renders any descriptor/seed across all 4 tiers and exports PNG contact sheets (`?lineup=1` for full lineup).
+- **Verified Contact Sheets**: [Ultra-Low](docs/screenshots/art-ultra-low.png) · [Low](docs/screenshots/art-low.png) · [High](docs/screenshots/art-high.png) · [Character Line-up](docs/screenshots/character-lineup.png).
+- **RTX 3050 Uncapped Harness (with characters live, 3 repeats)**: `ultra-low` (`P2 6×`) **65.3 FPS** / **62 / 70 DC** (`+2 DC`) · `low` (`P1 4×`) **84.9 FPS** / **89 / 120 DC** (`+2 DC`) · `medium` (`P0 1×`) **278.5 FPS** / **219 / 250 DC** (`+5 DC`) — **100% PASS** (`0.0124 ms/frame` @ `1×`, `0.2386 ms/frame` @ `6×`).
+
+---
+
 ## 📊 Performance Benchmarks
 
 ### Hardware-Class Benchmark Summary (GPU String & Emulation Clearly Labelled)
