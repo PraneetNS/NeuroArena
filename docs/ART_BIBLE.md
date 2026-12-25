@@ -1,123 +1,75 @@
-# NeuroArena — Art Bible & Visual Style Guide
+# NeuroArena Art Bible — "Luminous Diorama"
 
-## 1. Visual Identity
-> **"A calm, painterly, scholar-explorer wilderness rendered with warm sunlit clarity, cool chromatic shadows, and restrained celestial light where ancient words form the living landscape."**
-
-NeuroArena avoids the visual clutter of tech-demo realism and harsh neon cyber-aesthetics. It is styled as a shipped indie adventure—reminiscent of a field journal brought to life. Visual elements prioritize readability, tactile surface warmth, and emotional resonance.
-
-### Aesthetic References
-1. **Journey (Thatgamecompany)**: Expansive, sweeping horizons, shimmering sand edges, warm sunlight filtering through air, and sacred glyphs glowing with quiet dignity.
-2. **The Legend of Zelda: Breath of the Wild (Nintendo)**: Painterly, impressionistic grass responding to wind gusts; soft, layered atmospheric scattering; clean cel-shaded foliage with warm key highlights and cool skylit shadows.
-3. **A Short Hike (Adam Robinson-Yu)**: Clean readability of playable geometry, bold silhouettes against the horizon, playful low-poly character forms, and unmistakable spatial hierarchy.
-4. **Firewatch (Campo Santo)**: Distinct planar color layering where distance pushes objects into atmospheric bands (warm foreground $\rightarrow$ hazy ochre midground $\rightarrow$ cool lavender/periwinkle mountain silhouettes $\rightarrow$ glowing horizon).
+> Single source of truth for visual direction, biome palettes, ML semantic color language, shading bands, and character budgets. Code mirror: [`packages/engine/src/art/palettes.ts`](../packages/engine/src/art/palettes.ts).
 
 ---
 
-## 2. World Palettes
+## 1. Style Pillars
 
-All colors originate from the **NeuroArena Design Token System** (`--na-*`) plus designated natural region accents.
-
-### A. Regional Biome Palettes
-
-| Biome Region | Dominant Accent Token | Terrain Base Colors | Flora & Feature Accents | Visual Atmosphere |
-| :--- | :--- | :--- | :--- | :--- |
-| **Meadow of Verse** | `--na-success`: `#6BBF7A` | Grass: `#72B063`, Loam: `#8A6844` | Golden Buttercups: `#F2C94C`, Wildflowers: `#E0B04A` | Soft rolling green hills, dense clover, drifting dandelion pollen, bright pastoral sunlight. |
-| **Weathered Archive** | `--na-accent`: `#E8A33D` | Terracotta Clay: `#C27A42`, Sandstone: `#D4A373` | Dried Reeds: `#C99758`, Aged Parchment Ruins: `#E8E4DA` | Warm amber dust, ancient crumbling library stones, wind-swept golden grass tufts. |
-| **Echo Hollow** | `--na-quality-duplicate`: `#8E9AAF` | Cool Slate: `#475569`, Dark Basalt: `#2C3540` | Phosphor Lichen: `#7DD3FC`, Pale Moss: `#9AA3AE` | Misty ravine, echo-shadowed rock arches, deep cool ambient fill, silent falling spores. |
-| **Billboard Flats** | `--na-danger`: `#D9564A` | Ochre Hardpan: `#A35C3E`, Crag: `#683526` | Scorched Brambles: `#3D2620`, Iron Shards: `#E06D53` | Arid mesa plateau, high-contrast tectonic shelves, sharp dry wind, dramatic rim highlights. |
-| **Foreign Shore** | `--na-accent-cool`: `#4FB3A9` | Wet Sand: `#D8B98A`, Dry Dune: `#F4E0B9` | Turquoise Water: `#2DD4BF`, Deep Channel: `#0E3A52` | Radiant azure surf, translucent sea foam lines, sparkling shoreline reflections, misty sea-spray haze. |
-
-### B. Time of Day Lighting & Sky Palettes
-
-| Phase | Time (Hours) | Key Sun / Moon Color | Sky Zenith | Horizon Fog | Ambient Ground Fill |
-| :--- | :---: | :--- | :--- | :--- | :--- |
-| **Sunrise** | `06:15` | `#FFC299` (Soft Apricot Peach) | `#3B5998` (Deep Cobalt) | `#FDBA74` (Warm Ochre Glow) | `#2A3342` (Cool Slate Navy) |
-| **Midday** | `12:00` | `#FFF8ED` (Bright Solar Ivory) | `#1D4ED8` (Azure Blue) | `#BAE6FD` (Soft Sky Wash) | `#4A5568` (Balanced Daylight) |
-| **Golden Hour**| `17:45` | `#F59E0B` (Radiant Amber Gold) | `#312E81` (Dusk Indigo) | `#FB923C` (Tangerine Flame) | `#451A03` (Warm Terracotta Fill) |
-| **Dusk** | `19:30` | `#F43F5E` (Crimson Rose Sinking) | `#1E1B4B` (Deep Midnight Blue) | `#C084FC` (Dusty Violet Rose) | `#1E293B` (Cool Twilight Ash) |
-| **Blue Hour** | `20:45` | `#60A5FA` (Soft Moonbeam Silver) | `#0B0F19` (Void Ink) | `#4338CA` (Luminous Royal Periwinkle) | `#0F172A` (Abyssal Slate) |
+1. **Stylized Low-Poly**: Crisp faceted silhouettes with deliberate bevels and broad planar forms inspired by *Journey*, *Sable*, and *A Short Hike*. Detail lives in silhouette and value contrast, never high-frequency noise textures.
+2. **Soft Gradient-Ramp Lighting**: A single cheap 3–4 band tonal ramp driven solely by the sun directional term + one hemisphere ambient term (no extra per-pixel point lights in terrain/foliage passes).
+3. **Strong Silhouettes**: Every character, NPC, and creature must read cleanly at **40 px tall** in monochrome silhouette tests (ears, hoods, staffs, packs, tails, antennae).
+4. **Vertex-Color-Only Characters**: Zero diffuse/normal texture maps on characters. Every character uses a single merged, skinned `BufferGeometry` with a per-vertex `color` attribute, sharing **one material per quality tier**.
+5. **Baked AO in Vertex Colors**: Vertical height gradient, underside darkening, and crevice occlusion are baked directly into vertex RGB at generation time (`ao ∈ [0.55, 1.0]`).
+6. **Rim Light (Medium / High)**: Fresnel silhouette separation tinted by the active biome's sky/accent color (`pow(1 - N·V, 3)`) without extra render passes.
+7. **Emissive Accents**: Small high-luminance cores, ear tips, lantern glass, and runes carry live ML meaning while keeping >80% of every surface calm and matte.
 
 ---
 
-## 3. Lighting & Shading Rules
+## 2. Six Biome Palettes
 
-1. **Warm Key, Cool Shadows**:
-   - The directional key light (Sun/Moon) is consistently warm (amber, gold, peach, silver-ivory).
-   - Shadows are **never achromatic or neutral gray**. Ambient fill is cast by the sky hemisphere: rich navy in morning, bright azure at midday, warm violet at dusk, and deep periwinkle at night.
-2. **Rim Light on Characters & Shards**:
-   - Every moving actor (the Player, Lumen, and Shard glyphs) receives an edge rim-light shader component derived from Fresnel view angles. This prevents dynamic models from bleeding into dark backgrounds or noisy foliage.
-3. **Strict Ban on Pure Black (`#000000`)**:
-   - Absolute black breaks painterly atmospheric scattering. The darkest ground crevices, cave shadows, and deep water trenches floor at `--na-ink`: `#0E1116` with a cool blue-violet tint (`rgb(14, 17, 22)`).
-4. **Stylized 3-to-4 Band Shading Ramp**:
-   - Lighting does not use harsh 1-bit posterization or black comic outlines.
-   - Surfaces evaluate a continuous $N \cdot L$ dot product passed through a soft-step ramp:
-     - Band 1 (Deep Ambient Cavity): $N \cdot L < 0.05 \rightarrow$ Skylit shadow tint.
-     - Band 2 (Soft Half-Tone): $0.05 \le N \cdot L < 0.45 \rightarrow$ Warm transition hue (subsurface scatter emulation).
-     - Band 3 (Full Direct Diffuse): $0.45 \le N \cdot L < 0.85 \rightarrow$ True surface local albedo.
-     - Band 4 (Sunlit Glint / Peak): $N \cdot L \ge 0.85 \rightarrow$ Key sun tint highlight.
-   - Transitions between bands are smoothly filtered with `smoothstep` (width $\Delta = 0.08$) to yield a soft, hand-painted gouache finish.
+Each biome defines 5–6 base colors (sky, horizon/fog, ground, foliage/rock, shadow, water/secondary) plus **1 accent**.
+
+| # | Biome ID | Name | Sky / Zenith | Fog / Horizon | Ground | Foliage / Rock | Shadow / Deep | Secondary | Accent |
+|---:|---|---|---|---|---|---|---|---|---|
+| 1 | `meadow_of_verse` | Meadow of Verse (R1) | `#5B9BD5` | `#F4D9A0` | `#5DA65E` | `#3F7F48` | `#2E4A52` | `#89C98E` | **`#4FB3A9`** (Teal) |
+| 2 | `weathered_archive` | Weathered Archive (R2) | `#6E7DA6` | `#CBB59B` | `#9E886B` | `#6F5D4A` | `#342F3B` | `#BDA888` | **`#E8A33D`** (Amber) |
+| 3 | `billboard_flats` | Billboard Flats (R3) | `#4F80B8` | `#D7C4AD` | `#C79A6B` | `#8F6A4A` | `#3E3B4F` | `#E0BE96` | **`#F2C96B`** (Sun Gold) |
+| 4 | `foreign_shore` | Foreign Shore (R4) | `#3B8EA5` | `#B8E3E8` | `#DFC89E` | `#2A7B88` | `#163A59` | `#2DD4BF` | **`#22D3EE`** (Cyan) |
+| 5 | `echo_hollow` | Echo Hollow (R5) | `#262A56` | `#5C5482` | `#46456A` | `#333252` | `#181830` | `#6E63A1` | **`#A78BFA`** (Violet) |
+| 6 | `the_fen` | The Fen & Loom (R1 Side) | `#3C4B6E` | `#8AA6B8` | `#4F6B5E` | `#354C46` | `#1E2C36` | `#6E8F85` | **`#6BBF7A`** (Sage Green) |
 
 ---
 
-## 4. Silhouette & Readability Hierarchy
+## 3. ML Semantic Color Language
 
-Every frame is organized into **three distinct depth layers**:
+Every color below carries **one fixed meaning** across the 3D world, companion **Gradient**, NPC props, Camp instruments, HUD, and Codex.
 
-```
-+-------------------------------------------------------------------------+
-| SKY LAYER: Atmospheric gradient, soft painterly cloud forms, sun disc    |
-+-------------------------------------------------------------------------+
-| MIDGROUND LAYER: Low-poly pine/oak silhouettes, boulder crags, ruins    |
-+-------------------------------------------------------------------------+
-| GROUND LAYER: Instanced grass blades, worn footpaths, foam, player & shard|
-+-------------------------------------------------------------------------+
-```
+| Meaning | Semantic Name | Primary Hex | High-Contrast Text Hex (on `#0E1116`) | Redundant Shape / Pattern / Icon | Contrast vs `#0E1116` |
+|---|---|---|---|---|---:|
+| Data / Tokens | **Cyan** | `#22D3EE` | `#67E8F9` | Diamond `◆` / dotted grid | **13.5:1** |
+| Loss / Gradients | **Amber** | `#E8A33D` | `#F6C16C` | Triangle `▲` / downward chevron | **11.1:1** |
+| Attention | **Violet** | `#A78BFA` | `#C4B5FD` | Concentric ring / arc `◎` | **9.8:1** |
+| Validated / Healthy | **Green** | `#6BBF7A` | `#86EFAC` | Checkmark `✓` / solid bar | **12.4:1** |
+| Leakage / Divergence | **Red-Magenta** | `#E11D74` | `#F472B6` | Warning X / diagonal hatch `✖` | **7.1:1** |
+| Checkpoints / Verdicts | **White-Gold** | `#FFF0C2` | `#FFF6D6` | Four-point star `✦` / double border | **17.6:1** |
 
-1. **Ground Layer (0–25 meters)**:
-   - High local contrast, tactile textures, individual grass blades with base-to-tip gradients, wet-sand shoreline glimmer, and interactive trampling.
-   - The player character and nearby text shards stand out with clean, distinct primary silhouettes.
-2. **Midground Layer (25–250 meters)**:
-   - Clustered trees, rocky outcrops, and ancient archways act as visual landmarks.
-   - Foliage transitions from faceted 3D geometry to unified painterly canopy masses to reduce high-frequency noise.
-3. **Sky & Distance Layer (250–2,000+ meters)**:
-   - Distant peaks and terrain edges fade gracefully into exponential height haze matching the horizon fog color.
-   - Cloud shadows drift visibly across the landscape, giving scale and gentle continuous motion to static terrain.
+### Color-Blind-Safe & Readability Rules
+- **Never encode meaning by hue alone**: every status indicator pairs hue with a distinct **shape/icon** (`◆ ▲ ◎ ✓ ✖ ✦`), **pulse cadence**, or **hatch/dash pattern** (deuteranopia & protanopia safe).
+- **Minimum contrast**: body text `>= 4.5:1` against `#0E1116` / `#151A21`; semantic badges and HUD glyphs `>= 7:1` where possible.
+- **Value separation**: background terrain saturation stays `<= 45%`; emissive ML accents hit `>= 75%` saturation + high luminance so players immediately spot shards, alerts, and characters against every biome.
+- **Degraded/calm state**: when no ML alert is active, UI and companions revert to calm low-saturation Teal/Cream so alerts visibly break through.
 
 ---
 
-## 5. Colour Grading & Post-Processing Architecture
+## 4. Per-Tier Shading & Lighting
 
-NeuroArena uses a custom Three.js TSL post-processing pipeline calibrated for painterly restraint:
-- **ACES Filmic Tone Mapping**: Handles broad dynamic range without clipping bright skies or extinguishing shadow details.
-- **Selective Bloom**: Thresholded strictly at $\ge 0.72$ with a gentle $0.35$ intensity. Only active glowing runes, the sun disc, and water specular glints produce bloom—preventing hazy "fogged lens" artifacts.
-- **Dynamic Color LUT Simulation**: Time-of-day driven chromatic grading:
-  - Morning/Midday: Contrast $1.08$, warm-midtone lift, sky-blue shadow tinting.
-  - Golden Hour: Amber shift, softened darks, increased red-channel transmission.
-  - Blue Hour: Deepened cobalt shadows, lifted magenta midtones, luminous cool highlights.
-- **Subtle Radial Vignette**: Maximum $28\%$ edge darkening with soft quadratic falloff to draw visual focus toward the screen center.
+| Tier | Ramp Bands | Rim Light | Character Outline | Dynamic Shadows | Post-Processing |
+|---|---|---|---|---|---|
+| `ultra-low` | 3-band analytic step | Off | Off | Off (baked vertex AO) | None |
+| `low` | 3-band smoothstep | Off | Off | Baked / minimal | None |
+| `medium` | 4-band smoothstep | On (biome-tinted Fresnel) | Off | Cascaded 1024px | Bloom + AA |
+| `high` | 4-band smoothstep | On (stronger Fresnel) | On (inverted-hull, chars only) | Cascaded 2048px | Bloom + GTAO + DoF + AA |
 
 ---
 
-## 6. The Player & Shard Art Language
+## 5. Procedural Character Budgets (Hard Limits)
 
-- **The Scholar-Explorer**: Low-poly, elegantly proportioned character wearing a traveling tunic and a lightweight traveler's cowl/cape that ripples in the wind via verlet physics. Holds a small brass lantern emitting warm golden light (`#E8A33D`) that illuminates ground foliage as they walk.
-- **The Living Shards**: Shards are **not** hollow geometric diamonds. They are floating clusters of glowing typographic glyphs (letters, runes, verse fragments) orbiting around a quiet core. Data quality is instantly readable through motion:
-  - *Clean (Verse)*: Steady, serene amber-green glow with graceful orbital precession.
-  - *Noisy (Uncurated)*: High-frequency jitter, unstable chromatic aberration, flickering glyphs.
-  - *Duplicate (Echo)*: Faint trailing ghost glyphs lagging behind the main cluster.
-  - *Contaminated (Off-domain)*: Sharp discordant red-orange spikes with irregular rotational wobble.
+| Tier | Max Tris / Char | Max Bones / Char | Draw Calls / Char | Max Animated in View | Max Added DC (Scene) | Main-Thread Target (All Chars) |
+|---|---:|---:|---:|---:|---:|---|
+| `ultra-low` | `<= 1,200` | `<= 10` | `1` (shared mat) | `<= 4` | `<= +6` | `<= 0.5 ms/frame` @ 1× |
+| `low` | `<= 2,000` | `<= 14` | `1` (shared mat) | `<= 6` | `<= +8` | `<= 0.5 ms/frame` @ 1× |
+| `medium` | `<= 3,500` | `<= 18` | `1` (shared mat) | `<= 8` | `<= +12` | `<= 0.75 ms/frame` @ 1× |
+| `high` | `<= 6,000` | `<= 20` | `1–2` (+ outline) | `<= 12` | — | `<= 1.0 ms/frame` @ 1× |
 
----
-
-## 7. The Five Standard Benchmark Photo Spots
-
-These five calibrated viewpoints serve as the reference standard for all visual verification, hardware benchmarking, and quality governance profiling.
-
-| Spot ID | Viewpoint Name | Time of Day | Camera Position `[x, y, z]` | Look-At Target `[x, y, z]` | Player Position `[x, y, z]` | Composition & Visual Goals |
-| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `ridge_sunrise` | **Ridge at Sunrise** | `06:15` (6.25h) | `[-85, 38, 120]` | `[10, 24, 40]` | `[-78, 23, 110]` | Sunrise sun disc rising over valley mist; soft apricot glow on eastern mountain faces; cool cobalt and slate shadows in western hollows. |
-| `meadow_golden_hour`| **Meadow at Golden Hour** | `17:48` (17.80h) | `[32, 55, 52]` | `[55, 85, 20]` | `[42, 52, 35]` | Low raking amber sunlight catching moving grass tip highlights; buttercup flower tufts; floating verse glyph cards with warm volumetric halos. |
-| `river_midday` | **River at Midday** | `12:00` (12.00h) | `[-8, 72, -42]` | `[35, 55, -85]` | `[5, 68, -60]` | Clear azure daylight sky; crystal turquoise water plane with rhythmic shore foam pulsation; sunlit caustic sparkles and specular glints. |
-| `camp_dusk` | **Camp at Dusk** | `19:30` (19.50h) | `[-18, 42, 25]` | `[0, 52, 0]` | `[-4, 39, 8]` | Scholar retreat at twilight; warm campfire glow and lantern amber light; deep indigo sky transitioning to violet horizon; scholar silhouette. |
-| `border_blue_hour` | **Region Border at Blue Hour** | `20:45` (20.75h) | `[155, 30, -95]` | `[215, 36, -155]` | `[180, 26, -120]` | Cool periwinkle nightfall; silver moonbeam illumination on slate boulders and pine silhouettes; boundary transition between biome flora. |
-
+*(Hard scene cap at `6×` CPU throttle: `<= 2.0 ms/frame` for all characters combined.)*

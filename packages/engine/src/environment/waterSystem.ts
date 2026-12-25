@@ -38,9 +38,9 @@ export class WaterSystem {
   private uSunDirection = uniform(new THREE.Vector3(0.5, 0.6, 0.3));
   private uSunColor = uniform(new THREE.Color(0xfff3db));
   private uSkyColor = uniform(new THREE.Color(0x7dd3fc));
-  private uShallowColor = uniform(new THREE.Color(0x2dd4bf)); // Radiant turquoise
-  private uDeepColor = uniform(new THREE.Color(0x0c4a6e));    // Deep ocean sapphire
-  private uFoamColor = uniform(new THREE.Color(0xffffff));
+  private uShallowColor = uniform(new THREE.Color(0x2dd4bf)); // Art Bible Foreign Shore secondary
+  private uDeepColor = uniform(new THREE.Color(0x163a59));    // Art Bible Foreign Shore shadow/deep
+  private uFoamColor = uniform(new THREE.Color(0xfff0c2));    // Art Bible subtle warm crest foam
   private uCameraPos = uniform(new THREE.Vector3());
   private size: number = 2000.0;
   private currentSegments: number = 64;
