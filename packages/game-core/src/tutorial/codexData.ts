@@ -41,7 +41,8 @@ export type CodexConceptId =
   | 'sparsity'
   | 'smoothing_backoff'
   | 'perplexity'
-  | 'why_neural_nets_generalize';
+  | 'why_neural_nets_generalize'
+  | 'color_language';
 
 export interface CodexEntryDef {
   id: CodexConceptId;
@@ -473,5 +474,18 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     ],
     formulaPlain: 'Representation: N-Gram = One-Hot Orthogonal ∈ R^{1024} vs Neural = Dense Continuous Vector ∈ R^d',
     widgetType: 'generalization_widget'
+  },
+
+  color_language: {
+    id: 'color_language',
+    title: 'Visual Color Language (Accessible ML Signals)',
+    category: 'Craft // Luminous Diorama',
+    unlockedAtStep: 'arrival',
+    paragraphs: [
+      'Every luminous cue in NeuroArena pairs ONE fixed hue with a distinct geometric symbol so meaning is readable regardless of color vision: Cyan ◆ (#22D3EE) marks data and tokens, Amber ▲ (#E8A33D) marks loss and gradients, Violet ◎ (#A78BFA) marks attention patterns, Green ✓ (#6BBF7A) marks validated healthy runs, Red-Magenta ✖ (#E11D74) marks leakage or divergence, and White-Gold ✦ (#FFF0C2) marks checkpoints and Sealed Verdicts.',
+      'Your companion fox-sprite Gradient uses the same language live in the world: cyan bursts when eating harvested shards, spinning violet halo during training, happy green hops when loss drops, amber flinch on loss spikes, puffed amber stare when overfitting, red-magenta alert ears on detected leakage, and white-gold celebration when saving a checkpoint.'
+    ],
+    formulaPlain: '◆ Data (#22D3EE) · ▲ Loss (#E8A33D) · ◎ Attention (#A78BFA) · ✓ Validated (#6BBF7A) · ✖ Leakage (#E11D74) · ✦ Checkpoint (#FFF0C2)',
+    widgetType: 'baseline_bars'
   }
 };

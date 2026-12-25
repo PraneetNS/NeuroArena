@@ -16,6 +16,9 @@ import {
   WorldTerminal,
   CompanionDrone,
   LumenCompanion,
+  WorldCharacterManager,
+  PLAYER_PALETTES,
+  PlayerPaletteId,
   QualityTier,
   CampScene,
   CameraMode,
@@ -149,6 +152,8 @@ export class NeuroArenaGame {
   private shardHumTimer = 0;
   private oracleHumTimer = 0;
   private companion: CompanionDrone;
+  public characters!: WorldCharacterManager;
+  public activePlayerPalette: PlayerPaletteId = 'scholar_teal';
 
   private shards: NeuralShard[] = [];
   private terminals: WorldTerminal[] = [];
@@ -299,6 +304,10 @@ export class NeuroArenaGame {
     window.addEventListener('keydown', startAudio, { once: true });
     this.companion = new CompanionDrone();
     this.world.scene.add(this.companion.group);
+    const charGroundFn = (x: number, z: number) =>
+      this.world.terrain ? this.world.terrain.getHeight(x, z) : getTerrainHeight(x, z);
+    this.characters = new WorldCharacterManager(this.activeTier, charGroundFn, (cue) => this.audio.playCompanionCue(cue));
+    this.world.scene.add(this.characters.group);
 
     // 2. Initialize ML Core & eagerly lock canonical shipped bpe1024-v2 + General VAL
     this.tokenizer = new Tokenizer();
@@ -352,12 +361,14 @@ export class NeuroArenaGame {
         if (this.adaptiveQuality) {
           this.adaptiveQuality.setMode(tier);
           this.activeTier = this.adaptiveQuality.getCurrentTier();
+      this.characters?.setQualityTier(this.activeTier);
         } else if (tier === 'auto') {
           this.qualityGovernor?.enable();
         } else {
           this.qualityGovernor?.disable();
           this.activeTier = tier;
           this.world.setQualityTier(tier);
+          this.characters?.setQualityTier(tier);
         }
         this.renderLumenSubtitles();
         this.renderDebugPanel();
@@ -502,6 +513,13 @@ export class NeuroArenaGame {
       (window as any).__game = this;
       (window as any).THREE = THREE;
       (window as any).__photoSpots = PHOTO_SPOTS;
+      (window as any).__setPlayerPalette = (paletteId: PlayerPaletteId) => {
+        const pDef = PLAYER_PALETTES[paletteId];
+        if (!pDef) return false;
+        this.activePlayerPalette = paletteId;
+        this.characters?.companion.emit({ type: 'cosmetic', accessory: paletteId === 'hollow_violet' ? 'scarf' : 'none' });
+        return true;
+      };
       (window as any).__setPhotoSpot = (spotId: string, qualityTier?: QualityTier) => {
         return this.setPhotoSpot(spotId, qualityTier);
       };
@@ -516,6 +534,7 @@ export class NeuroArenaGame {
       };
       (window as any).__setQualityTier = (tier: QualityTier) => {
         this.world.setQualityTier(tier);
+          this.characters?.setQualityTier(tier);
       };
     }
 
@@ -561,6 +580,7 @@ export class NeuroArenaGame {
       this.adaptiveQuality = new AdaptiveQuality(profile.recommendedTier, (nextTier) => {
         this.activeTier = nextTier;
         this.world.setQualityTier(nextTier);
+        this.characters?.setQualityTier(nextTier);
         this.statsOverlay?.selectTier(this.adaptiveQuality?.getMode() ?? nextTier);
         this.renderLumenSubtitles();
       });
@@ -1468,6 +1488,7 @@ export class NeuroArenaGame {
         onClose: () => this.toggleDebugPanel(false),
         onQualityChange: (tier: QualityTier) => {
           this.world.setQualityTier(tier);
+          this.characters?.setQualityTier(tier);
           this.statsOverlay.selectTier(tier);
         },
         onOpenBenchmark: () => this.openBenchmark()
@@ -1509,6 +1530,7 @@ export class NeuroArenaGame {
     }
     if (qualityTier) {
       this.world.setQualityTier(qualityTier);
+      this.characters?.setQualityTier(qualityTier);
     }
     this.closeAllModals();
     this.world.isFreeFly = true;
@@ -1802,6 +1824,7 @@ export class NeuroArenaGame {
             } else if (mode !== 'auto') {
               this.activeTier = mode;
               this.world.setQualityTier(mode);
+              this.characters?.setQualityTier(mode);
             }
             this.activeRuntime?.setDeviceContext(this.activeTier, this.deviceProfile?.batterySaverHint ?? false);
             this.statsOverlay?.selectTier(mode);
@@ -1954,6 +1977,7 @@ export class NeuroArenaGame {
     this.focusTraining = enabled;
     this.trainingSlowSec = 0;
     this.world.setQualityTier(enabled ? 'ultra-low' : this.activeTier);
+    this.characters?.setQualityTier(enabled ? 'ultra-low' : this.activeTier);
     if (enabled) this.campScene?.setFpsTarget('30');
     this.activeRuntime?.setRenderDutyCycle(0);
     if (enabled) this.activeRuntime?.setThrottle(1);
@@ -2039,6 +2063,9 @@ export class NeuroArenaGame {
 
     // 2. Update Companion Drone & Lumen Spirit
     this.companion.update(time, this.player.position);
+    if (this.characters) {
+      this.characters.update(dt, this.player.position, this.world.camera.position, groundFn);
+    }
     this.lumen.update(time, this.player.position);
     const tutState = this.director.getState();
     this.lumen.setMood(tutState.lumenMood);
@@ -2055,6 +2082,7 @@ export class NeuroArenaGame {
     this.lastInteractionState = this.shardWorld.update(dt, time, this.player.position);
     if (!prevTargetShard && this.lastInteractionState.targetShard) {
       this.audio.playShardResonate();
+      this.characters?.companion.emit({ type: 'near_shard', distance: this.lastInteractionState.targetDistance });
     }
     if (overlayDue) this.renderShardHUD();
 

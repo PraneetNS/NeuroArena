@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NeuroArena — Character Kit Viewer (Dev)</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body { background: #0b0f17; color: #e8e4da; font-family: system-ui, -apple-system, sans-serif; padding: 16px; }
+      header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+      h1 { font-size: 16px; color: #4fb3a9; }
+      label { font-size: 12px; color: #9aa3ae; display: flex; gap: 6px; align-items: center; }
+      select, input, button { background: #151a21; color: #e8e4da; border: 1px solid #2a333f; border-radius: 4px; padding: 4px 8px; font-size: 12px; }
+      button { cursor: pointer; background: #1d3538; border-color: #4fb3a9; }
+      #grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+      .card { background: #11161f; border: 1px solid #222b38; border-radius: 6px; overflow: hidden; }
+      .card-hdr { display: flex; justify-content: space-between; padding: 6px 10px; font-family: monospace; font-size: 11px; background: #151c27; color: #cbd5e1; }
+      canvas { display: block; width: 100%; height: 260px; }
+      #metrics { font-family: monospace; font-size: 12px; color: #6bbf7a; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Luminous Diorama — Character Kit Viewer (Dev)</h1>
+      <label>Preset
+        <select id="preset-select">
+          <option value="gradient_pebble">Gradient (Pebble)</option>
+          <option value="gradient_scout" selected>Gradient (Scout)</option>
+          <option value="gradient_elder_s">Gradient (Elder-S)</option>
+          <option value="archivist">NPC: The Archivist</option>
+          <option value="weaver">NPC: The Weaver</option>
+          <option value="cartographer">NPC: The Cartographer</option>
+          <option value="auditor">NPC: The Auditor</option>
+          <option value="moth">Wildlife: Glow-Moth</option>
+          <option value="vole">Wildlife: Token-Vole</option>
+        </select>
+      </label>
+      <label>State
+        <select id="state-select">
+          <option value="idle">idle</option>
+          <option value="walk">walk</option>
+          <option value="run">run</option>
+          <option value="jump">jump</option>
+          <option value="gather">gather</option>
+          <option value="celebrate">celebrate</option>
+          <option value="flinch">flinch</option>
+          <option value="curious">curious</option>
+        </select>
+      </label>
+      <label>Seed <input id="seed-input" type="number" value="1337" style="width: 80px" /></label>
+      <button id="export-btn">Export Contact Sheet PNG</button>
+    </header>
+    <div id="grid"></div>
+    <div id="metrics"></div>
+    <script type="module" src="/src/characters.ts"></script>
+  </body>
+</html>

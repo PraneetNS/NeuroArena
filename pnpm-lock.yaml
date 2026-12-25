@@ -32,13 +32,22 @@ importers:
 
   apps/bench:
     dependencies:
+      '@na/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@na/ml-core':
         specifier: workspace:*
         version: link:../../packages/ml-core
       '@na/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      three:
+        specifier: ^0.170.0
+        version: 0.170.0
     devDependencies:
+      '@types/three':
+        specifier: ^0.170.0
+        version: 0.170.0
       typescript:
         specifier: ^5.7.3
         version: 5.9.3

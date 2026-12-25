@@ -552,6 +552,31 @@ export class SoundEngine {
     this.playTrainingSuccess();
   }
 
+  /**
+   * Subtle pooled audio cues for Gradient companion (reuses sfxGain, zero buffer allocations).
+   */
+  public playCompanionCue(cue: 'happy' | 'alert' | 'eat' | 'celebrate'): void {
+    if (this.isMutedState) return;
+    const ctx = this.getContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = cue === 'alert' ? 'triangle' : 'sine';
+    const startHz = cue === 'eat' ? 520 : cue === 'happy' ? 660 : cue === 'alert' ? 280 : 587.33;
+    const endHz = cue === 'eat' ? 880 : cue === 'happy' ? 990 : cue === 'alert' ? 190 : 1174.66;
+    const dur = cue === 'celebrate' ? 0.28 : 0.12;
+    osc.frequency.setValueAtTime(startHz, now);
+    osc.frequency.exponentialRampToValueAtTime(endHz, now + dur);
+    gain.gain.setValueAtTime(cue === 'alert' ? 0.045 : 0.035, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch {} };
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+
   public playTrainingStep(): void {
     if (this.isMutedState) return;
     const ctx = this.getContext();

@@ -176,13 +176,13 @@ export class GrassSystem {
     let attempts = 0;
     const maxAttempts = this.currentBladeCount * 3;
 
-    // Stylized painterly grass color swatches (emerald, sunny chartreuse, olive, lime)
+    // Stylized painterly grass color swatches aligned to Art Bible Meadow of Verse palette
     const baseGreens = [
-      new THREE.Color(0x3ea853), // Lush meadow green
-      new THREE.Color(0x56b864), // Sunlit lime green
-      new THREE.Color(0x2d8a43), // Rich emerald
-      new THREE.Color(0x76c86a), // Spring chartreuse
-      new THREE.Color(0x429654)  // Golden hour olive
+      new THREE.Color(0x5da65e), // Meadow ground green
+      new THREE.Color(0x89c98e), // Sunlit secondary sage-lime
+      new THREE.Color(0x3f7f48), // Deep foliage emerald
+      new THREE.Color(0x6bbf7a), // Validated healthy green
+      new THREE.Color(0x4fb3a9)  // Meadow teal accent undertone
     ];
 
     while (placed < this.currentBladeCount && attempts < maxAttempts) {

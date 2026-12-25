@@ -9,10 +9,13 @@
     "bench:low-end": "node scripts/run-low-end-harness.mjs"
   },
   "dependencies": {
+    "@na/engine": "workspace:*",
     "@na/ml-core": "workspace:*",
-    "@na/ui": "workspace:*"
+    "@na/ui": "workspace:*",
+    "three": "^0.170.0"
   },
   "devDependencies": {
+    "@types/three": "^0.170.0",
     "typescript": "^5.7.3",
     "vite": "^6.0.0"
   }

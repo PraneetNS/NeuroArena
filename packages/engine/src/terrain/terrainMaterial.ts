@@ -103,10 +103,12 @@ export function createTerrainMaterial(textures: TerrainTextures): THREE.MeshStan
   // 6. Splat Blending
   // Sand -> Grass -> Dirt -> Rock
   const diffuseBlend = Fn(() => {
-    const sandCol = sandColor.rgb.mul(vec3(1.05, 0.98, 0.90)); // Soft golden beach
-    const grassCol = grassColor.rgb.mul(vec3(1.0, 1.05, 0.95)); // Vibrant sunlit meadow
-    const dirtCol = dirtColor.rgb.mul(vec3(1.02, 0.96, 0.92)); // Warm terracotta loam
-    const rockCol = rockTriplanar.rgb.mul(vec3(1.08, 0.95, 0.92)); // Reddish sandstone cliff
+    // 6. Splat Blending aligned to Luminous Diorama Art Bible palettes (0 extra DC/tris)
+    // Sand (#DFC89E) -> Meadow (#5DA65E) -> Archive Loam (#9E886B) -> Slate/Ochre Rock (#6F5D4A)
+    const sandCol = sandColor.rgb.mul(vec3(1.06, 0.99, 0.89));
+    const grassCol = grassColor.rgb.mul(vec3(0.95, 1.07, 0.92));
+    const dirtCol = dirtColor.rgb.mul(vec3(1.04, 0.96, 0.88));
+    const rockCol = rockTriplanar.rgb.mul(vec3(1.04, 0.94, 0.92));
 
     // Accumulate weighted layers
     const c = sandCol.mul(aSplats.x)
