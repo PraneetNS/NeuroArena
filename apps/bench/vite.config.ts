@@ -59,7 +59,9 @@ export default defineConfig({
     }
   },
   resolve: {
+    dedupe: ['three'],
     alias: {
+      '@na/engine': path.resolve(__dirname, '../../packages/engine/src'),
       '@na/ml-core': path.resolve(__dirname, '../../packages/ml-core/src'),
       '@nа/ml-core': path.resolve(__dirname, '../../packages/ml-core/src'),
       '@na/ui/styles': path.resolve(__dirname, '../../packages/ui/src/styles/theme.css'),
@@ -67,6 +69,12 @@ export default defineConfig({
     }
   },
   build: {
-    target: 'esnext'
+    target: 'esnext',
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        characters: path.resolve(__dirname, 'characters.html')
+      }
+    }
   }
 });
