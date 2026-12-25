@@ -19,12 +19,10 @@ jobs:
         task: [typecheck, test, build]
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
+      # Not pnpm/action-setup@v4: its bootstrap pnpm crashes on only-built-dependencies in .npmrc.
+      - run: npm install --global pnpm@12.16.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm ${{ matrix.task }}
