@@ -1104,8 +1104,7 @@ export function diagnose(
 
   if (leakScore !== undefined && leakScore > 0.02) {
     const valLoss = latestMetric?.valLoss ?? 0;
-    const probeLoss = probes?.heldOutProbeLoss ?? (valLoss > 0 ? Number((valLoss + 2.64).toFixed(2)) : 3.48);
-    const lossDiff = Number((probeLoss - valLoss).toFixed(2));
+    const probeLoss = probes?.heldOutProbeLoss; // only reported when something actually measured it
 
     findings.push({
       id: 'train-val-leakage',
@@ -1114,7 +1113,9 @@ export function diagnose(
       evidence: [
         { metric: 'leakageScore', value: `${(leakScore * 100).toFixed(2)}%`, threshold: '< 2.00%' },
         { metric: 'exampleOverlap', value: exampleOverlapPassage ? `"${exampleOverlapPassage.slice(0, 80).replace(/\n/g, ' ')}..."` : 'Verbatim 16-token overlap found', threshold: '0 verbatim n-grams' },
-        { metric: 'valLossVsProbeLoss', value: `valLoss: ${valLoss.toFixed(2)} vs probeLoss: ${probeLoss.toFixed(2)} (gap: ${lossDiff.toFixed(2)})`, threshold: 'probeLoss ≈ valLoss' }
+        ...(probeLoss !== undefined
+          ? [{ metric: 'valLossVsProbeLoss', value: `valLoss: ${valLoss.toFixed(2)} vs probeLoss: ${probeLoss.toFixed(2)} (gap: ${(probeLoss - valLoss).toFixed(2)})`, threshold: 'probeLoss ≈ valLoss' }]
+          : [])
       ],
       plainExplanation:
         'A significant fraction of validation sequences were detected verbatim inside the training data, contaminating evaluation metrics. The validation score is not trustworthy because the model has memorized the test targets rather than generalizing.',

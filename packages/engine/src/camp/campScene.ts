@@ -12,6 +12,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { sin, uv, vec3 } from 'three/tsl';
 import { CampOrrery } from './orrery.js';
 import { LossLantern } from './lossLantern.js';
 import { CampSlate } from './slate.js';
@@ -121,7 +122,7 @@ export class CampScene {
   constructor(nLayers = 3, onThrottleChange?: (fraction: number, delayMs: number) => void) {
     this.onThrottleCallback = onThrottleChange;
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x0e1424, 0.024);
+    this.scene.fog = new THREE.FogExp2(0x1d2a4c, 0.018);
 
     this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 150);
     this.camera.position.set(0, 2.5, 7.0);
@@ -138,10 +139,10 @@ export class CampScene {
     this.buildFireflies();
 
     // 2. Fixed Low-Cost Lighting
-    this.ambientLight = new THREE.AmbientLight(0x1a2238, 0.85);
+    this.ambientLight = new THREE.AmbientLight(0x7486bd, 2.3);
     this.scene.add(this.ambientLight);
 
-    this.dirLight = new THREE.DirectionalLight(0x4c6499, 0.9);
+    this.dirLight = new THREE.DirectionalLight(0x9fb4ee, 1.5);
     this.dirLight.position.set(12, 18, 14);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.width = 512;
@@ -155,7 +156,7 @@ export class CampScene {
     this.dirLight.shadow.bias = -0.001;
     this.scene.add(this.dirLight);
 
-    this.firePointLight = new THREE.PointLight(0xff6b22, 2.8, 14.0, 2.0);
+    this.firePointLight = new THREE.PointLight(0xff8a3c, 42, 20.0, 2.0);
     this.firePointLight.position.set(0, 0.45, 0);
     this.scene.add(this.firePointLight);
 
@@ -306,7 +307,7 @@ export class CampScene {
     tentGroup.add(tent);
 
     // Warm interior lantern glow escaping tent opening
-    const tentLight = new THREE.PointLight(0xf59e0b, 1.1, 4.5, 2.0);
+    const tentLight = new THREE.PointLight(0xf5b04b, 9, 6, 2.0);
     tentLight.position.set(0, 0.4, 0.8);
     tentGroup.add(tentLight);
 
@@ -407,10 +408,16 @@ export class CampScene {
     const skyGeo = new THREE.SphereGeometry(75, 24, 16);
     skyGeo.scale(-1, 1, 1);
 
-    const skyMat = new THREE.MeshBasicMaterial({
-      color: 0x0c1222, // Deep twilight indigo
-      side: THREE.BackSide
-    });
+    // Dusk gradient: warm at the treeline, indigo overhead.
+    const zenith = new THREE.Color(0x121b3a);
+    const horizon = new THREE.Color(0x5a4a78);
+    const position = skyGeo.attributes.position;
+    const colors = new Float32Array(position.count * 3);
+    for (let i = 0; i < position.count; i++) {
+      horizon.clone().lerp(zenith, Math.min(1, Math.max(0, position.getY(i) / 48))).toArray(colors, i * 3);
+    }
+    skyGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const skyMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false });
     const skyDome = new THREE.Mesh(skyGeo, skyMat);
     this.scene.add(skyDome);
 
@@ -431,24 +438,25 @@ export class CampScene {
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const starMat = new THREE.PointsMaterial({
       color: 0xffffff,
-      size: 0.65,
+      size: 0.4,
       transparent: true,
-      opacity: 0.85
+      opacity: 0.85,
+      fog: false
     });
     const stars = new THREE.Points(starGeo, starMat);
     this.scene.add(stars);
 
-    // 3. Gentle Stylized Aurora Ribbon
-    const ribbonGeo = new THREE.CylinderGeometry(55, 55, 14, 32, 1, true);
-    const ribbonMat = new THREE.MeshBasicMaterial({
-      color: 0x10b981,
-      transparent: true,
-      opacity: 0.18,
-      side: THREE.DoubleSide
+    // 3. Aurora: a curtain that fades out towards both edges
+    const auroraMaterial = new THREE.MeshBasicNodeMaterial({
+      transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false, blending: THREE.AdditiveBlending
     });
-    const aurora = new THREE.Mesh(ribbonGeo, ribbonMat);
-    aurora.position.y = 22;
-    aurora.rotation.x = 0.25;
+    const across = uv().x.mul(Math.PI * 2);
+    const folds = sin(across.mul(5)).mul(0.5).add(sin(across.mul(11).add(1.7)).mul(0.3)).add(0.55).clamp(0, 1);
+    auroraMaterial.colorNode = vec3(0.16, 0.72, 0.5);
+    auroraMaterial.opacityNode = sin(uv().y.mul(Math.PI)).pow(1.6).mul(folds).mul(0.2);
+    const aurora = new THREE.Mesh(new THREE.CylinderGeometry(58, 55, 20, 48, 1, true), auroraMaterial);
+    aurora.position.y = 32;
+    aurora.rotation.x = 0.12;
     this.scene.add(aurora);
   }
 

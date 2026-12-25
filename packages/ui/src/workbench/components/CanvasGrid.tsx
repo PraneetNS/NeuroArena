@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GraphNode as GraphNodeType, GraphEdge, PortDefinition } from '../types.js';
 import { GraphNode } from './GraphNode.js';
 
@@ -32,6 +32,28 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
   const [zoom, setZoom] = useState(1.0);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  // Show the whole pipeline when the canvas first appears, changes size, or gains a node.
+  const nodesRef = useRef(nodes);
+  nodesRef.current = nodes;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const fit = () => {
+      const all = nodesRef.current;
+      if (el.clientWidth === 0 || all.length === 0) return;
+      const left = Math.min(...all.map((n) => n.x));
+      const top = Math.min(...all.map((n) => n.y));
+      const width = Math.max(...all.map((n) => n.x + n.width)) - left;
+      const height = Math.max(...all.map((n) => n.y + n.height)) - top + 60;
+      const scale = Math.min(1.15, (el.clientWidth - 48) / width, (el.clientHeight - 48) / height);
+      setZoom(scale);
+      setPan({ x: (el.clientWidth - width * scale) / 2 - left * scale, y: (el.clientHeight - height * scale) / 2 - top * scale });
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [nodes.length]);
   const isPanning = useRef(false);
   const startPanPos = useRef({ x: 0, y: 0 });
 

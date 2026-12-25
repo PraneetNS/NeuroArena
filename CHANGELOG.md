@@ -7,6 +7,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Playable end to end (December 2026)
+
+**Fixed**
+- Workbench, Oracle, Codex, Loom, Observatory and Vault ignored the mouse inside the game (inherited `pointer-events: none`).
+- The guide could never pass step 4: most of its steps waited for events the game did not send.
+- Finished WebGPU runs were not credited, so vault tiers and quests could not progress; the end-of-run save also tried to replace the trained weights with zeros.
+- On the CPU trainer the Camp did not open until training was over.
+- WebGPU rendering failed on every start and fell back to WebGL 2 (instanced meshes bound as oversized uniforms).
+- Tone mapping was applied twice; nights were black; clouds smeared into stripes.
+- The hero sank into slopes, hovered when walking downhill, and carried a 36-metre lantern.
+- "Export save file" left out pages and models.
+- "Train longer (3,000 steps)" trained for 1,500.
+- Hotkeys fired while typing.
+
+**Replaced invented output with measurements**
+- Text samples, the Loom's continuation, the adaptation curves and token heatmap, sample perplexity and the leak probe were hard-coded or synthetic. All now come from the player's model, the player's counts or recorded runs.
+
+**Added**
+- Your own model: named, saved, exported, imported, spoken with at the Oracle and inspected in the Observatory.
+- New terrain, sky, light, water, grass, trees and landmarks for six regions; a map; a starter cache of sixty pages; talking characters; suit colours earned by playing.
+- Unit tests, an end-to-end playthrough with real input, and CI that checks this game rather than the archived prototype.
+
 ### Added & Fixed (R1j–R1k Provenance, Type Safety & Engine Hardening)
 - **Canonical Zero-Overlap Split & Clean Elder-H (`shakespeare-4play-v2`)**: Unified all scripts, trainers, and evaluators onto a single canonical 4-play held-out General VAL split (214,980 tokens, `8e0580fd...`) with `0.0000%` 32-gram overlap against Canonical TRAIN (2,080,093 tokens); retrained 12k Preset S Elder-H (`valLoss: 3.159841`, `trainLoss: 2.661013`) and surfaced NACP binary manifest provenance directly in `OracleModal`.
 - **Cryptographic Log Chain & Live Reproduction Guard (`packages/ml-core/src/logChain.ts`, `scripts/generate_results_ledger.ts`)**: Added synchronous FIPS 180-4 rolling SHA-256 hash chaining (`commit`, `configHash`, `prevHash`, `lineHash`) and `type: "footer"` seals across `trainer.worker.ts` and Beat 5 runners, enforced by Guard 12 and `pnpm results --reproduce 2` (tolerance `<= 0.03` nats/tok).

@@ -1,17 +1,15 @@
 export * from './world.js';
 export * from './player.js';
 export * from './audio.js';
-export * from './entities/shard.js';
 export * from './entities/terminal.js';
-export * from './entities/companion.js';
 export * from './entities/lumen.js';
 export * from './entities/oracleStone.js';
 export * from './entities/loomStructure.js';
 export * from './terrain/noise.js';
+export { writeGroundColor } from './terrain/groundPalette.js';
 export * from './terrain/terrainChunk.js';
 export * from './terrain/terrainManager.js';
 export * from './terrain/terrainMaterial.js';
-export * from './terrain/textureLoader.js';
 export * from './camera/freeFlyCamera.js';
 
 // Environment Systems
@@ -46,7 +44,6 @@ export * from './characters/characterAnimator.js';
 export * from './characters/gradientCompanion.js';
 export * from './characters/archetypes.js';
 
-// Benchmark Harness & Quality Governor
+// Benchmark Harness
 export * from './benchmark/benchmarkHarness.js';
-export * from './governor/qualityGovernor.js';
 

@@ -29,19 +29,15 @@ export * from './gallery/UILabGallery.js';
 
 // Game UI bindings
 export * from './components/hud.js';
-export * from './components/dataCurator.js';
 export * from './components/VaultPanel.js';
-export * from './components/trainingDashboard.js';
-export * from './components/chatTerminal.js';
 
 // Workbench Node-Graph Editor
 export * from './workbench/types.js';
-export * from './workbench/runtime.js';
+export * from './workbench/RealRuntime.js';
 export * from './workbench/Workbench.js';
 
 // The Camp Overlay
 export * from './camp/CampOverlay.js';
-export * from './workbench/RealRuntime.js';
 
 // Tutorial & Codex
 export * from './tutorial/LumenSubtitles.js';

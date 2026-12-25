@@ -1,542 +1,359 @@
 /**
- * Instanced Low-Poly CC0 Trees, Pines, Boulders, and Billboards.
- * Features:
- * - Seeded Poisson-disc terrain placement adhering to slope and altitude rules
- * - Multi-LOD instancing: High-detail faceted low-poly nearby, cross-quad billboards at distance
- * - Gentle wind flutter on foliage vertices
- * - Fast spatial grid CPU Query API: queryObjects(x, z, radius) for physics and collision
- * - Complete CC0 attribution (Quaternius / Kenney style)
+ * Instanced low-poly trees, rocks and biome landmarks.
+ *
+ * Placement is deterministic for the whole world and indexed on a spatial grid (also used for
+ * collision). Instance buffers hold only what is near the camera and are refreshed as it moves:
+ * full models close by, a cheap silhouette further out, nothing past the tier's tree distance.
  */
-
 import * as THREE from 'three/webgpu';
 import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
-import { getTerrainHeight, getTerrainSlope } from '../terrain/noise.js';
+import { BIOME_FOOTPRINTS, WATER_LEVEL, biomeWeight, fbm, getTerrainHeight, getTerrainSlope } from '../terrain/noise.js';
+
+export type FoliageType = 'pine' | 'oak' | 'rock' | 'column' | 'billboard' | 'spire' | 'menhir' | 'sail' | 'reed';
 
 export interface FoliageObject {
   id: number;
-  type: 'tree_pine' | 'tree_oak' | 'rock_boulder' | 'rock_cliff';
+  type: FoliageType;
   position: THREE.Vector3;
+  /** Solid radius for collision; 0 means walk-through. */
   radius: number;
-  height: number;
   rotationY: number;
   scale: number;
+  color: THREE.Color;
+}
+
+const CELL = 64;
+const REFRESH_DISTANCE = 14;
+const TREE_TYPES: readonly FoliageType[] = ['pine', 'oak'];
+
+const TREE_TINTS: Record<string, [oak: number, pine: number]> = {
+  wilds: [0xa6d86a, 0x6fb67c],
+  meadow_of_verse: [0xaee070, 0x78c080],
+  weathered_archive: [0xf4b455, 0xd6a45a],
+  echo_hollow: [0xbfa2f5, 0x8d86d4],
+  billboard_flats: [0xecc66a, 0xc8b670],
+  foreign_shore: [0x86d8c2, 0x5fb8b0],
+  the_fen: [0x9fcf9a, 0x74ad90]
+};
+
+/** Landmark kit per biome, in BIOME_FOOTPRINTS order: something recognisable to walk towards from a distance. */
+const LANDMARKS: Array<{ type: FoliageType; count: number; minScale: number; maxScale: number; radius: number; color: number }> = [
+  { type: 'menhir', count: 26, minScale: 1.1, maxScale: 2.3, radius: 0.9, color: 0xb9bdae },
+  { type: 'column', count: 40, minScale: 0.9, maxScale: 1.7, radius: 0.9, color: 0xd9c4a0 },
+  { type: 'spire', count: 34, minScale: 1.0, maxScale: 2.7, radius: 1.1, color: 0xa78bfa },
+  { type: 'billboard', count: 22, minScale: 1.0, maxScale: 1.5, radius: 0.7, color: 0xf0d8a8 },
+  { type: 'sail', count: 20, minScale: 1.0, maxScale: 1.7, radius: 0.7, color: 0xf1ead8 },
+  { type: 'reed', count: 150, minScale: 0.8, maxScale: 1.6, radius: 0, color: 0xa3b58a }
+];
+
+const WHITE = 0xffffff;
+const BARK = 0x9a7656;
+
+function part(geo: THREE.BufferGeometry, hex: number, x = 0, y = 0, z = 0): THREE.BufferGeometry {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  g.translate(x, y, z);
+  g.computeVertexNormals(); // flat facets
+  const base = new THREE.Color(hex);
+  const position = g.attributes.position;
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const ao = 0.62 + 0.38 * Math.min(1, Math.max(0, position.getY(i)) / 2.2); // contact shade
+    colors[i * 3] = base.r * ao;
+    colors[i * 3 + 1] = base.g * ao;
+    colors[i * 3 + 2] = base.b * ao;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.deleteAttribute('uv');
+  return g;
+}
+
+function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const total = parts.reduce((n, p) => n + p.attributes.position.count, 0);
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'color']) {
+    const data = new Float32Array(total * 3);
+    let o = 0;
+    for (const p of parts) {
+      data.set(p.attributes[name].array as Float32Array, o);
+      o += p.attributes[name].array.length;
+    }
+    out.setAttribute(name, new THREE.BufferAttribute(data, 3));
+  }
+  return out;
+}
+
+/** Pushes vertices in and out by a hash of their position, so shared corners stay welded. */
+function roughen(geo: THREE.BufferGeometry, amount: number, squash = 1): THREE.BufferGeometry {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const n = Math.sin(x * 12.9 + y * 78.2 + z * 37.7) * 43758.5;
+    const k = 1 + (n - Math.floor(n) - 0.5) * amount;
+    p.setXYZ(i, x * k, y * k * squash, z * k);
+  }
+  return geo;
+}
+
+const GEOMETRY: Record<FoliageType, () => THREE.BufferGeometry> = {
+  pine: () => merge([
+    part(new THREE.CylinderGeometry(0.16, 0.34, 1.9, 5), BARK, 0, 0.95),
+    part(roughen(new THREE.ConeGeometry(2.0, 2.7, 7), 0.14), 0xd0d0d0, 0, 2.6),
+    part(roughen(new THREE.ConeGeometry(1.55, 2.4, 7), 0.14), 0xe6e6e6, 0, 4.1),
+    part(roughen(new THREE.ConeGeometry(1.0, 2.2, 6), 0.1), WHITE, 0, 5.6)
+  ]),
+  oak: () => merge([
+    part(new THREE.CylinderGeometry(0.22, 0.46, 2.7, 6), BARK, 0, 1.35),
+    part(roughen(new THREE.IcosahedronGeometry(1.9, 1), 0.2, 0.82), 0xf0f0f0, 0, 4.1),
+    part(roughen(new THREE.IcosahedronGeometry(1.25, 0), 0.2, 0.85), WHITE, 1.35, 3.4, 0.5),
+    part(roughen(new THREE.IcosahedronGeometry(1.15, 0), 0.2, 0.85), 0xdadada, -1.15, 3.2, -0.6)
+  ]),
+  rock: () => part(roughen(new THREE.IcosahedronGeometry(1.2, 1), 0.42, 0.72), WHITE, 0, 0.35),
+  menhir: () => merge([part(roughen(new THREE.CylinderGeometry(0.42, 0.72, 3.8, 6, 3), 0.16), WHITE, 0, 1.8)]),
+  column: () => merge([
+    part(new THREE.BoxGeometry(1.7, 0.5, 1.7), 0xe0e0e0, 0, 0.2),
+    part(roughen(new THREE.CylinderGeometry(0.52, 0.62, 4.6, 9, 3), 0.05), WHITE, 0, 2.7),
+    part(roughen(new THREE.CylinderGeometry(0.95, 0.6, 0.5, 9), 0.1), 0xe8e8e8, 0, 5.1)
+  ]),
+  spire: () => merge([
+    part(new THREE.ConeGeometry(0.62, 5.6, 5), WHITE, 0, 2.6),
+    part(new THREE.ConeGeometry(0.4, 3.2, 5).rotateZ(0.32), 0xdcdcdc, 0.75, 1.4, 0.2),
+    part(new THREE.ConeGeometry(0.34, 2.4, 5).rotateZ(-0.42), 0xcfcfcf, -0.7, 1.0, -0.25)
+  ]),
+  billboard: () => merge([
+    part(new THREE.CylinderGeometry(0.11, 0.14, 3.6, 5), 0x7a5a42, -1.5, 1.8),
+    part(new THREE.CylinderGeometry(0.11, 0.14, 3.6, 5), 0x7a5a42, 1.5, 1.8),
+    part(new THREE.BoxGeometry(4.6, 2.2, 0.16), WHITE, 0, 4.2),
+    part(new THREE.BoxGeometry(3.7, 0.34, 0.2), 0xc85a48, 0, 4.72),
+    part(new THREE.BoxGeometry(3.7, 0.16, 0.2), 0x8c7a68, 0, 4.2),
+    part(new THREE.BoxGeometry(2.6, 0.16, 0.2), 0x8c7a68, -0.55, 3.8)
+  ]),
+  sail: () => {
+    const cloth = new THREE.BufferGeometry();
+    cloth.setAttribute('position', new THREE.Float32BufferAttribute([
+      0.1, 1.0, 0, 2.3, 1.3, 0.5, 0.1, 5.2, 0, 2.3, 1.3, 0.5, 0.1, 1.0, 0, 0.1, 5.2, 0
+    ], 3));
+    return merge([part(new THREE.CylinderGeometry(0.08, 0.13, 5.6, 5), BARK, 0, 2.7), part(cloth, WHITE)]);
+  },
+  reed: () => merge([0, 1, 2, 3].map((i) =>
+    part(new THREE.ConeGeometry(0.06, 1.9 + i * 0.3, 3).rotateZ((i - 1.5) * 0.09), i % 2 ? 0xe0e0e0 : WHITE, (i - 1.5) * 0.22, 0.85, (i % 2) * 0.2)
+  ))
+};
+
+/** Far silhouettes: under 30 triangles, same proportions as the full tree. */
+const FAR_GEOMETRY: Partial<Record<FoliageType, () => THREE.BufferGeometry>> = {
+  pine: () => merge([
+    part(new THREE.ConeGeometry(1.95, 3.2, 6, 1, true), 0xdadada, 0, 2.7),
+    part(new THREE.ConeGeometry(1.35, 3.2, 6, 1, true), WHITE, 0, 4.9),
+    part(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 3, 1, true), BARK, 0, 0.7)
+  ]),
+  oak: () => merge([
+    part(roughen(new THREE.IcosahedronGeometry(2.1, 0), 0.16, 0.8), 0xececec, 0, 3.9),
+    part(new THREE.CylinderGeometry(0.26, 0.42, 2.6, 3, 1, true), BARK, 0, 1.3)
+  ])
+};
+
+class InstancePool {
+  public readonly mesh: THREE.InstancedMesh;
+  private used = 0;
+  private static readonly dummy = new THREE.Object3D();
+
+  constructor(public readonly triangles: number, geometry: THREE.BufferGeometry, material: THREE.Material, private capacity: number, name: string, shadows: boolean) {
+    this.mesh = new THREE.InstancedMesh(geometry, material, capacity);
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+    this.mesh.name = name;
+    this.mesh.count = 0;
+    this.mesh.visible = false;
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = shadows;
+    this.mesh.receiveShadow = shadows;
+  }
+
+  public begin(): void {
+    this.used = 0;
+  }
+
+  public add(o: FoliageObject): void {
+    if (this.used >= this.capacity) return;
+    const d = InstancePool.dummy;
+    d.position.copy(o.position);
+    d.rotation.set(0, o.rotationY, 0);
+    d.scale.setScalar(o.scale);
+    d.updateMatrix();
+    this.mesh.setMatrixAt(this.used, d.matrix);
+    this.mesh.setColorAt(this.used++, o.color);
+  }
+
+  public end(): void {
+    this.mesh.count = this.used;
+    this.mesh.visible = this.used > 0;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceColor!.needsUpdate = true;
+  }
 }
 
 export class FoliageSystem {
   public group = new THREE.Group();
 
-  // Instanced Meshes for each foliage archetype
-  private pineMesh!: THREE.InstancedMesh;
-  private oakMesh!: THREE.InstancedMesh;
-  private rockMesh!: THREE.InstancedMesh;
-  private billboardMesh!: THREE.InstancedMesh;
-
-  private dummy = new THREE.Object3D();
-
-  // Placed objects collection & spatial partitioning grid for fast CPU queries
-  private allObjects: FoliageObject[] = [];
-  private gridCellSize = 64.0;
-  private spatialGrid = new Map<string, FoliageObject[]>();
+  private near = new Map<FoliageType, InstancePool>();
+  private far = new Map<FoliageType, InstancePool>();
+  private grid = new Map<string, FoliageObject[]>();
+  private nextId = 0;
+  private nearDistance = 80;
+  private farDistance = 240;
+  private treesVisible = true;
+  private rocksVisible = true;
+  private readonly center = new THREE.Vector3(NaN, 0, 0);
 
   constructor() {
-    this.createArchetypeMeshes();
-    this.generateWorldFoliage();
-  }
-
-  /**
-   * Generates low-poly procedural geometries matching Quaternius / Kenney CC0 nature kits.
-   */
-  private createArchetypeMeshes(): void {
-    // Cap InstancedMesh capacity at 1,000 (1,000 * 64 B = 64,000 B <= 65,536 B WebGPU UniformBuffer limit).
-    const MAX_INSTANCES = 1000;
-    // 1. Stylized Pine Tree Geometry (Trunk + 3 Conical Tiers)
-    const pineGeo = this.buildPineGeometry();
-    const pineMat = new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      side: THREE.DoubleSide
-    });
-    this.pineMesh = new THREE.InstancedMesh(pineGeo, pineMat, MAX_INSTANCES);
-    this.pineMesh.castShadow = true;
-    this.pineMesh.receiveShadow = true;
-    this.group.add(this.pineMesh);
-
-    // 2. Stylized Broadleaf Oak Tree Geometry (Trunk + 3 Polyhedral Foliage Clumps)
-    const oakGeo = this.buildOakGeometry();
-    const oakMat = new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      side: THREE.DoubleSide
-    });
-    this.oakMesh = new THREE.InstancedMesh(oakGeo, oakMat, MAX_INSTANCES);
-    this.oakMesh.castShadow = true;
-    this.oakMesh.receiveShadow = true;
-    this.group.add(this.oakMesh);
-
-    // 3. Faceted Boulder / Rock Geometry
-    const rockGeo = this.buildRockGeometry();
-    const rockMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.85,
-      metalness: 0.05
-    });
-    this.rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, MAX_INSTANCES);
-    this.rockMesh.castShadow = true;
-    this.rockMesh.receiveShadow = true;
-    this.group.add(this.rockMesh);
-
-    // 4. Distant Cross-Quad Billboard Geometry (LOD2 for far trees)
-    const billboardGeo = this.buildBillboardGeometry();
-    const billboardMat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.92,
-      depthWrite: false
-    });
-    this.billboardMesh = new THREE.InstancedMesh(billboardGeo, billboardMat, MAX_INSTANCES);
-    this.group.add(this.billboardMesh);
-  }
-
-  private buildPineGeometry(): THREE.BufferGeometry {
-    const geometries: THREE.BufferGeometry[] = [];
-
-    // Trunk: 6-sided tapered cylinder
-    const trunk = new THREE.CylinderGeometry(0.2, 0.45, 2.5, 6);
-    trunk.translate(0, 1.25, 0);
-    const trunkCol = new THREE.Color(0x5c4033);
-    this.applyVertexColor(trunk, trunkCol, true);
-    geometries.push(trunk);
-
-    // 3 Foliage Cones
-    const foliageCol = new THREE.Color(0x2d6a4f); // Deep forest pine
-    const c1 = new THREE.ConeGeometry(2.4, 3.2, 7);
-    c1.translate(0, 3.2, 0);
-    this.applyVertexColor(c1, foliageCol, true);
-    geometries.push(c1);
-
-    const c2 = new THREE.ConeGeometry(1.8, 2.8, 7);
-    c2.translate(0, 4.8, 0);
-    this.applyVertexColor(c2, foliageCol.clone().offsetHSL(0, 0, 0.05), true);
-    geometries.push(c2);
-
-    const c3 = new THREE.ConeGeometry(1.2, 2.2, 6);
-    c3.translate(0, 6.2, 0);
-    this.applyVertexColor(c3, foliageCol.clone().offsetHSL(0, 0, 0.09), true);
-    geometries.push(c3);
-
-    return this.mergeGeometries(geometries);
-  }
-
-  private buildOakGeometry(): THREE.BufferGeometry {
-    const geometries: THREE.BufferGeometry[] = [];
-
-    // Gnarled Trunk
-    const trunk = new THREE.CylinderGeometry(0.35, 0.6, 2.8, 6);
-    trunk.translate(0, 1.4, 0);
-    const trunkCol = new THREE.Color(0x4a3525);
-    this.applyVertexColor(trunk, trunkCol, true);
-    geometries.push(trunk);
-
-    // 3 Faceted Foliage Dodecahedrons
-    const leafCol = new THREE.Color(0x40916c); // Warm sunlit oak
-    const s1 = new THREE.DodecahedronGeometry(1.8, 0);
-    s1.translate(0, 4.0, 0);
-    this.applyVertexColor(s1, leafCol, true);
-    geometries.push(s1);
-
-    const s2 = new THREE.DodecahedronGeometry(1.4, 0);
-    s2.translate(0.9, 3.5, 0.6);
-    this.applyVertexColor(s2, leafCol.clone().offsetHSL(0.02, 0.05, 0.04), true);
-    geometries.push(s2);
-
-    const s3 = new THREE.DodecahedronGeometry(1.3, 0);
-    s3.translate(-0.8, 3.6, -0.5);
-    this.applyVertexColor(s3, leafCol.clone().offsetHSL(-0.02, -0.05, -0.03), true);
-    geometries.push(s3);
-
-    return this.mergeGeometries(geometries);
-  }
-
-  private buildRockGeometry(): THREE.BufferGeometry {
-    // Faceted Icosahedron displaced to form rugged boulder
-    const rock = new THREE.IcosahedronGeometry(1.5, 0);
-    const pos = rock.attributes.position.array as Float32Array;
-
-    // Displace vertices pseudo-deterministically for asymmetrical rock silhouette
-    for (let i = 0; i < pos.length; i += 3) {
-      const vx = pos[i];
-      const vy = pos[i + 1];
-      const vz = pos[i + 2];
-      const disp = 1.0 + Math.sin(vx * 3.0 + vy * 2.0 + vz * 1.5) * 0.15;
-      pos[i] *= disp;
-      pos[i + 1] *= disp * 0.75; // Slightly flatter base
-      pos[i + 2] *= disp;
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    for (const type of Object.keys(GEOMETRY) as FoliageType[]) {
+      this.near.set(type, this.createPool(GEOMETRY[type](), material, type, true));
+      const farGeometry = FAR_GEOMETRY[type];
+      if (farGeometry) this.far.set(type, this.createPool(farGeometry(), material, `${type}-far`, false));
     }
-    rock.computeVertexNormals();
-
-    const rockCol = new THREE.Color(0x8d99ae); // Sandstone / granite grey
-    this.applyVertexColor(rock, rockCol, true);
-    return rock;
+    this.placeWorld();
   }
 
-  private buildBillboardGeometry(): THREE.BufferGeometry {
-    // 2 Intersecting Quads forming 3D Cross-Quad Billboard
-    const w = 3.2;
-    const h = 7.0;
-
-    const q1 = new THREE.PlaneGeometry(w, h);
-    q1.translate(0, h * 0.5, 0);
-    const q2 = new THREE.PlaneGeometry(w, h);
-    q2.rotateY(Math.PI / 2);
-    q2.translate(0, h * 0.5, 0);
-
-    const col = new THREE.Color(0x386641);
-    this.applyVertexColor(q1, col);
-    this.applyVertexColor(q2, col);
-
-    return this.mergeGeometries([q1, q2]);
+  private createPool(geometry: THREE.BufferGeometry, material: THREE.Material, name: string, shadows: boolean): InstancePool {
+    const pool = new InstancePool(geometry.attributes.position.count / 3, geometry, material, shadows ? 700 : 2400, `foliage-${name}`, shadows);
+    this.group.add(pool.mesh);
+    return pool;
   }
 
-  private applyVertexColor(geo: THREE.BufferGeometry, baseCol: THREE.Color, applyMoss = false): void {
-    const count = geo.attributes.position.count;
-    const pos = geo.attributes.position.array as Float32Array;
-    const norm = geo.attributes.normal ? (geo.attributes.normal.array as Float32Array) : null;
-    const colors = new Float32Array(count * 3);
-    const mossCol = new THREE.Color(0x65a30d); // Lush moss green
-
-    for (let i = 0; i < count; i++) {
-      const c = baseCol.clone();
-      const vy = pos[i * 3 + 1];
-
-      // Base contact ambient occlusion: darker near ground base
-      if (vy < 1.2) {
-        c.multiplyScalar(0.55 + Math.max(0, vy) * 0.38);
-      }
-
-      // Northern face moss tinting on rocks and tree bark
-      if (applyMoss && norm) {
-        const nz = norm[i * 3 + 2];
-        if (nz < -0.2) {
-          const mossAmount = Math.min(1.0, (-nz - 0.2) * 1.4);
-          c.lerp(mossCol, mossAmount * 0.42);
-        }
-      }
-
-      colors[i * 3 + 0] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  private place(type: FoliageType, x: number, z: number, scale: number, radius: number, rotationY: number, color: THREE.Color, sink = 0): void {
+    const object: FoliageObject = {
+      id: this.nextId++, type, radius: radius * scale, rotationY, scale, color,
+      position: new THREE.Vector3(x, getTerrainHeight(x, z) - sink * scale, z)
+    };
+    const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    const cell = this.grid.get(key);
+    if (cell) cell.push(object);
+    else this.grid.set(key, [object]);
   }
 
-  private mergeGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
-    let totalVerts = 0;
-    let totalIndices = 0;
-
-    for (const g of geos) {
-      totalVerts += g.attributes.position.count;
-      totalIndices += g.index ? g.index.count : 0;
-    }
-
-    const pos = new Float32Array(totalVerts * 3);
-    const norm = new Float32Array(totalVerts * 3);
-    const col = new Float32Array(totalVerts * 3);
-    const ind = new Uint32Array(totalIndices);
-
-    let vOffset = 0;
-    let iOffset = 0;
-
-    for (const g of geos) {
-      const gPos = g.attributes.position.array as Float32Array;
-      const gNorm = g.attributes.normal.array as Float32Array;
-      const gCol = g.attributes.color ? (g.attributes.color.array as Float32Array) : null;
-      const gInd = g.index ? (g.index.array as Uint16Array | Uint32Array) : null;
-
-      pos.set(gPos, vOffset * 3);
-      norm.set(gNorm, vOffset * 3);
-      if (gCol) col.set(gCol, vOffset * 3);
-
-      if (gInd) {
-        for (let i = 0; i < gInd.length; i++) {
-          ind[iOffset + i] = gInd[i] + vOffset;
-        }
-        iOffset += gInd.length;
-      }
-
-      vOffset += g.attributes.position.count;
-    }
-
-    const merged = new THREE.BufferGeometry();
-    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    merged.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
-    merged.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    merged.setIndex(new THREE.BufferAttribute(ind, 1));
-    return merged;
-  }
-
-  /**
-   * Seeded Poisson-disc sampling across the 2 km x 2 km world.
-   */
-  private generateWorldFoliage(): void {
-    let objId = 0;
-    const worldRadius = 850.0;
-    const step = 22.0; // Average distance between candidate points
-
-    // Deterministic pseudo-random generator
+  private placeWorld(): void {
     let seed = 1337;
     const rand = () => {
       seed = (seed * 16807) % 2147483647;
       return (seed - 1) / 2147483646;
     };
+    const biomeAt = (x: number, z: number): number => {
+      let best = -1;
+      let weight = 0.35;
+      BIOME_FOOTPRINTS.forEach((_, i) => {
+        const w = biomeWeight(i, x, z);
+        if (w > weight) [best, weight] = [i, w];
+      });
+      return best;
+    };
+    const jitter = (hex: number) => new THREE.Color(hex).offsetHSL((rand() - 0.5) * 0.035, 0, (rand() - 0.5) * 0.09);
 
-    let pineCount = 0;
-    let oakCount = 0;
-    let rockCount = 0;
-    let billboardCount = 0;
+    // Groves and clearings: tree chance follows low-frequency noise instead of being uniform.
+    const step = 13;
+    for (let gx = -940; gx <= 940; gx += step) {
+      for (let gz = -940; gz <= 940; gz += step) {
+        const x = gx + (rand() - 0.5) * step;
+        const z = gz + (rand() - 0.5) * step;
+        const [roll, pick, size, spin] = [rand(), rand(), rand(), rand() * Math.PI * 2];
+        if (x * x + (z - 10) * (z - 10) < 26 * 26) continue; // keep the arrival clearing open
+        const h = getTerrainHeight(x, z);
+        if (h < WATER_LEVEL + 0.7 || h > 84) continue;
+        const slope = getTerrainSlope(x, z);
+        const biome = biomeAt(x, z);
+        const id = biome < 0 ? 'wilds' : BIOME_FOOTPRINTS[biome].id;
 
-    const tmpColor = new THREE.Color();
-
-    for (let x = -worldRadius; x <= worldRadius; x += step) {
-      for (let z = -worldRadius; z <= worldRadius; z += step) {
-        const px = x + (rand() - 0.5) * step * 0.9;
-        const pz = z + (rand() - 0.5) * step * 0.9;
-
-        const distCenter = Math.sqrt(px * px + pz * pz);
-        if (distCenter > worldRadius) continue;
-
-        const height = getTerrainHeight(px, pz);
-        const slope = getTerrainSlope(px, pz);
-
-        // Water level exclusion (under 7.5m is water/riverbed)
-        if (height < 8.0) continue;
-
-        // Near-spawn clearance zone around origin [0, 0] for player arrival
-        if (distCenter < 18.0) continue;
-
-        // Placement Rules:
-        if (slope > 0.42) {
-          // Steep slopes: Rocks & Boulders only
-          if (rockCount < 1000 && rand() < 0.45) {
-            const scale = 0.8 + rand() * 1.5;
-            const obj: FoliageObject = {
-              id: objId++,
-              type: 'rock_boulder',
-              position: new THREE.Vector3(px, height - 0.3 * scale, pz),
-              radius: 1.5 * scale,
-              height: 2.0 * scale,
-              rotationY: rand() * Math.PI * 2,
-              scale
-            };
-            this.addObjectToGrid(obj);
-            this.setInstanceTransform(this.rockMesh, rockCount, obj);
-            tmpColor.setHSL(0.08 + (rand() - 0.5) * 0.04, 0.08, 0.85 + (rand() - 0.5) * 0.15);
-            this.rockMesh.setColorAt(rockCount++, tmpColor);
-          }
-        } else if (height > 52.0) {
-          // Alpine heights: Pines only
-          if (pineCount < 1000 && rand() < 0.35) {
-            const scale = 0.75 + rand() * 0.7;
-            const obj: FoliageObject = {
-              id: objId++,
-              type: 'tree_pine',
-              position: new THREE.Vector3(px, height, pz),
-              radius: 1.8 * scale,
-              height: 7.0 * scale,
-              rotationY: rand() * Math.PI * 2,
-              scale
-            };
-            this.addObjectToGrid(obj);
-            this.setInstanceTransform(this.pineMesh, pineCount, obj);
-            tmpColor.setHSL(0.38 + (rand() - 0.5) * 0.06, 0.45, 0.88 + (rand() - 0.5) * 0.16);
-            this.pineMesh.setColorAt(pineCount++, tmpColor);
-          }
-        } else {
-          // Valleys and meadows: Oaks, Pines, and occasional meadow boulders
-          const choice = rand();
-          if (choice < 0.32 && oakCount < 1000) {
-            const scale = 0.8 + rand() * 0.6;
-            const obj: FoliageObject = {
-              id: objId++,
-              type: 'tree_oak',
-              position: new THREE.Vector3(px, height, pz),
-              radius: 2.2 * scale,
-              height: 6.5 * scale,
-              rotationY: rand() * Math.PI * 2,
-              scale
-            };
-            this.addObjectToGrid(obj);
-            this.setInstanceTransform(this.oakMesh, oakCount, obj);
-            tmpColor.setHSL(0.33 + (rand() - 0.5) * 0.08, 0.48, 0.90 + (rand() - 0.5) * 0.18);
-            this.oakMesh.setColorAt(oakCount++, tmpColor);
-          } else if (choice < 0.60 && pineCount < 1000) {
-            const scale = 0.8 + rand() * 0.6;
-            const obj: FoliageObject = {
-              id: objId++,
-              type: 'tree_pine',
-              position: new THREE.Vector3(px, height, pz),
-              radius: 1.8 * scale,
-              height: 7.2 * scale,
-              rotationY: rand() * Math.PI * 2,
-              scale
-            };
-            this.addObjectToGrid(obj);
-            this.setInstanceTransform(this.pineMesh, pineCount, obj);
-            tmpColor.setHSL(0.38 + (rand() - 0.5) * 0.06, 0.45, 0.88 + (rand() - 0.5) * 0.16);
-            this.pineMesh.setColorAt(pineCount++, tmpColor);
-          } else if (choice < 0.72 && rockCount < 1000) {
-            const scale = 0.6 + rand() * 0.8;
-            const obj: FoliageObject = {
-              id: objId++,
-              type: 'rock_boulder',
-              position: new THREE.Vector3(px, height - 0.2 * scale, pz),
-              radius: 1.2 * scale,
-              height: 1.6 * scale,
-              rotationY: rand() * Math.PI * 2,
-              scale
-            };
-            this.addObjectToGrid(obj);
-            this.setInstanceTransform(this.rockMesh, rockCount, obj);
-            tmpColor.setHSL(0.08 + (rand() - 0.5) * 0.04, 0.08, 0.85 + (rand() - 0.5) * 0.15);
-            this.rockMesh.setColorAt(rockCount++, tmpColor);
-          } else if (billboardCount < 1000 && distCenter > 160.0) {
-            // Far distance tree billboards
-            const scale = 0.85 + rand() * 0.5;
-            const obj: FoliageObject = {
-              id: objId++,
-              type: 'tree_pine',
-              position: new THREE.Vector3(px, height, pz),
-              radius: 2.0 * scale,
-              height: 7.0 * scale,
-              rotationY: rand() * Math.PI * 2,
-              scale
-            };
-            this.setInstanceTransform(this.billboardMesh, billboardCount++, obj);
-          }
+        if (slope > 0.6 ? roll < 0.2 : roll < 0.035) {
+          this.place('rock', x, z, 0.5 + size * (slope > 0.6 ? 1.9 : 0.9), 1.0, spin, jitter(id === 'echo_hollow' ? 0x77739f : 0xa8a49a), 0.25);
+          continue;
         }
+        if (slope > 0.55) continue;
+        const grove = fbm(x * 0.0075 + 60, z * 0.0075 - 40, 2);
+        const sparse = id === 'billboard_flats' ? 0.12 : id === 'foreign_shore' ? 0.22 : id === 'weathered_archive' ? 0.5 : id === 'the_fen' ? 0.55 : 1;
+        if (pick > (grove > 0.08 ? 0.62 : 0.055) * sparse) continue;
+        const type: FoliageType = h > 34 || grove > 0.36 ? 'pine' : roll < 0.68 ? 'oak' : 'pine';
+        this.place(type, x, z, 0.8 + size * 0.75, 0.45, spin, jitter(TREE_TINTS[id][type === 'oak' ? 0 : 1]));
       }
     }
 
-    this.pineMesh.count = pineCount;
-    this.oakMesh.count = oakCount;
-    this.rockMesh.count = rockCount;
-    this.billboardMesh.count = billboardCount;
-
-    this.pineMesh.instanceMatrix.needsUpdate = true;
-    this.oakMesh.instanceMatrix.needsUpdate = true;
-    this.rockMesh.instanceMatrix.needsUpdate = true;
-    this.billboardMesh.instanceMatrix.needsUpdate = true;
-
-    if (this.pineMesh.instanceColor) this.pineMesh.instanceColor.needsUpdate = true;
-    if (this.oakMesh.instanceColor) this.oakMesh.instanceColor.needsUpdate = true;
-    if (this.rockMesh.instanceColor) this.rockMesh.instanceColor.needsUpdate = true;
+    LANDMARKS.forEach((kit, i) => {
+      const b = BIOME_FOOTPRINTS[i];
+      for (let placed = 0, tries = 0; placed < kit.count && tries < kit.count * 14; tries++) {
+        const r = Math.sqrt(rand()) * b.radius * 0.85;
+        const a = rand() * Math.PI * 2;
+        const x = b.x + Math.cos(a) * r;
+        const z = b.z + Math.sin(a) * r;
+        const h = getTerrainHeight(x, z);
+        const wet = kit.type === 'reed';
+        if (wet ? h < WATER_LEVEL - 0.7 || h > WATER_LEVEL + 1.6 : h < WATER_LEVEL + 0.8) continue;
+        if (getTerrainSlope(x, z) > 0.4) continue;
+        this.place(kit.type, x, z, kit.minScale + rand() * (kit.maxScale - kit.minScale), kit.radius, rand() * Math.PI * 2, jitter(kit.color), wet ? 0 : 0.25);
+        placed++;
+      }
+    });
   }
 
-  private setInstanceTransform(mesh: THREE.InstancedMesh, index: number, obj: FoliageObject): void {
-    this.dummy.position.copy(obj.position);
-    this.dummy.rotation.set(0, obj.rotationY, 0);
-    this.dummy.scale.set(obj.scale, obj.scale, obj.scale);
-    this.dummy.updateMatrix();
-    mesh.setMatrixAt(index, this.dummy.matrix);
-  }
-
-  private addObjectToGrid(obj: FoliageObject): void {
-    this.allObjects.push(obj);
-    const cx = Math.floor(obj.position.x / this.gridCellSize);
-    const cz = Math.floor(obj.position.z / this.gridCellSize);
-    const key = `${cx},${cz}`;
-
-    let list = this.spatialGrid.get(key);
-    if (!list) {
-      list = [];
-      this.spatialGrid.set(key, list);
-    }
-    list.push(obj);
-  }
-
-  /**
-   * Fast CPU Query API:
-   * Returns all placed trees and rocks within a given world radius for collisions and gameplay.
-   */
-  public queryObjects(x: number, z: number, queryRadius: number): FoliageObject[] {
-    const results: FoliageObject[] = [];
-    const minCX = Math.floor((x - queryRadius) / this.gridCellSize);
-    const maxCX = Math.floor((x + queryRadius) / this.gridCellSize);
-    const minCZ = Math.floor((z - queryRadius) / this.gridCellSize);
-    const maxCZ = Math.floor((z + queryRadius) / this.gridCellSize);
-
-    const r2 = queryRadius * queryRadius;
-
-    for (let cx = minCX; cx <= maxCX; cx++) {
-      for (let cz = minCZ; cz <= maxCZ; cz++) {
-        const cell = this.spatialGrid.get(`${cx},${cz}`);
-        if (!cell) continue;
-
-        for (const obj of cell) {
-          const dx = obj.position.x - x;
-          const dz = obj.position.z - z;
-          if (dx * dx + dz * dz <= r2) {
-            results.push(obj);
-          }
+  /** Objects whose centre lies within `radius` of (x, z). Used by collision and streaming. */
+  public queryObjects(x: number, z: number, radius: number): FoliageObject[] {
+    const found: FoliageObject[] = [];
+    for (let cx = Math.floor((x - radius) / CELL); cx <= Math.floor((x + radius) / CELL); cx++) {
+      for (let cz = Math.floor((z - radius) / CELL); cz <= Math.floor((z + radius) / CELL); cz++) {
+        for (const o of this.grid.get(`${cx},${cz}`) ?? []) {
+          const dx = o.position.x - x;
+          const dz = o.position.z - z;
+          if (dx * dx + dz * dz <= radius * radius) found.push(o);
         }
       }
     }
-
-    return results;
+    return found;
   }
 
-  public update(time: number): void {
-    // Dual-harmonic wind sway with gust turbulence damping
-    const windGust = Math.sin(time * 0.7) * Math.cos(time * 0.33);
-    const swayZ = Math.sin(time * 1.4 + windGust * 0.5) * 0.012;
-    const swayX = Math.cos(time * 1.1 + windGust * 0.3) * 0.008;
+  public update(cameraPos: THREE.Vector3): void {
+    const dx = cameraPos.x - this.center.x;
+    const dz = cameraPos.z - this.center.z;
+    if (dx * dx + dz * dz < REFRESH_DISTANCE * REFRESH_DISTANCE) return;
+    this.center.copy(cameraPos);
 
-    this.billboardMesh.rotation.y = Math.sin(time * 1.5) * 0.04;
-    this.oakMesh.rotation.z = swayZ;
-    this.oakMesh.rotation.x = swayX * 0.7;
-    this.pineMesh.rotation.x = swayX;
-    this.pineMesh.rotation.z = swayZ * 0.6;
+    for (const pool of this.near.values()) pool.begin();
+    for (const pool of this.far.values()) pool.begin();
+    const nearSq = this.nearDistance * this.nearDistance;
+    for (const o of this.queryObjects(cameraPos.x, cameraPos.z, this.farDistance)) {
+      const isTree = TREE_TYPES.includes(o.type);
+      if (isTree ? !this.treesVisible : !this.rocksVisible) continue;
+      const ox = o.position.x - cameraPos.x;
+      const oz = o.position.z - cameraPos.z;
+      const distSq = ox * ox + oz * oz;
+      if (distSq <= nearSq || (!isTree && o.type !== 'rock' && o.type !== 'reed')) this.near.get(o.type)!.add(o);
+      else this.far.get(o.type)?.add(o);
+    }
+    for (const pool of this.near.values()) pool.end();
+    for (const pool of this.far.values()) pool.end();
   }
 
   public setQuality(tier: QualityTier): void {
     const spec = QUALITY_TIER_TABLE[tier];
-    this.pineMesh.count = Math.min(spec.foliageTreeCount, this.allObjects.length, 1000);
-    this.oakMesh.count = Math.min(spec.foliageTreeCount, this.allObjects.length, 1000);
-    this.rockMesh.count = Math.min(spec.foliageRockCount, this.allObjects.length, 1000);
-    this.billboardMesh.count = Math.min(spec.foliageBillboardCount, 1000);
-
-    this.pineMesh.instanceMatrix.needsUpdate = true;
-    this.oakMesh.instanceMatrix.needsUpdate = true;
-    this.rockMesh.instanceMatrix.needsUpdate = true;
-    this.billboardMesh.instanceMatrix.needsUpdate = true;
+    this.nearDistance = spec.treeNearDistance;
+    this.farDistance = spec.treeFarDistance;
+    this.center.setX(NaN);
   }
 
   public setTreesVisible(visible: boolean): void {
-    this.pineMesh.visible = visible;
-    this.oakMesh.visible = visible;
-    this.billboardMesh.visible = visible;
+    if (this.treesVisible !== visible) this.center.setX(NaN);
+    this.treesVisible = visible;
   }
 
   public setRocksVisible(visible: boolean): void {
-    this.rockMesh.visible = visible;
+    if (this.rocksVisible !== visible) this.center.setX(NaN);
+    this.rocksVisible = visible;
   }
 
   public getStats(): { totalObjects: number; triangles: number; drawCalls: number } {
-    const total =
-      this.pineMesh.count +
-      this.oakMesh.count +
-      this.rockMesh.count +
-      this.billboardMesh.count;
-
-    // Approximate tri counts: pine ~56 tris, oak ~84 tris, rock ~40 tris, billboard ~4 tris
-    const tris =
-      this.pineMesh.count * 56 +
-      this.oakMesh.count * 84 +
-      this.rockMesh.count * 40 +
-      this.billboardMesh.count * 4;
-
-    return {
-      totalObjects: total,
-      triangles: tris,
-      drawCalls: this.group.visible ? 4 : 0
-    };
+    const stats = { totalObjects: 0, triangles: 0, drawCalls: 0 };
+    for (const pool of [...this.near.values(), ...this.far.values()]) {
+      if (!pool.mesh.visible) continue;
+      stats.totalObjects += pool.mesh.count;
+      stats.triangles += pool.mesh.count * pool.triangles;
+      stats.drawCalls++;
+    }
+    return stats;
   }
 }

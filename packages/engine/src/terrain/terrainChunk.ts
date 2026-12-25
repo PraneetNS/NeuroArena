@@ -57,7 +57,7 @@ export class TerrainChunk {
     this.lod = lod;
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.position.set(this.chunkX * this.chunkSize, 0, this.chunkZ * this.chunkSize);
-    this.mesh.castShadow = true;
+    this.mesh.castShadow = false; // hills light themselves through normals; casting doubled draw calls
     this.mesh.receiveShadow = true;
 
     // Fast bounding box for frustum culling

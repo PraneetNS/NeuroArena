@@ -283,19 +283,9 @@ export const EnvironmentDebugPanel: React.FC<EnvironmentDebugProps> = ({
                 onChange={() => handleTogglePost('enableVignette')}
               />
               <Toggle
-                label="Depth of Field"
-                checked={postConfig.enableDepthOfField}
-                onChange={() => handleTogglePost('enableDepthOfField')}
-              />
-              <Toggle
                 label="FXAA Antialias"
                 checked={postConfig.enableAntialiasing}
                 onChange={() => handleTogglePost('enableAntialiasing')}
-              />
-              <Toggle
-                label="GTAO Ambient Occ"
-                checked={postConfig.enableGTAO}
-                onChange={() => handleTogglePost('enableGTAO')}
               />
             </div>
           </div>

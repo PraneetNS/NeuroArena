@@ -10,6 +10,8 @@
     "build": "pnpm -r build",
     "build:wasm": "node scripts/build-wasm-kernel.mjs",
     "typecheck": "pnpm -r exec tsc --noEmit",
+    "test": "node --import tsx --import ./tests/setup.mjs --test \"tests/*.test.ts\"",
+    "test:e2e": "node tests/e2e.mjs",
     "verify": "tsx scripts/verify_reproduce.ts",
     "results": "tsx scripts/generate_results_ledger.ts",
     "demo": "pnpm --filter ml-core demo",

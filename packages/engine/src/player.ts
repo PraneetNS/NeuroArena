@@ -79,13 +79,16 @@ export class Player {
   private footLOffset = 0;
   private footROffset = 0;
   private pelvisOffset = 0;
+  private appliedPelvisDrop = 0;
+  private suitColor: string | null = null;
+  private boneWorldScale = 1;
 
   // Carried Lantern
   public lanternGroup: THREE.Group;
   public lanternLight: THREE.PointLight;
 
   // Verlet Scarf
-  private scarfMesh: THREE.Line;
+  private scarfMesh: THREE.Mesh;
   private scarfParticles: VerletParticle[] = [];
   private scarfSegmentLength = 0.32;
   public scarfWindStrength = 1.0;
@@ -111,6 +114,7 @@ export class Player {
   constructor(modelPath: string = '/models/character.glb') {
     this.group = new THREE.Group();
     this.group.position.set(0, 0, 10);
+    this.group.rotation.y = Math.PI; // face into the world, away from the camera
 
     // 1. Build Lantern
     this.lanternGroup = new THREE.Group();
@@ -128,27 +132,25 @@ export class Player {
     const glass = new THREE.Mesh(glassGeo, glassMat);
     this.lanternGroup.add(glass);
 
-    this.lanternLight = new THREE.PointLight(0xf59e0b, 2.2, 7.0, 1.8);
+    this.lanternLight = new THREE.PointLight(0xffb35c, 0.6, 16, 1.7);
     this.lanternLight.position.set(0, 0, 0);
     this.lanternGroup.add(this.lanternLight);
 
     // 2. Build Scarf Geometry & Verlet Particles
     const scarfCount = 6;
     const scarfGeo = new THREE.BufferGeometry();
-    const scarfPositions = new Float32Array(scarfCount * 3);
+    const scarfPositions = new Float32Array(scarfCount * 2 * 3);
     for (let i = 0; i < scarfCount; i++) {
       const p = new THREE.Vector3(0, 1.45 - i * this.scarfSegmentLength, -0.15 - i * 0.1);
       this.scarfParticles.push({ pos: p.clone(), prevPos: p.clone() });
-      scarfPositions[i * 3 + 0] = p.x;
-      scarfPositions[i * 3 + 1] = p.y;
-      scarfPositions[i * 3 + 2] = p.z;
     }
     scarfGeo.setAttribute('position', new THREE.BufferAttribute(scarfPositions, 3));
-    const scarfLineMat = new THREE.LineBasicMaterial({
-      color: 0xf59e0b,
-      linewidth: 3
-    });
-    this.scarfMesh = new THREE.Line(scarfGeo, scarfLineMat);
+    const scarfIndex: number[] = [];
+    for (let i = 0; i < scarfCount - 1; i++) scarfIndex.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    scarfGeo.setIndex(scarfIndex);
+    scarfGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(scarfCount * 2 * 3).fill(0.577), 3));
+    this.scarfMesh = new THREE.Mesh(scarfGeo, new THREE.MeshLambertMaterial({ color: 0xe8833a, side: THREE.DoubleSide }));
+    this.scarfMesh.frustumCulled = false;
     this.group.add(this.scarfMesh);
 
     // 3. Procedural Fallback Mesh (shown while glTF is loading)
@@ -280,14 +282,19 @@ export class Player {
         if (this.lanternGroup.parent) {
           this.lanternGroup.parent.remove(this.lanternGroup);
         }
-        this.lanternGroup.scale.set(1.0 / targetScale, 1.0 / targetScale, 1.0 / targetScale);
-        this.lanternGroup.position.set(0.05, -0.22, 0.08);
         this.handRightBone.add(this.lanternGroup);
+        // The armature carries its own x100 scale, so undo the bone's full scale rather than just the model's.
+        this.characterModel.updateWorldMatrix(true, true);
+        const boneScale = this.handRightBone.getWorldScale(new THREE.Vector3());
+        this.boneWorldScale = boneScale.y;
+        this.lanternGroup.scale.set(1 / boneScale.x, 1 / boneScale.y, 1 / boneScale.z);
+        this.lanternGroup.position.set(0.02, 0.2, 0.05).divide(boneScale);
       }
 
       // Hide procedural fallback
       this.fallbackRoot.visible = false;
       this.group.add(this.characterModel);
+      this.setSuitColor(this.suitColor);
 
       // Initialize AnimationMixer
       this.mixer = new THREE.AnimationMixer(this.characterModel);
@@ -422,7 +429,7 @@ export class Player {
         Math.cos(targetRotation - this.group.rotation.y)
       );
       this.turnLean = THREE.MathUtils.lerp(this.turnLean, -angleDiff * 0.35, dt * 10);
-      this.group.rotation.y = THREE.MathUtils.lerp(this.group.rotation.y, targetRotation, dt * 12);
+      this.group.rotation.y += angleDiff * Math.min(1, dt * 12); // shortest way round
     } else {
       this.turnLean = THREE.MathUtils.lerp(this.turnLean, 0, dt * 8);
     }
@@ -469,6 +476,11 @@ export class Player {
       this.group.position.y = groundY;
       this.velocity.y = 0;
       this.isGrounded = true;
+    } else if (this.isGrounded) {
+      // Follow the slope down while walking; only a drop steeper than this is a real fall.
+      const step = this.group.position.y - groundY;
+      if (step < 0.25 + this.currentSpeedMag * dt * 1.6) this.group.position.y = groundY;
+      else this.isGrounded = false;
     }
 
     // Recover landing squash
@@ -522,6 +534,9 @@ export class Player {
 
     // Step AnimationMixer
     if (this.mixer) {
+      // Lift last frame's pelvis drop first: clips without a hips track would otherwise accumulate it.
+      if (this.hipsBone) this.hipsBone.position.y += this.appliedPelvisDrop;
+      this.appliedPelvisDrop = 0;
       this.mixer.update(dt);
     }
 
@@ -536,6 +551,7 @@ export class Player {
     }
 
     // Step Verlet Scarf trailing behind character
+    if (!this.fallbackRoot.visible) this.animTime += dt * 3;
     this.updateScarf(dt);
   }
 
@@ -567,7 +583,8 @@ export class Player {
     this.pelvisOffset = THREE.MathUtils.lerp(this.pelvisOffset, avgDiff * 0.4, dt * 10);
 
     if (this.hipsBone) {
-      this.hipsBone.position.y -= this.pelvisOffset * 0.15;
+      this.appliedPelvisDrop = this.pelvisOffset / this.boneWorldScale;
+      this.hipsBone.position.y -= this.appliedPelvisDrop;
     }
   }
 
@@ -673,11 +690,28 @@ export class Player {
     const attr = this.scarfMesh.geometry.attributes.position as THREE.BufferAttribute;
     const array = attr.array as Float32Array;
     for (let i = 0; i < this.scarfParticles.length; i++) {
-      array[i * 3 + 0] = this.scarfParticles[i].pos.x;
-      array[i * 3 + 1] = this.scarfParticles[i].pos.y;
-      array[i * 3 + 2] = this.scarfParticles[i].pos.z;
+      const { x, y, z } = this.scarfParticles[i].pos;
+      const half = 0.055 + i * 0.012;
+      array.set([x - half, y, z, x + half, y + 0.02, z], i * 6);
     }
     attr.needsUpdate = true;
+  }
+
+  /** Recolours the hero's suit (the model's "Main" material) and scarf. Null restores the original blue. */
+  public setSuitColor(hex: string | null): void {
+    this.suitColor = hex;
+    this.characterModel?.traverse((node) => {
+      const material = (node as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (material?.name !== 'Main') return;
+      material.userData.original ??= material.color.clone();
+      if (hex) material.color.set(hex);
+      else material.color.copy(material.userData.original);
+    });
+  }
+
+  /** Brightens the carried lantern as daylight fades (0 = day, 1 = night). */
+  public setLanternGlow(darkness: number): void {
+    this.lanternLight.intensity = 0.6 + darkness * 22;
   }
 
   public get position(): THREE.Vector3 {

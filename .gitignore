@@ -46,3 +46,6 @@ __pycache__/
 # Scratch verification scripts
 scratch/
 
+
+# End-to-end test screenshots
+test-results/

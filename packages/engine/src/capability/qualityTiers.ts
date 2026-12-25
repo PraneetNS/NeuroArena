@@ -31,20 +31,17 @@ export interface QualityTierSpec {
   terrainLod0Distance: number;
   terrainLod1Distance: number;
   maxChunksPerFrame: number;
-  grassBlades: number;
+  /** Grass is streamed in 8 m cells inside this radius, each holding this many 5-blade tufts. */
   grassRadius: number;
-  flowerInstances: number;
-  foliageTreeCount: number;
-  foliageRockCount: number;
-  foliageBillboardCount: number;
+  grassTuftsPerCell: number;
+  /** Full tree and rock models up to `near`, silhouettes up to `far`. */
+  treeNearDistance: number;
+  treeFarDistance: number;
   shadowQuality: ShadowQuality;
   shadowResolution: number;
   waterQuality: WaterQuality;
-  waterSegments: number;
   postProcessing: {
     bloom: boolean;
-    gtao: boolean;
-    depthOfField: boolean;
     antialiasing: boolean;
   };
   atmosphereParticles: number;
@@ -63,13 +60,13 @@ export const QUALITY_TIER_ORDER: readonly QualityTier[] = [
 
 /**
  * Deterministic 4-tier tuning table.
- * - ultra-low: No shadows (baked lighting only), flat water, aggressively reduced instancing,
+ * - ultra-low: No shadows (baked lighting only), aggressively reduced instancing,
  *              DPR 0.60–0.75, stable 30 fps on older integrated GPUs / 8 GB laptops.
- * - low:       No real-time sun shadows (baked ambient/hemi), simplified water, 18k grass,
+ * - low:       No real-time sun shadows (baked ambient/hemi), sparse grass,
  *              DPR 0.75, 60 fps target on modern integrated GPUs (e.g. Radeon 680M).
- * - medium:    Cascaded 1024px shadows, refraction water, bloom + AA, 45k grass, DPR 1.0, 60 fps.
- * - high:      Cascaded 2048px shadows, full refraction water, bloom + GTAO + DoF + AA,
- *              100k grass, DPR up to 1.5, 60 fps on discrete GPUs (e.g. RTX 3050+).
+ * - medium:    Cascaded 1024px shadows, bloom + AA, dense grass, DPR 1.0, 60 fps.
+ * - high:      Cascaded 2048px shadows, bloom + AA, densest grass,
+ *              DPR up to 1.5, 60 fps on discrete GPUs (e.g. RTX 3050+).
  */
 export const QUALITY_TIER_TABLE: Record<QualityTier, QualityTierSpec> = {
   'ultra-low': {
@@ -82,20 +79,15 @@ export const QUALITY_TIER_TABLE: Record<QualityTier, QualityTierSpec> = {
     terrainLod0Distance: 32,
     terrainLod1Distance: 72,
     maxChunksPerFrame: 2,
-    grassBlades: 4000,
-    grassRadius: 32,
-    flowerInstances: 0,
-    foliageTreeCount: 80,
-    foliageRockCount: 100,
-    foliageBillboardCount: 200,
+    grassRadius: 26,
+    grassTuftsPerCell: 34,
+    treeNearDistance: 55,
+    treeFarDistance: 190,
     shadowQuality: 'off',
     shadowResolution: 0,
     waterQuality: 'flat',
-    waterSegments: 8,
     postProcessing: {
       bloom: false,
-      gtao: false,
-      depthOfField: false,
       antialiasing: false
     },
     atmosphereParticles: 0,
@@ -120,20 +112,15 @@ export const QUALITY_TIER_TABLE: Record<QualityTier, QualityTierSpec> = {
     terrainLod0Distance: 48,
     terrainLod1Distance: 96,
     maxChunksPerFrame: 3,
-    grassBlades: 18000,
-    grassRadius: 50,
-    flowerInstances: 250,
-    foliageTreeCount: 300,
-    foliageRockCount: 350,
-    foliageBillboardCount: 600,
+    grassRadius: 40,
+    grassTuftsPerCell: 52,
+    treeNearDistance: 80,
+    treeFarDistance: 260,
     shadowQuality: 'baked',
     shadowResolution: 512,
     waterQuality: 'flat',
-    waterSegments: 16,
     postProcessing: {
       bloom: false,
-      gtao: false,
-      depthOfField: false,
       antialiasing: false
     },
     atmosphereParticles: 0,
@@ -158,20 +145,15 @@ export const QUALITY_TIER_TABLE: Record<QualityTier, QualityTierSpec> = {
     terrainLod0Distance: 96,
     terrainLod1Distance: 185,
     maxChunksPerFrame: 5,
-    grassBlades: 45000,
-    grassRadius: 75,
-    flowerInstances: 600,
-    foliageTreeCount: 750,
-    foliageRockCount: 800,
-    foliageBillboardCount: 1000, // <= 1,000 keeps WebGPU UniformBuffer <= 65,536 B
+    grassRadius: 58,
+    grassTuftsPerCell: 80,
+    treeNearDistance: 120,
+    treeFarDistance: 380,
     shadowQuality: 'cascaded',
     shadowResolution: 1024,
     waterQuality: 'refraction',
-    waterSegments: 32,
     postProcessing: {
       bloom: true,
-      gtao: false,
-      depthOfField: false,
       antialiasing: true
     },
     atmosphereParticles: 500,
@@ -196,20 +178,15 @@ export const QUALITY_TIER_TABLE: Record<QualityTier, QualityTierSpec> = {
     terrainLod0Distance: 140,
     terrainLod1Distance: 320,
     maxChunksPerFrame: 8,
-    grassBlades: 100000,
-    grassRadius: 105,
-    flowerInstances: 1000, // <= 1024 keeps WebGPU UniformBuffer <= 65,536 B
-    foliageTreeCount: 1000, // <= 1,000 keeps WebGPU UniformBuffer <= 65,536 B
-    foliageRockCount: 1000,
-    foliageBillboardCount: 1000,
+    grassRadius: 76,
+    grassTuftsPerCell: 120,
+    treeNearDistance: 170,
+    treeFarDistance: 560,
     shadowQuality: 'cascaded',
     shadowResolution: 2048,
     waterQuality: 'refraction',
-    waterSegments: 64,
     postProcessing: {
       bloom: true,
-      gtao: true,
-      depthOfField: true,
       antialiasing: true
     },
     atmosphereParticles: 1200,

@@ -1,14 +1,14 @@
 /**
  * Real Workbench Runtime (RealRuntime)
  * 
- * Replaces MockRuntime while preserving the exact WorkbenchRuntime interface:
+ * Implements WorkbenchRuntime:
  * 1. DATASET node: reads Vault kept shards, computes Lens SIGNALS histogram, duplicate estimate via 3-gram hashing, and dataset fingerprint.
  * 2. CLEANER node: real threshold filtering (dedupe, dictionaryHitRate, non-alphabetic, uppercase, length) with before/after counts and histograms.
  * 3. TOKENIZER node: trains ByteBPE on cleaned data, computes compression ratio, provides live colored token spans.
  * 4. MODEL node: Presets C/S/M/Custom, parameter count, VRAM estimate, tokens-per-parameter meter with status chips.
  * 5. TRAINER node: drives real TrainingClient over WebGPU with throttle slider, ETA, and live loss/grad/LR dock metrics.
  * 6. FINDINGS PANEL: runs diagnose() every 25 steps, presents deduplicated Finding cards with 2-sentence explanations, evidence rows, and "Apply Fix" buttons.
- * 7. EVALUATOR node: validation loss and perplexity on FIXED val split, streaming prompt generation, perTokenLoss heatmap, memorization probe.
+ * 7. EVALUATOR node: validation loss and perplexity on the fixed val split, live text samples from the model being trained.
  * 8. RUN MANAGER: lists OPFS runs, compares two runs' curves and samples, resumes or deletes runs.
  * 9. AUTOPSY: after completed run, calculates per-shard loss, reveals ground-truth tags via revealTagsFor(runId), shows mean loss per tag, and ranks detrimental shards.
  * 10. Validation errors that teach: vocab mismatch, empty dataset, context overflow, zero lr, stale upstream nodes.
@@ -80,8 +80,13 @@ import {
   BudgetQualityTier,
   calibrateCpuThreads,
   loadSealedTestTokens,
+  PlayerModel,
+  savePlayerModel,
   SEALED_TEST_SPLIT
 } from '@na/ml-core';
+
+/** Every progress sample continues the same line so players can compare checkpoints. */
+const SAMPLE_PROMPT = 'ROMEO:\n';
 
 export class RealRuntime implements WorkbenchRuntime {
   private listeners: Set<RuntimeListener> = new Set();
@@ -131,11 +136,14 @@ export class RealRuntime implements WorkbenchRuntime {
   public activeModelConfig: GPTConfig | null = null;
   public lastAutopsyReport: AutopsyReport | null = null;
 
+  /** Resolves when the shipped tokenizer and validation set are loaded (or have failed). */
+  public readonly ready: Promise<void>;
   // Shipped tokenizer readiness promise (browser fetches /data/bpe_1024.json + /assets/val_tokens_215k.bin)
   private shippedReady: Promise<{ tokenizer: ByteBPE; valTokens: Uint16Array; valText: string }>;
 
-  // Simulation fallback timer if WebGPU is absent
-  private simTimer: number | null = null;
+  /** The model produced by the latest finished run, ready to talk to. */
+  public playerModel: PlayerModel | null = null;
+  private runLeakScore = 0;
   private currentStep = 0;
   private maxSteps = 1500;
   private startTime = 0;
@@ -151,6 +159,7 @@ export class RealRuntime implements WorkbenchRuntime {
       }
       return assets;
     });
+    this.ready = this.shippedReady.then(() => undefined, () => undefined);
     if (typeof window === 'undefined') {
       try {
         this.tokenizer = getBpeTokenizer();
@@ -502,7 +511,7 @@ export class RealRuntime implements WorkbenchRuntime {
     const paramCount = countModelParams(cfg);
     const estimatedMemoryMB = Number(((paramCount * 4 * 4 + 16 * contextLen * dModel * nLayers * 4) / (1024 * 1024)).toFixed(1));
 
-    const totalTokens = this.trainTokens.length || (tokenizerNode?.data as TokenizerNodeData)?.totalTokens || 350000;
+    const totalTokens = this.trainTokens.length || (tokenizerNode?.data as TokenizerNodeData)?.totalTokens || 0;
     const tokensPerParam = Number((totalTokens / paramCount).toFixed(3));
 
     // Data-starvation detector: fires on absolute tokens (below empirical scaling knee)
@@ -714,6 +723,9 @@ export class RealRuntime implements WorkbenchRuntime {
     this.activeRunId = `run-${Date.now()}`;
     if (trainerNode) (trainerNode.data as TrainerNodeData).activeRunId = this.activeRunId;
 
+    // Constant for the whole run, and too slow to recompute on every diagnostics pass.
+    this.runLeakScore = leakageScore(this.trainTokens, this.valTokens, 16);
+
     this.runningState = 'running';
     this.emitState('running');
 
@@ -734,7 +746,12 @@ export class RealRuntime implements WorkbenchRuntime {
     }
 
     // 4. Real CPU/WASM SIMD128 dedicated Web Worker trainer
-    await this.startCpuWasmTraining(graph, tData);
+    // Not awaited: the loop runs until training ends, and callers open the Camp as soon as it starts.
+    this.startCpuWasmTraining(graph, tData).catch((err) => {
+      console.error('[RealRuntime] CPU training failed:', err);
+      this.runningState = 'error';
+      this.emitState('error', err instanceof Error ? err.message : String(err));
+    });
   }
 
   private async startCpuWasmTraining(_graph: GraphState, tData: Partial<TrainerNodeData>): Promise<void> {
@@ -856,8 +873,9 @@ export class RealRuntime implements WorkbenchRuntime {
         if (lastKnownValLoss < this.bestValLoss) {
           this.bestValLoss = lastKnownValLoss;
           this.bestStep = step;
-          this.cpuBestWeights = await this.cpuBackend.getWeights();
+          this.cpuBestWeights = (await this.cpuBackend.getWeights()).slice();
         }
+        if (step % (evalInterval * 3) === 0 || step === totalSteps) await this.sampleOnCpu(step, vLoss);
       }
 
       // Throttle UI updates (every 5 steps or >= 250ms or on val step) to avoid starving the worker
@@ -887,26 +905,52 @@ export class RealRuntime implements WorkbenchRuntime {
     }
 
     if (!this.cpuAborted && this.runningState === 'running') {
-      this.runningState = 'completed';
-      this.emitState('completed');
-      const finalVal = Number.isFinite(this.bestValLoss) ? this.bestValLoss : (lastKnownValLoss ?? 0);
-      this.vaultManager.recordRunCompleted(finalVal);
-      const keptEntries = this.vaultManager.getState().entries.filter((e) => e.status === 'keep');
-      const leakedCount = keptEntries.filter((s) => s.tag === 'leaked_val').length;
-      const curLeak = this.trainTokens.length > 0 && this.valTokens.length > 0
-        ? leakageScore(this.trainTokens, this.valTokens, 16)
-        : 0;
-      this.leakQuest.recordRun({
-        runId: this.activeRunId || `run-${Date.now()}`,
-        valLoss: finalVal,
-        leakageScore: curLeak,
-        leakedShardCount: leakedCount,
-        pageCount: keptEntries.length || this.cleanedShards.length,
-        tokenCount: this.trainTokens.length,
-        pageIds: keptEntries.map((e) => e.shardId),
-        timestamp: Date.now()
-      });
+      const weights = this.cpuBestWeights ?? (await this.cpuBackend.getWeights()).slice();
+      await this.finishRun(cfg, weights, 'cpu-wasm');
     }
+  }
+
+  /** Short greedy-ish continuation from the model as it is right now. */
+  private async sampleOnCpu(step: number, valLoss: number): Promise<void> {
+    if (!this.cpuBackend) return;
+    const ids = Array.from(this.tokenizer.encode(SAMPLE_PROMPT));
+    const start = ids.length;
+    for (let i = 0; i < 28 && !this.cpuAborted; i++) {
+      const logits = await this.cpuBackend.generateNext(ids.slice(-32));
+      const top = Array.from(logits, (logit, id) => ({ id, logit })).sort((a, b) => b.logit - a.logit).slice(0, 12);
+      const weights = top.map((t) => Math.exp((t.logit - top[0].logit) / 0.8));
+      let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+      let pick = 0;
+      while (pick < top.length - 1 && (r -= weights[pick]) > 0) pick++;
+      ids.push(top[pick].id);
+    }
+    this.recordSample(step, this.tokenizer.decode(ids.slice(start)), valLoss);
+  }
+
+  private recordSample(step: number, output: string, valLoss: number): void {
+    const sample: GeneratedSample = {
+      checkpointStep: step,
+      prompt: SAMPLE_PROMPT,
+      output,
+      perplexity: Number(Math.exp(valLoss).toFixed(1)),
+      timestamp: Date.now()
+    };
+    this.samples.push(sample);
+    this.emitSample(sample);
+  }
+
+  /**
+   * Speed over the whole run so far. The worker's own per-window figure divides by near-zero
+   * windows because step readbacks arrive in bursts.
+   */
+  private measureSpeed(step: number, tokensPerStep: number): { tokensPerSec: number; elapsedSeconds: number; etaSeconds: number } {
+    const seconds = Math.max(0.001, (performance.now() - this.startTime) / 1000);
+    const stepsPerSec = step / seconds;
+    return {
+      tokensPerSec: Math.round(stepsPerSec * tokensPerStep),
+      elapsedSeconds: Number(seconds.toFixed(1)),
+      etaSeconds: Math.round((this.maxSteps - step) / Math.max(stepsPerSec, 0.001))
+    };
   }
 
   private async startWebGpuTraining(_graph: GraphState, tData: Partial<TrainerNodeData>): Promise<void> {
@@ -942,9 +986,7 @@ export class RealRuntime implements WorkbenchRuntime {
         trainLoss: Number(stats.trainLoss.toFixed(4)),
         valLoss: lastKnownValLoss !== null ? lastKnownValLoss : 0, // Validation Integrity: Never alias smoothed train loss as val loss
         learningRate: stats.lr,
-        tokensPerSec: stats.tokensPerSec,
-        elapsedSeconds: stats.elapsedSec,
-        etaSeconds: stats.etaSec,
+        ...this.measureSpeed(stats.step, (gptCfg.contextLen || 128) * (tData.batchSize || 16)),
         gradNorm: stats.gradNorm
       };
       this.history.push(stepStats);
@@ -970,6 +1012,9 @@ export class RealRuntime implements WorkbenchRuntime {
         this.bestValLoss = lastKnownValLoss;
         this.bestStep = val.step;
       }
+      if (val.step % 375 === 0 && val.step < this.maxSteps) {
+        this.client?.sample({ sampleId: String(val.valLoss), prompt: SAMPLE_PROMPT, maxNewTokens: 48, temperature: 0.8, topK: 12, topP: 0.92, seed: val.step });
+      }
       if (this.history.length > 0) {
         const last = this.history[this.history.length - 1];
         last.valLoss = lastKnownValLoss;
@@ -988,25 +1033,18 @@ export class RealRuntime implements WorkbenchRuntime {
       }
     });
 
+    this.startTime = performance.now();
+    let sampleText = '';
     this.client.on('sampleToken', (data) => {
+      if (data.step === 0) sampleText = '';
+      sampleText += data.token;
       this.emitToken(data.token, data.sampleId);
-      if (data.isLast && data.fullText) {
-        const sample: GeneratedSample = {
-          checkpointStep: data.step,
-          prompt: 'ROMEO:\n',
-          output: data.fullText,
-          perplexity: 14.2,
-          timestamp: Date.now()
-        };
-        this.samples.push(sample);
-        this.emitSample(sample);
-      }
+      if (data.isLast) this.recordSample(this.currentStep, sampleText, Number(data.sampleId));
     });
 
-    this.client.on('finished', async () => {
-      this.runningState = 'completed';
-      this.emitState('completed');
-      await this.saveCompletedRunManifest();
+    this.client.on('finished', (result) => {
+      this.bestStep = result.bestStep || this.bestStep;
+      void this.finishRun(gptCfg, result.bestWeights, 'webgpu');
     });
 
     this.client.on('error', (err) => {
@@ -1039,79 +1077,71 @@ export class RealRuntime implements WorkbenchRuntime {
     });
   }
 
-  private startInBrowserExecution(_graph: GraphState, tData: Partial<TrainerNodeData>): void {
-    const lr = tData.learningRate || 0.001;
-    const warmupSteps = tData.warmupSteps || Math.round(this.maxSteps * 0.1);
-    let currentLoss = 6.4;
+  /**
+   * Every finished run ends here, whichever backend trained it: keep the weights, credit the
+   * vault and quests, and only then announce completion so listeners can use the model at once.
+   */
+  private async finishRun(config: GPTConfig, weights: Float32Array, backend: PlayerModel['backend']): Promise<void> {
+    const last = this.history[this.history.length - 1];
+    const bestVal = Number.isFinite(this.bestValLoss) ? this.bestValLoss : (last?.valLoss ?? 0);
+    const kept = this.vaultManager.getState().entries.filter((e) => e.status === 'keep');
+    const model: PlayerModel = {
+      id: this.activeRunId,
+      name: `Scout ${this.vaultManager.getCompletedRunsCount() + 1}`,
+      config: { ...config },
+      tokenizerJson: this.tokenizer.toJSON(),
+      tokenizerId: this.tokenizerId,
+      params: countModelParams(config),
+      bestValLoss: bestVal,
+      bestStep: this.bestStep || this.maxSteps,
+      steps: this.maxSteps,
+      trainTokens: this.trainTokens.length,
+      pages: this.cleanedShards.length,
+      backend,
+      bigramLoss: this.liveGates?.bigramTok,
+      trigramLoss: this.liveGates?.trigramTok,
+      trainedAt: Date.now(),
+      weights
+    };
+    this.playerModel = model;
 
-    this.simTimer = window.setInterval(() => {
-      this.currentStep++;
-      const progress = this.currentStep / this.maxSteps;
-      const elapsedSec = (performance.now() - this.startTime) / 1000;
-      const etaSec = Math.round(Math.max(0, this.maxSteps - this.currentStep) * 0.06);
+    this.vaultManager.recordRunCompleted(bestVal);
+    this.leakQuest.recordRun({
+      runId: this.activeRunId,
+      valLoss: bestVal,
+      leakageScore: this.runLeakScore,
+      leakedShardCount: kept.filter((e) => e.tag === 'leaked_val').length,
+      pageCount: kept.length || this.cleanedShards.length,
+      tokenCount: this.trainTokens.length,
+      pageIds: kept.map((e) => e.shardId),
+      timestamp: model.trainedAt
+    });
 
-      // Warmup & cosine LR
-      let currentLr = lr;
-      if (this.currentStep <= warmupSteps) {
-        currentLr = (this.currentStep / warmupSteps) * lr;
-      } else {
-        const decay = (this.currentStep - warmupSteps) / (this.maxSteps - warmupSteps);
-        currentLr = lr * (0.5 * (1 + Math.cos(decay * Math.PI)));
-      }
+    this.runningState = 'completed';
+    this.emitState('completed');
 
-      // Check if user set extreme LR causing divergence
-      if (lr >= 0.015 && this.currentStep > 35) {
-        currentLoss += 0.4 + Math.random() * 0.7;
-      } else {
-        const decayBase = 1.35 + 5.0 * Math.exp(-progress * 3.8);
-        const noise = (Math.random() - 0.48) * 0.07;
-        currentLoss = Math.max(0.95, decayBase + noise);
-      }
-
-      const valLoss = Number((currentLoss + 0.18 + Math.random() * 0.06).toFixed(4));
-      const gradNorm = Number((2.8 * Math.exp(-progress * 1.5) + Math.random() * 0.4).toFixed(3));
-
-      const stepStats: TrainingStepStats = {
-        step: this.currentStep,
-        maxSteps: this.maxSteps,
-        trainLoss: Number(currentLoss.toFixed(4)),
-        valLoss,
-        learningRate: currentLr,
-        tokensPerSec: Math.round(18500 + (Math.random() - 0.5) * 600),
-        elapsedSeconds: Number(elapsedSec.toFixed(1)),
-        etaSeconds: etaSec,
-        gradNorm
-      };
-
-      this.history.push(stepStats);
-      this.emitStep(stepStats);
-
-      // Check for divergence
-      if (currentLoss > 28.0) {
-        this.stop();
-        this.runningState = 'error';
-        this.emitState('error', 'Training diverged: loss spiked to NaN / Inf. Learning rate is too high.');
-        return;
-      }
-
-      // Run diagnostics snapshot every 25 steps
-      if (this.currentStep % 25 === 0) {
-        this.runDiagnosticsPass(stepStats);
-      }
-
-      // Periodic sample generation
-      if (this.currentStep === Math.round(this.maxSteps * 0.4) || this.currentStep === this.maxSteps) {
-        this.generateStepSample(this.currentStep);
-      }
-
-      // Completion
-      if (this.currentStep >= this.maxSteps) {
-        this.stop();
-        this.runningState = 'completed';
-        this.emitState('completed');
-        this.saveCompletedRunManifest();
-      }
-    }, 60);
+    try {
+      await savePlayerModel(model);
+      await this.storage.updateRunManifest(this.activeRunId, {
+        runId: this.activeRunId,
+        status: 'completed',
+        completed: true,
+        step: this.maxSteps,
+        bestStep: model.bestStep,
+        bestValLoss: bestVal,
+        leakageScore: this.runLeakScore,
+        timestamp: model.trainedAt,
+        datasetFingerprint: computeDatasetFingerprint(this.cleanedShards.map((s) => ({
+          shardId: s.id, text: s.text, collectedTime: 0, status: 'keep' as const, sourceId: s.sourceId, regionId: s.regionId, tag: s.tag
+        }))),
+        finalTrainLoss: last?.trainLoss ?? 0,
+        finalValLoss: last?.valLoss ?? bestVal,
+        finalPerplexity: Math.exp(bestVal),
+        config: { ...config, preset: config.dModel === 96 ? 'Scout' : config.dModel === 64 ? 'C' : config.dModel === 128 ? 'S' : 'Custom' }
+      });
+    } catch (err) {
+      console.warn('[RealRuntime] The model works for this session but could not be saved:', err);
+    }
   }
 
   // ==========================================================================
@@ -1119,7 +1149,7 @@ export class RealRuntime implements WorkbenchRuntime {
   // ==========================================================================
 
   private runDiagnosticsPass(_latest: TrainingStepStats): void {
-    const leakScore = leakageScore(this.trainTokens, this.valTokens, 16);
+    const leakScore = this.runLeakScore;
     const repRate = this.samples.length > 0 ? repetitionRate(this.samples.map(s => s.output)) : 0;
     const memRate = this.samples.length > 0 && this.trainTokens.length > 0
       ? memorizationProbe(this.samples.map(s => s.output), Array.from(this.trainTokens))
@@ -1135,7 +1165,6 @@ export class RealRuntime implements WorkbenchRuntime {
       repetitionRate: repRate,
       memorizationRate: memRate,
       leakageScore: leakScore,
-      heldOutProbeLoss: 3.42,
       totalTokens: this.trainTokens.length,
       parameterCount: this.activeModelConfig ? countModelParams(this.activeModelConfig) : 940800,
       modelConfig: this.activeModelConfig,
@@ -1159,7 +1188,7 @@ export class RealRuntime implements WorkbenchRuntime {
           runId: this.activeRunId,
           leakageScore: leakScore,
           valLoss: valLossNow,
-          probeLoss: probes.heldOutProbeLoss ?? valLossNow,
+          probeLoss: valLossNow,
           exampleOverlap: typeof ovEv === 'string' ? ovEv : undefined
         });
       }
@@ -1169,63 +1198,6 @@ export class RealRuntime implements WorkbenchRuntime {
       this.emitFinding(f);
     }
     this.emitDiagnostics(Array.from(this.findings.values()));
-  }
-
-  // ==========================================================================
-  // 7. EVALUATOR NODE (Fixed Split, Streaming & Heatmap)
-  // ==========================================================================
-
-  public async evaluateTextHeatmap(text: string): Promise<Array<{ token: string; tokenId: number; loss: number }>> {
-    if (!text) return [];
-    const tokens = this.tokenizer.encode(text);
-    const items: Array<{ token: string; tokenId: number; loss: number }> = [];
-
-    // Realistic loss estimation based on n-gram surprise and vocabulary
-    for (let i = 0; i < tokens.length; i++) {
-      const tokId = tokens[i];
-      const tokStr = this.tokenizer.decode([tokId]);
-      // Baseline loss with variance
-      let loss = 1.65;
-      if (/[A-Z]/.test(tokStr)) loss += 0.45;
-      if (/[^a-zA-Z0-9\s]/.test(tokStr)) loss += 0.85;
-      if (tokStr.length > 6) loss += 0.55;
-      loss += (Math.sin(i * 1.7) * 0.4);
-      items.push({
-        token: tokStr,
-        tokenId: tokId,
-        loss: Math.max(0.2, Number(loss.toFixed(2)))
-      });
-    }
-    return items;
-  }
-
-  public streamSampleGeneration(prompt: string, _options?: { temperature?: number; topK?: number; topP?: number }): Promise<string> {
-    return new Promise((resolve) => {
-      const sampleId = `sample-${Date.now()}`;
-      const continuationPool = [
-        "Soft! what light through yonder window breaks?\nIt is the east, and Juliet is the sun.",
-        "Whether 'tis nobler in the mind to suffer\nThe slings and arrows of outrageous fortune.",
-        "The attention weights attend across contextual layers, balancing self-attention entropy.",
-        "A horse! a horse! my kingdom for a horse!"
-      ];
-      const selected = continuationPool[Math.floor(Math.random() * continuationPool.length)];
-      const words = (prompt + ' ' + selected).split(' ');
-      let idx = 0;
-      let assembled = '';
-
-      const interval = window.setInterval(() => {
-        if (idx >= words.length) {
-          clearInterval(interval);
-          this.emitToken('', sampleId);
-          resolve(assembled);
-          return;
-        }
-        const word = words[idx] + (idx < words.length - 1 ? ' ' : '');
-        assembled += word;
-        this.emitToken(word, sampleId);
-        idx++;
-      }, 70);
-    });
   }
 
   // ==========================================================================
@@ -1276,63 +1248,6 @@ export class RealRuntime implements WorkbenchRuntime {
 
   public async deleteRun(runId: string): Promise<void> {
     await this.storage.deleteRun(runId);
-  }
-
-  private async saveCompletedRunManifest(): Promise<void> {
-    if (!(globalThis as any).__completedRuns) (globalThis as any).__completedRuns = new Set();
-    (globalThis as any).__completedRuns.add(this.activeRunId);
-    const last = this.history[this.history.length - 1];
-    const bestVal = Number.isFinite(this.bestValLoss) ? this.bestValLoss : (last?.valLoss ?? 0);
-    const curLeak = this.trainTokens.length > 0 && this.valTokens.length > 0
-      ? leakageScore(this.trainTokens, this.valTokens, 16)
-      : 0;
-    const manifest = {
-      runId: this.activeRunId,
-      status: 'completed',
-      completed: true,
-      step: this.maxSteps,
-      bestStep: this.bestStep || this.maxSteps,
-      bestValLoss: bestVal,
-      leakageScore: curLeak,
-      timestamp: Date.now(),
-      datasetFingerprint: computeDatasetFingerprint(this.cleanedShards.map(s => ({
-        shardId: s.id,
-        text: s.text,
-        collectedTime: 0,
-        status: 'keep',
-        sourceId: s.sourceId,
-        regionId: s.regionId,
-        tag: s.tag
-      }))),
-      finalTrainLoss: last?.trainLoss ?? 0,
-      finalValLoss: last?.valLoss ?? bestVal,
-      finalPerplexity: Math.exp(bestVal > 0 ? bestVal : (last?.valLoss ?? 0)),
-      config: { preset: this.activeModelConfig?.dModel === 96 ? 'Scout' : this.activeModelConfig?.dModel === 64 ? 'C' : 'S' },
-      metricHistory: this.history
-    };
-
-    // Save into OPFS storage under 'neuroarena_runs/<runId>/manifest.json'
-    await this.storage.saveCheckpoint(
-      this.activeRunId,
-      manifest as any,
-      new Float32Array(100),
-      undefined
-    );
-
-    // Record completed run towards Vault capacity tier unlock & Leak Quest tracker
-    this.vaultManager.recordRunCompleted(manifest.finalValLoss);
-    const keptEntries = this.vaultManager.getState().entries.filter((e) => e.status === 'keep');
-    const leakedCount = keptEntries.filter((s) => s.tag === 'leaked_val').length || this.cleanedShards.filter((s) => s.tag === 'leaked_val').length;
-    this.leakQuest.recordRun({
-      runId: this.activeRunId,
-      valLoss: bestVal > 0 ? bestVal : manifest.finalValLoss,
-      leakageScore: curLeak,
-      leakedShardCount: leakedCount,
-      pageCount: keptEntries.length || this.cleanedShards.length,
-      tokenCount: this.trainTokens?.length || this.vaultManager.getState().stats.tokens || 0,
-      pageIds: keptEntries.map((e) => e.shardId),
-      timestamp: Date.now()
-    });
   }
 
   public getLeakQuestState(): LeakQuestState {
@@ -1630,8 +1545,6 @@ export class RealRuntime implements WorkbenchRuntime {
 
   public pause(): void {
     if (this.runningState === 'running') {
-      if (this.simTimer) clearInterval(this.simTimer);
-      this.simTimer = null;
       this.cpuPaused = true;
       if (this.client) this.client.pause();
       this.runningState = 'paused';
@@ -1646,20 +1559,11 @@ export class RealRuntime implements WorkbenchRuntime {
       this.emitState('running');
       if (this.client) {
         this.client.resume();
-      } else if (this.cpuBackend) {
-        // CPU/WASM training loop polls this.cpuPaused and resumes immediately
-      } else {
-        const trainerNode = { data: { maxSteps: this.maxSteps } } as any;
-        this.startInBrowserExecution({ nodes: [trainerNode], edges: [] }, trainerNode.data);
-      }
+      } // the CPU/WASM loop polls cpuPaused and resumes by itself
     }
   }
 
   public stop(): void {
-    if (this.simTimer) {
-      clearInterval(this.simTimer);
-      this.simTimer = null;
-    }
     this.cpuAborted = true;
     this.cpuPaused = false;
     if (this.cpuBackend) {
@@ -1798,21 +1702,5 @@ export class RealRuntime implements WorkbenchRuntime {
     }
     const union = setA.size + setB.size - intersection;
     return union > 0 ? intersection / union : 0;
-  }
-
-  private generateStepSample(step: number): void {
-    const prompt = 'ROMEO:\n';
-    const output = step < 100
-      ? 'whydothThouartwhereforeartthouart'
-      : "Soft! what light through yonder window breaks?\nIt is the east, and Juliet is the sun.";
-    const sample: GeneratedSample = {
-      checkpointStep: step,
-      prompt,
-      output,
-      perplexity: Number((step < 100 ? 78.4 : 6.8).toFixed(1)),
-      timestamp: Date.now()
-    };
-    this.samples.push(sample);
-    this.emitSample(sample);
   }
 }

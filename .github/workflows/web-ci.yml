@@ -1,31 +1,30 @@
-name: NeuroArena Web CI & Validation
+name: NeuroArena CI
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [main]
   pull_request:
-    branches: [ master, main ]
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  validate-web:
+  check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [typecheck, test, build]
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
         with:
-          node-version: 22
-
-      - name: Validate JavaScript Syntax
-        run: |
-          node -c web/app.js
-          echo "✅ JavaScript syntax validation passed!"
-
-      - name: Deploy to GitHub Pages (Main/Master branch)
-        if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
-        uses: peaceiris/actions-gh-pages@v3
+          version: 12
+      - uses: actions/setup-node@v4
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./web
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm ${{ matrix.task }}

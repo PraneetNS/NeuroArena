@@ -492,9 +492,12 @@ class TrainingWorkerRuntime {
         log: this.runLog
       };
 
+      const bestWeights = this.bestWeights ?? new Float32Array(await this.trainer!.getParams());
       this.emit({
         type: 'FINISHED',
         data: {
+          bestWeights,
+          bestStep,
           runId: this.runId,
           totalSteps: this.trainer?.stepCount ?? 0,
           finalLoss: this.trainer?.lastLoggedMetrics?.loss ?? 0,

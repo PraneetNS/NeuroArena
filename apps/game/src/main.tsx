@@ -31,7 +31,7 @@ export const AppRoot: React.FC = () => {
     isDirectLaunch() ? 'loading' : 'gate'
   );
   const [loadProgress, setLoadProgress] = useState(10);
-  const [loadStepLabel, setLoadStepLabel] = useState('Auditing platform capabilities...');
+  const [loadStepLabel, setLoadStepLabel] = useState('Loading');
   const [diagModal, setDiagModal] = useState<CapabilityReportModal | null>(null);
 
   useEffect(() => {
@@ -50,24 +50,24 @@ export const AppRoot: React.FC = () => {
   const launchEngine = async () => {
     setAppState('loading');
     setLoadProgress(15);
-    setLoadStepLabel('Initializing WebGPU device & memory...');
+    setLoadStepLabel('Loading');
 
     try {
       setLoadProgress(35);
-      setLoadStepLabel('Dynamically importing 3D game engine & shaders...');
+      setLoadStepLabel('Loading the engine');
 
       // Dynamic import splits three/webgpu and @na/engine into secondary chunk
       const { initApp } = await import('./gameWorldBootstrap.js');
 
       setLoadProgress(45);
-      setLoadStepLabel('Preparing the starting terrain...');
+      setLoadStepLabel('Shaping the land');
       await initApp((percent, label) => {
         setLoadProgress(percent);
         setLoadStepLabel(label);
       });
 
       setLoadProgress(100);
-      setLoadStepLabel('Entering World...');
+      setLoadStepLabel('Ready');
 
       setAppState('running');
 
@@ -90,7 +90,7 @@ export const AppRoot: React.FC = () => {
       }
     } catch (err: any) {
       console.error('[NeuroArena] Failed during engine bootstrap:', err);
-      setLoadStepLabel(`Failed to load engine: ${err?.message || 'Unknown error'}`);
+      setLoadStepLabel(`The game could not start: ${err?.message || 'unknown error'}. Reload the page to try again.`);
       throw err; // Captured by GlobalErrorBoundary
     }
   };
@@ -119,7 +119,8 @@ export const AppRoot: React.FC = () => {
 };
 
 function bootstrap() {
-  const container = document.getElementById('app-ui-container');
+  // The landing screens own #app-shell; the game owns #app-ui-container. Sharing one node broke React's cleanup.
+  const container = document.getElementById('app-shell');
   if (!container) return;
 
   if ((import.meta as any).env?.PROD && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {

@@ -1,7 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { TrainingStepStats, GeneratedSample } from '../types.js';
 import { Button } from '../../components/Button.js';
-import { Slider } from '../../components/Slider.js';
 import { Toggle } from '../../components/Toggle.js';
 import { Badge } from '../../components/Badge.js';
 
@@ -24,7 +23,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'chart' | 'samples' | 'findings'>('chart');
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [smoothing, setSmoothing] = useState(0.65);
+  const smoothing = 0.65;
   const [isLogScale, setIsLogScale] = useState(false);
   const [selectedSampleIndex, setSelectedSampleIndex] = useState(0);
 
@@ -76,7 +75,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       ctx.font = '12px "IBM Plex Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(
-        isRunning ? 'Collecting loss metrics...' : 'Press "Run Graph" to stream live training metrics',
+        isRunning ? 'Waiting for the first steps…' : 'Start training to see the loss fall',
         width / 2,
         height / 2
       );
@@ -86,9 +85,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     // Min and Max values
     let minLoss = Infinity;
     let maxLoss = -Infinity;
+    // A validation loss of 0 means "not measured yet", never a real value.
     for (const h of history) {
-      minLoss = Math.min(minLoss, h.trainLoss, h.valLoss);
-      maxLoss = Math.max(maxLoss, h.trainLoss, h.valLoss);
+      for (const loss of [h.trainLoss, h.valLoss]) {
+        if (loss <= 0) continue;
+        minLoss = Math.min(minLoss, loss);
+        maxLoss = Math.max(maxLoss, loss);
+      }
     }
 
     minLoss = Math.max(0.1, minLoss * 0.9);
@@ -122,15 +125,11 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
     // EMA Smoothing computation
     const smoothedTrain: number[] = [];
-    const smoothedVal: number[] = [];
     let prevT = history[0].trainLoss;
-    let prevV = history[0].valLoss;
 
     for (const h of history) {
       prevT = smoothing * prevT + (1 - smoothing) * h.trainLoss;
-      prevV = smoothing * prevV + (1 - smoothing) * h.valLoss;
       smoothedTrain.push(prevT);
-      smoothedVal.push(prevV);
     }
 
     // Draw Baseline Target Lines (Unigram, Bigram [Tier 2], Trigram [Tier 3])
@@ -184,15 +183,16 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     });
     ctx.stroke();
 
-    // Draw Smoothed Validation Loss Line (Signal Teal)
+    // Draw measured validation loss (Signal Teal)
     ctx.strokeStyle = '#4FB3A9';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    smoothedVal.forEach((val, idx) => {
-      const x = getX(idx);
-      const y = getY(val);
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    let started = false;
+    history.forEach((h, idx) => {
+      if (h.valLoss <= 0) return;
+      if (started) ctx.lineTo(getX(idx), getY(h.valLoss));
+      else ctx.moveTo(getX(idx), getY(h.valLoss));
+      started = true;
     });
     ctx.stroke();
 
@@ -248,7 +248,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               color: activeTab === 'chart' ? 'var(--na-accent)' : 'var(--na-muted)'
             }}
           >
-            📉 Live Loss Chart ({history.length} steps)
+            Loss
           </button>
           <button
             type="button"
@@ -262,7 +262,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               color: activeTab === 'samples' ? 'var(--na-accent)' : 'var(--na-muted)'
             }}
           >
-            📝 Checkpoint Samples ({samples.length})
+            Samples ({samples.length})
           </button>
           <button
             type="button"
@@ -276,7 +276,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               color: activeTab === 'findings' ? 'var(--na-accent)' : 'var(--na-muted)'
             }}
           >
-            🚨 Findings ({findings.length})
+            Findings ({findings.length})
           </button>
         </div>
 
@@ -289,7 +289,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <div style={{ display: 'flex', gap: '10px', fontSize: '11px', fontFamily: 'var(--na-font-mono)', alignItems: 'center' }}>
                 <span>Step: <strong>{history[history.length - 1].step}</strong></span>
                 <span>Train (last 20): <strong style={{ color: '#E8A33D' }}>{meanLast20.toFixed(3)}</strong></span>
-                <span>Val: <strong style={{ color: '#4FB3A9' }}>{history[history.length - 1].valLoss.toFixed(3)}</strong></span>
+                <span>Val: <strong style={{ color: '#4FB3A9' }}>{history[history.length - 1].valLoss > 0 ? history[history.length - 1].valLoss.toFixed(3) : '–'}</strong></span>
                 <span>Grad: <strong style={{ color: '#ec4899' }}>{(history[history.length - 1].gradNorm ?? 0).toFixed(2)}</strong></span>
                 <span>LR: <strong style={{ color: '#38bdf8' }}>{history[history.length - 1].learningRate.toExponential(2)}</strong></span>
               </div>
@@ -298,17 +298,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
           {activeTab === 'chart' && (
             <>
-              <div style={{ width: '130px' }}>
-                <Slider
-                  label="Smoothing"
-                  value={Math.round(smoothing * 100)}
-                  min={0}
-                  max={95}
-                  unit="%"
-                  onChange={(val) => setSmoothing(val / 100)}
-                />
-              </div>
-
               <Toggle
                 label="Log Scale"
                 checked={isLogScale}

@@ -15,135 +15,97 @@ export interface LumenLine {
 
 export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
   arrival: {
-    text: 'This world is made of words. Look down across the meadow to see them glow.',
-    subtext: 'Move with {KEY_MOVE} and steer your gaze with the mouse.',
-    hint: 'Gently explore the quiet ridge. The glowing pages rest in the tall grass ahead.'
+    text: 'This world is made of words, and every glowing page is real text.',
+    subtext: 'Walk with {KEY_MOVE}. Drag the mouse to look around.',
+    hint: 'Press {KEY_MOVE} to walk towards my light. Hold Shift to run.'
   },
-
   first_harvest: {
-    text: 'Gather three nearby pages from the ground. Hold {KEY_HARVEST} to draw the text into your ledger.',
-    subtext: 'Each page carries fragments of human thought.',
-    hint: 'Step close to any illuminated page and hold {KEY_HARVEST} until the light gathers.'
+    text: 'Collect three pages. Stand close and hold {KEY_HARVEST}.',
+    subtext: 'Your model will only ever know what you feed it.',
+    hint: 'I am hovering near the closest page. Walk to it and hold {KEY_HARVEST} for a moment.'
   },
-
   lens_inspect: {
-    text: 'Press {KEY_LENS} to inspect your findings through the Lens.',
-    subtext: 'One page is clean; the other is repeated boilerplate markup.',
-    hint: 'Hold {KEY_LENS} to reveal the quality score, repetition rate, and vocabulary distribution.'
+    text: 'Not every page is good. Press {KEY_LENS} to look through the Lens.',
+    subtext: 'It measures repetition, odd characters and unknown words in the page nearest you.',
+    hint: 'Press {KEY_LENS} near a page. Noisy pages tremble, and copies carry a ghost.'
   },
-
-  discard_bad_page: {
-    text: 'Notice the synthetic repetition in the boilerplate page. Discard it from your vault.',
-    subtext: 'Models absorb whatever they read—including noise.',
-    hint: 'Select the repetitive boilerplate shard and choose Discard to keep your ledger pristine.'
-  },
-
   tutorial_cache_sweep: {
-    text: 'A hidden cache rests ahead. Use the Sweep Net with a simple Lens filter to collect it cleanly.',
-    subtext: 'Sixty pages ready for gathering in a single breath.',
-    hint: 'Adjust the non-alphabetic slider to filter noise, then sweep the cache into your vault.'
+    text: 'A cache of sixty pages lies ahead. Stand in the middle and press {KEY_SWEEP}.',
+    subtext: 'The Sweep Net takes only pages that pass your Lens rule. Stand still while it works.',
+    hint: 'Follow my light to the ring of pages, stop walking, then press {KEY_SWEEP}.'
   },
-
+  discard_bad_page: {
+    text: 'Some junk always slips through. Open your vault with {KEY_VAULT} and discard one page.',
+    subtext: 'Look for scanning errors, adverts, or a page you have read before.',
+    hint: 'In the vault, press Discard on any page. You can always keep it again.'
+  },
   open_workbench: {
-    text: 'Your vault holds enough words. Open the Workbench with {KEY_WORKBENCH} to assemble the pipeline.',
-    subtext: 'Here, raw text transforms into living weights.',
-    hint: 'Press {KEY_WORKBENCH} or interact with any world terminal to enter the Workbench.'
+    text: 'You have enough words to build a mind. Open the Workbench with {KEY_WORKBENCH}.',
+    hint: 'Press {KEY_WORKBENCH} anywhere, or use the Forge in the clearing.'
   },
-
   connect_nodes: {
-    text: 'Six nodes form the architecture. Connect them in order from Dataset to Evaluator.',
-    subtext: 'Dataset, Cleaner, Tokenizer, Model, Trainer, and Evaluator.',
-    hint: 'Drag cables between the matching ports to complete the pipeline.'
+    text: 'Pages go in on the left, and a language model comes out on the right. Click any box to look inside.',
+    hint: 'Click one of the six boxes. Its settings open at the side.'
   },
-
   tokenizer_demo: {
-    text: 'Inspect the Tokenizer. Leading spaces attach to pieces, turning words into numbered IDs.',
-    subtext: 'Type any thought into the inspection box to watch it fragment into token IDs.',
-    hint: 'Click the Tokenizer node to view the Byte-Pair vocabulary split in real time.'
+    text: 'A model reads numbers, not letters. Click the Tokenizer to see your words become pieces.',
+    hint: 'The Tokenizer is the third box. Type in its sample field and watch the pieces change.'
   },
-
-  first_run_risky: {
-    text: 'Let us ignite the first training run. The initial setting is daring.',
-    subtext: 'Enter the Camp retreat and watch the fire kindle.',
-    hint: 'Click Start Training and take a seat by the campfire to observe the loss.'
+  first_run: {
+    text: 'Everything is ready. Start the training.',
+    subtext: 'It runs on this computer. Nothing leaves your browser.',
+    hint: 'Press Start Training at the top of the Workbench.'
   },
-
-  camp_mentors_note: {
-    text: 'The lantern flickered low as the learning rate (1e-4) made sluggish progress across the landscape.',
-    subtext: 'Read the Mentor’s Note on the board for the diagnosed remedy.',
-    hint: 'Open the Mentor’s Note finding: increase the learning rate to 0.003 for healthy descent.'
+  camp_watch: {
+    text: 'Rest by the fire. The number to watch is the loss: how surprised your model is by the next word.',
+    subtext: 'Lower means it is learning.',
+    hint: 'Give it a few seconds. The first drop comes quickly.'
   },
-
-  apply_fix_retrain: {
-    text: 'Apply the suggested learning rate (0.003) and reignite the run.',
-    subtext: 'Watch the loss descend swiftly as the scroll turns from random noise into frequent words.',
-    hint: 'Click Apply Fix or set the learning rate to 0.003, then restart the training run.'
+  model_ready: {
+    text: 'It began by guessing at random. Now it is finding which words belong together.',
+    hint: 'The run finishes by itself. The best version is kept for you.'
   },
-
   evaluator_inspection: {
-    text: 'Listen to what the fledgling model has learned. Prompt it with a short sentence.',
-    subtext: 'It learned which words are common, not how they fit together.',
-    hint: 'Generate samples to inspect its frequent-word soup before grammar forms.'
+    text: 'Your model is ready to speak. Open the Oracle with {KEY_ORACLE} and give it a first line.',
+    subtext: 'It continues text. It does not answer questions.',
+    hint: 'Press {KEY_ORACLE}, check that your own model is selected, then press Commune.'
   },
-
   reward_unlocked: {
-    text: 'Your model surpassed the unigram baseline (5.758): it learned common words.',
-    subtext: 'Region 1 holds the bigram gate—the true beginning of syntax and grammar.',
-    hint: 'Press {KEY_CODEX} anytime to study the Codex, or follow the beacon into Region 1.'
+    text: 'You chose the pages, cleaned them and trained a language model. It is yours.',
+    subtext: 'Press {KEY_CODEX} to read what happened inside it.',
+    hint: 'Press {KEY_CODEX} to open the Codex and continue.'
   },
-
-  mentor_checkpoint_safety: {
-    text: 'The mathematical currents can be treacherous. I have brought a tuned checkpoint for you.',
-    subtext: 'Accept this gift whenever you wish to proceed forward smoothly.',
-    hint: 'Click Claim Checkpoint to load Lumen’s verified model weights.'
-  },
-
   fen_beacon: {
-    text: 'A beacon flickers north toward the Fen. A mechanical Loom rests among the dark reeds.',
-    subtext: 'Follow the light column to discover count-based language modeling.',
-    hint: 'Head northwest toward the beacon coordinates [-180, -120] to find the Loom.'
+    text: 'But is it better than simple counting? Follow the green beacon north-west to the Loom.',
+    hint: 'The Loom stands in the Fen. Its beam of light is visible from far away.'
   },
-
   fen_harvest_150k: {
-    text: 'Collect at least 150,000 clean tokens using your Lens rules to feed the Loom.',
-    subtext: 'N-grams demand vast corpora: counts vanish without sufficient volume.',
-    hint: 'Sweep shards in the Fen while filtering out boilerplate and noise with the Lens.'
+    text: 'Small vaults make forgetful models. Gather 150,000 tokens.',
+    subtext: 'Sweep groups of pages, and keep the junk out.',
+    hint: 'Each page holds about a thousand tokens. The counter is at the top of the screen.'
   },
-
   loom_build_bigram: {
-    text: 'Weave your vault into a bigram model. Surpass the unigram baseline to master token pairs.',
-    subtext: 'Adjacent tokens form syntax, lowering cross-entropy loss well below unigram frequency tables.',
-    hint: 'Select Bigram (N=2) in the Loom and click Weave to evaluate on validation text.'
+    text: 'The Loom predicts by counting which word follows which. Weave a bigram from your vault.',
+    hint: 'Open the Loom with {KEY_LOOM}, choose N = 2 and press Weave.'
   },
-
   loom_unseen_context: {
-    text: 'Test the trigram on a novel sequence. Watch the thread fray when counts vanish.',
-    subtext: 'Discrete tables cannot bridge unseen combinations—they must fall back to lower orders.',
-    hint: 'Type an unusual three-word prompt into the Loom to observe backoff and thread fraying.'
+    text: 'Now weave three words deep and give it a phrase it has never seen. Watch the thread fray.',
+    subtext: 'Counting has nothing to say about what it never counted.',
+    hint: 'Choose N = 3 in the Loom and type three unusual words.'
   },
-
   workbench_train_scout: {
-    text: 'Where counts fray, neural vectors bridge. Train Scout for 1,500 steps to beat the bigram baseline from your vault.',
-    subtext: 'Validation checks every 125 steps, and the best checkpoint is saved automatically. Watch your vault’s live KN bigram gate and KN trigram bonus line on the Camp Slate.',
-    hint: 'Open the Workbench with {KEY_WORKBENCH} and train Scout to beat your vault’s KN bigram gate.'
+    text: 'A neural network can guess where counting cannot. Train again on your bigger vault and beat the bigram.',
+    subtext: 'The Camp slate shows the score to beat, computed from your own pages.',
+    hint: 'Open the Workbench with {KEY_WORKBENCH} and train for 1,500 steps. Cleaner pages help most.'
   },
-
-  workbench_scout_bonus: {
-    text: 'Extraordinary. Your Scout surpassed the trigram baseline—a feat rare even in the high archives.',
-    subtext: 'Continuous representations defeated discrete counts across both pairwise and triadic combinations.',
-    hint: 'Proceed to the Observatory to witness your model’s attention streams in full resonance.'
-  },
-
-  camp_training_tip: {
-    text: 'Rest by the fire at Camp. Train your model in peace while ambient night sounds drift by.',
-    subtext: 'The best checkpoint is preserved automatically whenever validation improves.',
-    hint: 'Press {KEY_CAMP} or visit Camp to train under the stars with live validation tracking.'
-  },
-
   fen_observatory_unlocked: {
-    text: 'The Fen Observatory stands open. Vault Tier II unlocked for deeper exploration.',
-    subtext: 'Observe attention heads routing information across continuous space.',
-    hint: 'Press {KEY_OBSERVATORY} or enter the Observatory to inspect the neural model.'
+    text: 'Your network beat the counting table built from the same pages.',
+    subtext: 'Press {KEY_OBSERVATORY} to see where it looks when it reads.',
+    hint: 'Press {KEY_OBSERVATORY} to open the Observatory with your own model.'
+  },
+  finished: {
+    text: 'The rest is yours to explore. More pages, cleaner pages, bigger models.',
+    subtext: 'Ask for a sealed Verdict when you believe your model is truly good.'
   }
 };
 

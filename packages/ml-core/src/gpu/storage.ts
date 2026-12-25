@@ -178,6 +178,12 @@ export class OpfsCheckpointStorage {
     return stepPath.join('/');
   }
 
+  /** Merges run-level results into the root manifest without touching any saved weights. */
+  public async updateRunManifest(runId: string, patch: Record<string, unknown>): Promise<void> {
+    const current = (await this.getRunManifest(runId)) ?? {};
+    await this.writeFile(['neuroarena_runs', runId], 'manifest.json', JSON.stringify({ ...current, ...patch }, null, 2));
+  }
+
   /**
    * Prunes old checkpoints keeping the last K plus the best step.
    */

@@ -107,8 +107,8 @@ export class EnvironmentManager {
     this.sunLight = sunLight;
     this.hemiLight = hemiLight;
 
-    // 1. Initialize Time of Day (starts at glorious golden hour 18.2)
-    this.timeOfDay = new TimeOfDayController(18.2, 24.0);
+    // 1. Initialize Time of Day 
+    this.timeOfDay = new TimeOfDayController();
 
     // 2. Initialize Sky & Atmosphere
     this.sky = new SkySystem();
@@ -118,7 +118,7 @@ export class EnvironmentManager {
     this.fog = new FogSystem(this.scene, this.camera);
 
     // 4. Initialize GPU Instanced Grass
-    this.grass = new GrassSystem({ maxBlades: QUALITY_TIER_TABLE.high.grassBlades }, initialTier);
+    this.grass = new GrassSystem(initialTier);
     this.scene.add(this.grass.group);
 
     // 5. Initialize Low-Poly Foliage & Rocks
@@ -126,7 +126,7 @@ export class EnvironmentManager {
     this.scene.add(this.foliage.group);
 
     // 6. Initialize Painterly Water Plane
-    this.water = new WaterSystem({ waterLevel: 7.5 });
+    this.water = new WaterSystem();
     this.scene.add(this.water.group);
 
     // 7. Initialize Atmosphere Particles (Pollen / Dust Motes / Spores)
@@ -151,16 +151,15 @@ export class EnvironmentManager {
     // 2. Update Dynamic Lighting
     if (this.features.sun) {
       this.sunLight.visible = true;
-      this.sunLight.color.copy(timeState.sunColor);
-      this.sunLight.intensity = timeState.sunIntensity;
+      this.sunLight.color.copy(timeState.keyColor);
+      this.sunLight.intensity = timeState.keyIntensity;
 
-      // Position sun light along celestial vector relative to player/camera
-      this.sunLight.position.set(
-        playerPos.x + timeState.sunDirection.x * 400.0,
-        playerPos.y + timeState.sunDirection.y * 400.0,
-        playerPos.z + timeState.sunDirection.z * 400.0
+      // Snap the shadow frustum to a coarse grid so shadow edges do not crawl while walking.
+      const snap = 8;
+      this.sunLight.target.position.set(
+        Math.round(playerPos.x / snap) * snap, Math.round(playerPos.y / snap) * snap, Math.round(playerPos.z / snap) * snap
       );
-      this.sunLight.target.position.copy(playerPos);
+      this.sunLight.position.copy(this.sunLight.target.position).addScaledVector(timeState.keyDirection, 260);
       this.sunLight.target.updateMatrixWorld();
     } else {
       this.sunLight.visible = false;
@@ -174,7 +173,7 @@ export class EnvironmentManager {
     if (this.features.sky) {
       this.sky.mesh.visible = true;
       this.sky.mesh.position.copy(this.camera.position);
-      this.sky.setCloudDensity(this.features.clouds ? 0.55 : 0.0);
+      this.sky.setCloudDensity(this.features.clouds ? 0.6 : 0.0);
       this.sky.update(timeState, elapsedTime);
     } else {
       this.sky.mesh.visible = false;
@@ -189,15 +188,7 @@ export class EnvironmentManager {
     if (this.features.grass) {
       this.grass.group.visible = true;
       this.grass.setWindStrength(this.windStrength);
-      // Influencer 0 = Player feet (radius ~2.2m)
-      this.grass.setInfluencer(0, playerPos.x, playerPos.y, playerPos.z, 2.2);
-      this.grass.update(
-        elapsedTime,
-        this.camera.position,
-        timeState.sunDirection,
-        timeState.sunColor,
-        timeState.ambientSkyColor
-      );
+      this.grass.update(elapsedTime, this.camera.position, playerPos, timeState);
     } else {
       this.grass.group.visible = false;
     }
@@ -207,7 +198,7 @@ export class EnvironmentManager {
       this.foliage.group.visible = true;
       this.foliage.setTreesVisible(this.features.trees);
       this.foliage.setRocksVisible(this.features.rocks);
-      this.foliage.update(elapsedTime);
+      this.foliage.update(this.camera.position);
     } else {
       this.foliage.group.visible = false;
     }
@@ -215,13 +206,7 @@ export class EnvironmentManager {
     // 7. Update Water Plane
     if (this.features.water) {
       this.water.group.visible = true;
-      this.water.update(
-        elapsedTime,
-        this.camera.position,
-        timeState.sunDirection,
-        timeState.sunColor,
-        timeState.ambientSkyColor
-      );
+      this.water.update(elapsedTime, timeState);
     } else {
       this.water.group.visible = false;
     }
@@ -234,7 +219,7 @@ export class EnvironmentManager {
     }
 
     // Dynamic Shadows
-    this.sunLight.castShadow = this.features.shadows;
+    this.sunLight.castShadow = this.features.shadows && QUALITY_TIER_TABLE[this.currentQuality].shadowQuality === 'cascaded';
 
     // Update Time of Day Color LUT Grading
     if (this.features.postProcessing) {
@@ -255,7 +240,6 @@ export class EnvironmentManager {
     this.grass.setQuality(tier);
     this.foliage.setQuality(tier);
     this.fog.setQuality(tier);
-    this.water.setQuality(tier);
     this.particles.setQuality(tier);
     this.postProcessing.setQuality(tier);
   }
@@ -293,7 +277,7 @@ export class EnvironmentManager {
 
     // Approximate VRAM footprint based on chunk textures, grass instance buffers & shadow maps
     const baseMemory = 180; // Textures & pipelines
-    const grassMem = (grassStats.bladeCount * 64) / (1024 * 1024);
+    const grassMem = ((grassStats.bladeCount / 5) * 32) / (1024 * 1024);
     const foliageMem = (foliageStats.totalObjects * 64) / (1024 * 1024);
     const shadowMem = this.currentQuality === 'high' ? 64 : 32;
     const estMemoryMB = Math.round(baseMemory + grassMem + foliageMem + shadowMem);

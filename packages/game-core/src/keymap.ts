@@ -178,5 +178,8 @@ export function formatLumenDialogue(template: string, isGamepad = false): string
     .replace(/\{KEY_VAULT\}/g, getKeyGlyph('vault', isGamepad))
     .replace(/\{KEY_WORKBENCH\}/g, getKeyGlyph('workbench', isGamepad))
     .replace(/\{KEY_CODEX\}/g, getKeyGlyph('codex', isGamepad))
+    .replace(/\{KEY_ORACLE\}/g, getKeyGlyph('oracle', isGamepad))
+    .replace(/\{KEY_LOOM\}/g, getKeyGlyph('loom', isGamepad))
+    .replace(/\{KEY_OBSERVATORY\}/g, getKeyGlyph('observatory', isGamepad))
     .replace(/\{KEY_CAMP_EXIT\}/g, getKeyGlyph('camp_exit', isGamepad));
 }

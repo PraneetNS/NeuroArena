@@ -158,7 +158,7 @@ export class LossLantern {
     this.group.add(this.flameCoreMesh);
 
     // 5. Point light emitted from flame (Accent Amber)
-    this.lanternLight = new THREE.PointLight(0xE8A33D, 1.8, 5.0, 2.0);
+    this.lanternLight = new THREE.PointLight(0xE8A33D, 12, 6.0, 2.0);
     this.lanternLight.position.y = 0.24;
     this.group.add(this.lanternLight);
   }

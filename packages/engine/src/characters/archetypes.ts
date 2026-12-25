@@ -10,7 +10,8 @@ import {
   BIOME_PALETTES,
   ML_COLOR_LANGUAGE,
   createCharacterOutlineMaterial,
-  createLuminousCharacterMaterial
+  createLuminousCharacterMaterial,
+  RampLightingUniforms
 } from '../art/palettes.js';
 import {
   CHARACTER_TIER_BUDGETS,
@@ -23,6 +24,7 @@ import {
 import { CharacterGenerator, GeneratedCharacter } from './characterGenerator.js';
 import { CharacterAnimator } from './characterAnimator.js';
 import { GradientCompanion } from './gradientCompanion.js';
+import type { TimeOfDayState } from '../environment/timeOfDay.js';
 
 export type NpcArchetypeId = 'archivist' | 'weaver' | 'cartographer' | 'auditor';
 
@@ -31,12 +33,13 @@ export interface NpcPlacement {
   descriptor: CharacterDescriptor;
   homePos: [number, number, number];
   idleAnim: CharacterAnimState;
-  lumenDialogueKey: string;
+  /** Spoken in order, one per conversation, then from the top again. */
+  lines: string[];
 }
 
 /**
  * Four distinct NPC archetypes placed at their narrative homes.
- * Uses existing Lumen dialogue keys (zero new dialogue scripts needed).
+ * Each explains the part of machine learning its home is about.
  */
 export const NPC_ARCHETYPES: NpcPlacement[] = [
   {
@@ -50,16 +53,20 @@ export const NPC_ARCHETYPES: NpcPlacement[] = [
       proportions: { headScale: 1.0, bodyWidth: 1.05, bodyHeight: 1.0 },
       accessory: 'scroll_pack',
       palette: {
-        primary: '#3B4256',
+        primary: '#5E6C93',
         secondary: '#CBD5E1',
-        dark: '#1E2430',
+        dark: '#4A4152',
         accent: BIOME_PALETTES.weathered_archive.accent,
         glow: ML_COLOR_LANGUAGE.data.hex
       }
     },
     homePos: [-6, 0, 12],
     idleAnim: 'curious',
-    lumenDialogueKey: 'discard_bad_page'
+    lines: [
+      'Every page out there was written by someone. Most are Shakespeare. Some were scanned badly, some are adverts, and some are copies of copies.',
+      'A model has no taste. Give it ten copies of one speech and it will think that speech is the world.',
+      'If the Lens shows a low dictionary score, the scanner misread the page. Your model would learn the misreadings too.'
+    ]
   },
   {
     archetype: 'weaver',
@@ -72,16 +79,20 @@ export const NPC_ARCHETYPES: NpcPlacement[] = [
       proportions: { headScale: 1.04, bodyWidth: 0.96, bodyHeight: 1.02 },
       accessory: 'weave_shawl',
       palette: {
-        primary: '#2F4842',
+        primary: '#4F8572',
         secondary: '#B7CEC5',
-        dark: '#182624',
+        dark: '#3F4F45',
         accent: BIOME_PALETTES.the_fen.accent,
         glow: ML_COLOR_LANGUAGE.attention.hex
       }
     },
     homePos: [38, 0, 32],
     idleAnim: 'gather',
-    lumenDialogueKey: 'loom_bigram_beaten'
+    lines: [
+      'My Loom counts. After "good" comes "my", four hundred times. After "my" comes "lord". That is all it knows, and it gets surprisingly far.',
+      'Ask it for a phrase it never counted and the thread snaps. Your network can still guess, because it learned what words are like.',
+      'You will find the Loom north-west of here, in the Fen. Look for the green light.'
+    ]
   },
   {
     archetype: 'cartographer',
@@ -94,16 +105,20 @@ export const NPC_ARCHETYPES: NpcPlacement[] = [
       proportions: { headScale: 0.98, bodyWidth: 1.0, bodyHeight: 1.06 },
       accessory: 'compass_hat',
       palette: {
-        primary: '#2C5E6F',
+        primary: '#3E8CA6',
         secondary: '#E6DEC8',
-        dark: '#18323D',
+        dark: '#3C5560',
         accent: BIOME_PALETTES.billboard_flats.accent,
         glow: ML_COLOR_LANGUAGE.validated.hex
       }
     },
     homePos: [176, 0, -118],
     idleAnim: 'idle',
-    lumenDialogueKey: 'arrival'
+    lines: [
+      'Six regions, six kinds of trouble. The Meadow is clean. The Archive is full of scanning errors. Echo Hollow repeats itself.',
+      'Billboard Flats is thick with adverts, and the Foreign Shore washes up novels that do not belong with plays.',
+      'Press N for the map. Cleaner regions make better first models.'
+    ]
   },
   {
     archetype: 'auditor',
@@ -116,16 +131,20 @@ export const NPC_ARCHETYPES: NpcPlacement[] = [
       proportions: { headScale: 0.96, bodyWidth: 1.08, bodyHeight: 1.04 },
       accessory: 'audit_badge',
       palette: {
-        primary: '#2F2638',
+        primary: '#6A4C82',
         secondary: '#C9B8D4',
-        dark: '#17111C',
+        dark: '#433350',
         accent: ML_COLOR_LANGUAGE.leakage.hex,
         glow: ML_COLOR_LANGUAGE.leakage.hex
       }
     },
     homePos: [6, 0, -56],
     idleAnim: 'curious',
-    lumenDialogueKey: 'workbench_train_scout'
+    lines: [
+      'I judge models on plays nobody trained on. If a test page slips into your vault, your score looks wonderful and means nothing.',
+      'There is a tempting cache deep in the Fen. Every page in it is clean. Ask yourself why somebody left it there.',
+      'When you trust your model, request a Verdict. You get few of them, so do not guess.'
+    ]
   }
 ];
 
@@ -172,43 +191,43 @@ export const WILDLIFE_CAP_BY_TIER: Record<QualityTier, { moths: number; voles: n
 
 /**
  * Player customizer data model: 6 palettes & 8 accessories with unlock hooks.
- * (No customizer UI yet — exposed via debug selector & typed registry.)
+ * Chosen under Settings in Lumen's panel; the suit takes the palette's accent colour.
  */
 export const PLAYER_PALETTES: Record<PlayerPaletteId, { id: PlayerPaletteId; label: string; palette: CharacterPalette; unlockHint: string }> = {
   scholar_teal: {
     id: 'scholar_teal',
-    label: 'Scholar Teal',
-    unlockHint: 'Default',
+    label: 'Scholar Blue',
+    unlockHint: 'Yours from the start',
     palette: { primary: '#2F4858', secondary: '#DDE6ED', dark: '#18222C', accent: '#4FB3A9', glow: ML_COLOR_LANGUAGE.data.hex }
   },
   ridge_amber: {
     id: 'ridge_amber',
     label: 'Ridge Amber',
-    unlockHint: 'Reach Ridge Sunrise',
+    unlockHint: 'Finish your first sweep',
     palette: { primary: '#5C3A21', secondary: '#EED6B5', dark: '#2A190E', accent: '#E8A33D', glow: ML_COLOR_LANGUAGE.loss.hex }
   },
   hollow_violet: {
     id: 'hollow_violet',
     label: 'Hollow Violet',
-    unlockHint: 'Unlock Attention Codex',
+    unlockHint: 'Look inside a model in the Observatory',
     palette: { primary: '#312A54', secondary: '#D5CFEA', dark: '#1A1530', accent: '#A78BFA', glow: ML_COLOR_LANGUAGE.attention.hex }
   },
   fen_sage: {
     id: 'fen_sage',
     label: 'Fen Sage',
-    unlockHint: 'Beat KN Bigram Gate',
+    unlockHint: 'Train a model that beats counting',
     palette: { primary: '#2D4A3E', secondary: '#CFE0D5', dark: '#16261F', accent: '#6BBF7A', glow: ML_COLOR_LANGUAGE.validated.hex }
   },
   shore_coral: {
     id: 'shore_coral',
     label: 'Shore Coral',
-    unlockHint: 'Complete Leak Quest',
+    unlockHint: 'Expose the leaked pages',
     palette: { primary: '#4A243B', secondary: '#ECCAD8', dark: '#24101D', accent: '#E11D74', glow: ML_COLOR_LANGUAGE.leakage.hex }
   },
   verdict_gold: {
     id: 'verdict_gold',
     label: 'Verdict Gold',
-    unlockHint: 'Claim a Sealed Verdict',
+    unlockHint: 'Request a sealed Verdict',
     palette: { primary: '#3E3828', secondary: '#F5E8C8', dark: '#1F1B12', accent: '#FFF0C2', glow: ML_COLOR_LANGUAGE.checkpoint.hex }
   }
 };
@@ -310,6 +329,25 @@ export class WorldCharacterManager {
     }
   }
 
+  /** Matches character shading to the current sun or moon. */
+  public setLighting(state: TimeOfDayState): void {
+    const u = this.sharedMaterial.userData.rampUniforms as RampLightingUniforms;
+    u.uSunDir.value.copy(state.keyDirection);
+    u.uSunColor.value.copy(state.keyColor).multiplyScalar(state.keyIntensity / Math.PI);
+    u.uAmbientColor.value.copy(state.ambientSkyColor).multiplyScalar(state.ambientIntensity / Math.PI);
+  }
+
+  /** The character within speaking distance, if any. */
+  public nearestNpc(position: THREE.Vector3, reach = 3.4): NpcPlacement | null {
+    let best: NpcPlacement | null = null;
+    let bestSq = reach * reach;
+    for (const { placement, char } of this.npcs) {
+      const dSq = char.group.position.distanceToSquared(position);
+      if (dSq < bestSq) [best, bestSq] = [placement, dSq];
+    }
+    return best;
+  }
+
   public setQualityTier(tier: QualityTier): void {
     this.tier = tier;
     const caps = WILDLIFE_CAP_BY_TIER[tier];
@@ -349,7 +387,9 @@ export class WorldCharacterManager {
       if (visible && dSq <= animDistSq && animatedCount < budget.maxAnimatedInView) {
         const pdx = playerPos.x - npc.char.group.position.x;
         const pdz = playerPos.z - npc.char.group.position.z;
-        const lookYaw = Math.atan2(pdx, pdz) - npc.char.group.rotation.y;
+        const toPlayer = Math.atan2(pdx, pdz) - npc.char.group.rotation.y;
+        const lookYaw = Math.atan2(Math.sin(toPlayer), Math.cos(toPlayer));
+        if (pdx * pdx + pdz * pdz < 64) npc.char.group.rotation.y += lookYaw * Math.min(1, dt * 3);
         npc.animator.update(dt, 0, Math.max(-0.8, Math.min(0.8, lookYaw)), 0, 1);
         animatedCount++;
       }
@@ -363,8 +403,8 @@ export class WorldCharacterManager {
       const cz = this.mothCenters[i * 3 + 2];
       const ang = this.t * (0.9 + (i % 3) * 0.2) + i;
       this.dummy.position.set(cx + Math.cos(ang) * 1.8, cy + Math.sin(ang * 2.1) * 0.45, cz + Math.sin(ang) * 1.8);
-      this.dummy.rotation.set(0, -ang, Math.sin(this.t * 14 + i) * 0.35);
-      this.dummy.scale.setScalar(1.0);
+      this.dummy.rotation.set(0.25, -ang, Math.sin(this.t * 14 + i) * 0.5);
+      this.dummy.scale.set(0.32 + Math.abs(Math.sin(this.t * 14 + i)) * 0.12, 0.4, 0.4);
       this.dummy.updateMatrix();
       this.mothMesh.setMatrixAt(i, this.dummy.matrix);
     }

@@ -12,7 +12,6 @@ export class OracleStone {
 
   private floatingCrystal: THREE.Mesh;
   private runicRings: THREE.Mesh[] = [];
-  private pulseLight: THREE.PointLight;
   private animTimer = 0;
 
   // Orbiting Runic Spark Motes
@@ -38,7 +37,7 @@ export class OracleStone {
 
     // 1. Foundation Plinth (dark ancient stone)
     const plinthMat = new THREE.MeshStandardMaterial({
-      color: 0x151a21,
+      color: 0x8f8a80,
       roughness: 0.85,
       metalness: 0.2
     });
@@ -51,9 +50,9 @@ export class OracleStone {
 
     // 2. Tapered Basalt Monolith Pillar
     const monolithMat = new THREE.MeshStandardMaterial({
-      color: 0x1a222d,
+      color: 0x6f7788,
       roughness: 0.7,
-      metalness: 0.4
+      metalness: 0
     });
     const monolithGeo = new THREE.CylinderGeometry(0.42, 0.82, 3.2, 6);
     const monolith = new THREE.Mesh(monolithGeo, monolithMat);
@@ -97,10 +96,6 @@ export class OracleStone {
     this.floatingCrystal.castShadow = true;
     this.group.add(this.floatingCrystal);
 
-    // 5. Pulsing Oracle Point Light
-    this.pulseLight = new THREE.PointLight(runeColorHex, 2.2, 8.5, 1.8);
-    this.pulseLight.position.set(0, 4.1, 0);
-    this.group.add(this.pulseLight);
 
     // 6. Orbiting Runic Spark Motes
     const sparkGeo = new THREE.BufferGeometry();
@@ -244,9 +239,6 @@ export class OracleStone {
     }
 
     // Light pulse intensified by player proximity
-    const basePulse = 1.6 + Math.sin(this.animTimer * 2.5) * 0.6;
-    this.pulseLight.intensity = basePulse + proximityFactor * 2.2;
-    this.pulseLight.distance = 8.5 + proximityFactor * 3.5;
 
     // 7. Update Orbiting / Bursting Spark Motes
     const sparkPosAttr = this.sparkPoints.geometry.attributes.position as THREE.BufferAttribute;

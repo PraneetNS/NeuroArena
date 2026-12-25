@@ -1,99 +1,63 @@
 /**
- * Interactive 3D World Terminals & NPC Stations in the NeuroArena.
+ * Interactive stations in the arrival clearing: a carved plinth with a floating, slowly
+ * turning crystal and two orbit rings in the station's colour.
  */
-
 import * as THREE from 'three/webgpu';
 
-export type TerminalType = 'forge' | 'curator' | 'archivist' | 'nexus';
+export type TerminalType = 'forge' | 'vault' | 'archivist';
 
 export class WorldTerminal {
-  public type: TerminalType;
-  public title: string;
-  public description: string;
-  public group: THREE.Group;
-  public interactionDistance = 3.5;
+  public readonly group = new THREE.Group();
+  public interactionDistance = 3.6;
   public isPlayerNearby = false;
 
-  private rings: THREE.Mesh[] = [];
-  private beaconLight: THREE.PointLight;
+  private readonly rings: THREE.Mesh[] = [];
+  private readonly crystal: THREE.Mesh;
+  private readonly glow: THREE.MeshStandardMaterial;
 
   constructor(
-    type: TerminalType,
-    title: string,
-    description: string,
+    public readonly type: TerminalType,
+    public readonly title: string,
+    public readonly description: string,
     position: THREE.Vector3,
-    colorHex = 0x00f3ff
+    colorHex: number
   ) {
-    this.type = type;
-    this.title = title;
-    this.description = description;
-    this.group = new THREE.Group();
+    this.group.name = `terminal-${type}`;
     this.group.position.copy(position);
 
-    // Base pedestal
-    const baseGeo = new THREE.CylinderGeometry(1.2, 1.6, 0.6, 8);
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: 0x111827,
-      metalness: 0.9,
-      roughness: 0.3
-    });
-    const base = new THREE.Mesh(baseGeo, baseMat);
-    base.position.y = 0.3;
-    this.group.add(base);
+    const stone = new THREE.MeshLambertMaterial({ color: 0xc9c2b2, flatShading: true });
+    const trim = new THREE.MeshLambertMaterial({ color: 0x8d8579, flatShading: true });
+    this.glow = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.9, roughness: 0.35, flatShading: true });
+    const add = (geometry: THREE.BufferGeometry, material: THREE.Material, y: number): THREE.Mesh => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.y = y;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+      return mesh;
+    };
+    add(new THREE.CylinderGeometry(1.45, 1.7, 0.3, 8), trim, 0.1);
+    add(new THREE.CylinderGeometry(0.62, 0.95, 0.95, 8), stone, 0.7);
+    add(new THREE.CylinderGeometry(0.86, 0.66, 0.2, 8), trim, 1.27);
+    this.crystal = add(new THREE.OctahedronGeometry(0.42, 0), this.glow, 2.25);
+    this.crystal.scale.y = 1.45;
 
-    // Floating Holographic Core
-    const coreGeo = new THREE.DodecahedronGeometry(0.6);
-    const coreMat = new THREE.MeshStandardMaterial({
-      color: colorHex,
-      emissive: colorHex,
-      emissiveIntensity: 0.8,
-      roughness: 0.1,
-      metalness: 0.9,
-      wireframe: true
-    });
-    const core = new THREE.Mesh(coreGeo, coreMat);
-    core.position.y = 1.8;
-    this.group.add(core);
-
-    // Rotating holographic rings
-    for (let r = 0; r < 2; r++) {
-      const ringGeo = new THREE.TorusGeometry(0.9 + r * 0.3, 0.03, 8, 24);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.7
-      });
-      const ring = new THREE.Mesh(ringGeo, ringMat);
-      ring.position.y = 1.8;
+    const ringMaterial = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.75 });
+    for (let i = 0; i < 2; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72 + i * 0.2, 0.02, 6, 32), ringMaterial);
+      ring.position.y = 2.25;
       this.rings.push(ring);
       this.group.add(ring);
     }
-
-    // Beacon Light
-    this.beaconLight = new THREE.PointLight(colorHex, 2.5, 12);
-    this.beaconLight.position.y = 2.0;
-    this.group.add(this.beaconLight);
   }
 
+  /** Returns whether the player is close enough to interact. */
   public update(time: number, playerPos: THREE.Vector3): boolean {
-    // Animate rings
-    this.rings.forEach((ring, idx) => {
-      ring.rotation.x = Math.sin(time + idx) * 0.5;
-      ring.rotation.y += idx === 0 ? 0.02 : -0.015;
-      ring.rotation.z += 0.01;
-    });
-
-    // Check distance
-    const dist = this.group.position.distanceTo(playerPos);
-    this.isPlayerNearby = dist <= this.interactionDistance;
-
-    // Pulse light when player is nearby
-    if (this.isPlayerNearby) {
-      this.beaconLight.intensity = 3.5 + Math.sin(time * 6) * 1.0;
-    } else {
-      this.beaconLight.intensity = 2.0;
-    }
-
+    this.isPlayerNearby = this.group.position.distanceTo(playerPos) <= this.interactionDistance;
+    this.crystal.rotation.y = time * 0.7;
+    this.crystal.position.y = 2.25 + Math.sin(time * 1.6) * 0.09;
+    this.rings.forEach((ring, i) => ring.rotation.set(Math.PI / 2 + Math.sin(time * 0.7 + i) * 0.45, 0, time * (i ? -0.5 : 0.7)));
+    this.glow.emissiveIntensity = this.isPlayerNearby ? 1.7 + Math.sin(time * 5) * 0.4 : 0.9;
     return this.isPlayerNearby;
   }
 }

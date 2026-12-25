@@ -1,0 +1,26 @@
+/**
+ * Everything the game can tell the tutorial. The game and the tests both build events here, so a
+ * step can never wait for a payload nobody sends.
+ */
+import type { TutorialEvent } from './types.js';
+
+export const tutorialEvents = {
+  moved: (): TutorialEvent => ({ type: 'player_moved' }),
+  harvested: (keptPages: number, tokens: number): TutorialEvent => ({ type: 'shard_harvested', payload: { keptPages, tokens } }),
+  lensUsed: (): TutorialEvent => ({ type: 'lens_scanned' }),
+  discarded: (): TutorialEvent => ({ type: 'shard_discarded' }),
+  swept: (pages: number, tokens: number): TutorialEvent => ({ type: 'cache_swept', payload: { pages, tokens } }),
+  workbenchOpened: (): TutorialEvent => ({ type: 'workbench_opened' }),
+  nodeInspected: (kind: string): TutorialEvent => ({ type: 'node_inspected', payload: { kind } }),
+  trainingStarted: (): TutorialEvent => ({ type: 'training_started' }),
+  lossImproved: (step: number): TutorialEvent => ({ type: 'loss_improved', payload: { step } }),
+  troubleSeen: (findingId: string): TutorialEvent => ({ type: 'divergence_observed', payload: { findingId } }),
+  modelTrained: (bestValLoss: number, bigramLoss: number, tokens: number): TutorialEvent => ({ type: 'model_trained', payload: { bestValLoss, bigramLoss, tokens } }),
+  modelPrompted: (): TutorialEvent => ({ type: 'model_prompted' }),
+  codexOpened: (): TutorialEvent => ({ type: 'codex_opened' }),
+  fenReached: (): TutorialEvent => ({ type: 'fen_arrived' }),
+  loomOpened: (): TutorialEvent => ({ type: 'loom_opened' }),
+  bigramWoven: (loss: number, unigramLoss: number): TutorialEvent => ({ type: 'loom_bigram_beaten', payload: { loss, unigramLoss } }),
+  contextFrayed: (): TutorialEvent => ({ type: 'loom_context_frayed' }),
+  observatoryEntered: (): TutorialEvent => ({ type: 'observatory_entered' })
+};

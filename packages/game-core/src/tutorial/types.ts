@@ -11,9 +11,9 @@ export type TutorialStepId =
   | 'open_workbench'
   | 'connect_nodes'
   | 'tokenizer_demo'
-  | 'first_run_risky'
-  | 'camp_mentors_note'
-  | 'apply_fix_retrain'
+  | 'first_run'
+  | 'camp_watch'
+  | 'model_ready'
   | 'evaluator_inspection'
   | 'reward_unlocked'
   | 'fen_beacon'
@@ -25,14 +25,8 @@ export type TutorialStepId =
 
 export type TutorialSectionId = 'harvest' | 'cleaning' | 'workbench' | 'training' | 'evaluation' | 'loom';
 
-export type HighlightTargetType = 'world' | 'ui' | 'node';
-
-export interface HighlightTarget {
-  type: HighlightTargetType;
-  id: string; // DOM element ID or Node ID or Shard ID
-  position?: [number, number, number]; // 3D world coordinate for Lumen pointing
-  label?: string;
-}
+/** Where Lumen points while a step is active; the game resolves it to a live world position. */
+export type TutorialTarget = 'nearest-page' | 'starter-cache' | 'oracle' | 'loom';
 
 export type TutorialEventType =
   | 'player_moved'
@@ -41,52 +35,40 @@ export type TutorialEventType =
   | 'shard_discarded'
   | 'cache_swept'
   | 'workbench_opened'
-  | 'nodes_connected'
-  | 'tokenizer_inspected'
+  | 'node_inspected'
   | 'training_started'
-  | 'slow_progress_observed'
+  | 'loss_improved'
   | 'divergence_observed'
-  | 'fix_applied'
   | 'model_trained'
   | 'model_prompted'
   | 'codex_opened'
-  | 'oracle_communed'
-  | 'mentor_checkpoint_claimed'
   | 'fen_arrived'
   | 'loom_opened'
   | 'loom_bigram_beaten'
   | 'loom_context_frayed'
-  | 'scout_bigram_beaten'
-  | 'scout_trigram_beaten'
   | 'observatory_entered';
 
 export interface TutorialEvent {
   type: TutorialEventType;
-  payload?: any;
-  timestamp?: number;
+  payload?: Record<string, any>;
 }
 
 export interface TutorialStepDef {
   id: TutorialStepId;
   section: TutorialSectionId;
   title: string;
-  mentorLineKey: string;
-  hintLineKey?: string;
-  highlightTarget?: HighlightTarget;
-  completionTrigger: TutorialEventType;
-  validateCompletion?: (event: TutorialEvent, state: TutorialState) => boolean;
-  fallbackTrigger?: (state: TutorialState) => void;
-  expectedDurationSec: number;
+  target?: TutorialTarget;
+  completeOn: TutorialEventType | TutorialEventType[];
+  /** Extra condition on the event's payload. */
+  when?: (payload: Record<string, any>) => boolean;
+  /** Must be reached and read; doing it earlier does not count. */
+  celebrate?: boolean;
 }
 
 export interface TutorialProgress {
   currentStepId: TutorialStepId;
   completedStepIds: TutorialStepId[];
-  skippedSections: TutorialSectionId[];
-  failedRunsCount: number;
-  mentorCheckpointOffered: boolean;
-  mentorCheckpointClaimed: boolean;
-  lastUpdated: number;
+  finished: boolean;
 }
 
 export interface StepTelemetryEntry {
@@ -126,10 +108,10 @@ export interface TutorialState {
   activeMentorText: string;
   activeHintText?: string;
   isHintActive: boolean;
-  activeHighlight?: HighlightTarget;
   activeSubtitles: string;
   lumenMood: 'calm' | 'guiding' | 'alert' | 'success';
-  lumenTargetPos?: [number, number, number];
+  target?: TutorialTarget;
+  totalSteps: number;
   isReplaying: boolean;
 }
 

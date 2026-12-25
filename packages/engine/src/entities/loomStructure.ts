@@ -20,7 +20,6 @@ export class LoomStructure {
   private threadsGroup: THREE.Group;
   private beads: THREE.Mesh[] = [];
   private beaconMesh: THREE.Mesh;
-  private pulseLight: THREE.PointLight;
   private animTimer = 0;
 
   // Floating interaction billboard
@@ -32,7 +31,7 @@ export class LoomStructure {
 
     // 1. Timber Base Plinth (Dark Bogwood / Silt palette)
     const timberMat = new THREE.MeshStandardMaterial({
-      color: 0x221d18,
+      color: 0x7a604a,
       roughness: 0.88,
       metalness: 0.1
     });
@@ -77,7 +76,7 @@ export class LoomStructure {
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xc8963e,
       roughness: 0.35,
-      metalness: 0.85,
+      metalness: 0.15,
       emissive: 0x4a3410,
       emissiveIntensity: 0.2
     });
@@ -156,9 +155,6 @@ export class LoomStructure {
     this.group.add(this.beaconMesh);
 
     // 6. Dynamic Point Light
-    this.pulseLight = new THREE.PointLight(0x10b981, 2.5, 18, 1.2);
-    this.pulseLight.position.set(0, 2.4, 0);
-    this.group.add(this.pulseLight);
 
     // 7. Interactive Billboard
     this.createBillboard();
@@ -216,7 +212,6 @@ export class LoomStructure {
   public setLodDetail(isClose: boolean): void {
     this.threadsGroup.visible = isClose;
     for (const gear of this.gears) gear.visible = isClose;
-    this.pulseLight.visible = isClose;
   }
 
   public update(delta: number): void {
@@ -238,6 +233,5 @@ export class LoomStructure {
     // Beacon pulse and light breathing
     const pulse = 0.85 + Math.sin(this.animTimer * 2.0) * 0.15;
     this.beaconMesh.scale.set(pulse, 1, pulse);
-    this.pulseLight.intensity = 2.0 + Math.sin(this.animTimer * 3.0) * 0.8;
   }
 }
