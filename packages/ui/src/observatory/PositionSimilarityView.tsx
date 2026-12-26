@@ -71,13 +71,13 @@ export const PositionSimilarityView: React.FC<PositionSimilarityViewProps> = ({
     for (let i = 0; i < T; i++) {
       for (let j = 0; j < T; j++) {
         const sim = similarityMatrix[i * T + j]; // typically in [-1, 1]
-        // Normalize: 0 = minimum/blue, 1 = maximum/amber/teal
+        // Normalize: 0 = minimum/blue, 1 = maximum/purple
         const normSim = Math.max(0, Math.min(1, (sim + 0.2) / 1.2));
 
-        // Color ramp from deep navy to bright signal teal
-        const r = Math.round(14 + normSim * (79 - 14));
-        const g = Math.round(17 + normSim * (179 - 17));
-        const b = Math.round(22 + normSim * (169 - 22));
+        // Color ramp from deep navy to the purple of weights
+        const r = Math.round(14 + normSim * (167 - 14));
+        const g = Math.round(17 + normSim * (139 - 17));
+        const b = Math.round(22 + normSim * (250 - 22));
 
         ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
         ctx.fillRect(j * cellSize, i * cellSize, cellSize, cellSize);
@@ -150,7 +150,7 @@ export const PositionSimilarityView: React.FC<PositionSimilarityViewProps> = ({
               width: '80px',
               height: '8px',
               borderRadius: 'var(--na-radius-sm)',
-              background: 'linear-gradient(to right, rgb(14, 17, 22), rgb(79, 179, 169))',
+              background: 'linear-gradient(to right, rgb(14, 17, 22), rgb(167, 139, 250))',
               border: '1px solid var(--na-line)'
             }}
           />
@@ -185,8 +185,8 @@ export const PositionSimilarityView: React.FC<PositionSimilarityViewProps> = ({
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
             style={{
-              width: '512px',
-              height: '512px',
+              height: 'min(512px, calc(100vh - 290px))',
+              aspectRatio: '1',
               display: 'block',
               cursor: 'crosshair'
             }}

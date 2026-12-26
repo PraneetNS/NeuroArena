@@ -2,7 +2,7 @@
 
 **Walk an open world made of words. Collect its pages, throw out the junk, and train a language model that is entirely your own.**
 
-Everything runs in the browser: the 3D world, the training and the finished model. There is no server and no account.
+Everything runs in the browser: the 3D world, the training and the finished model. It needs no server and no account; an optional online service keeps saves and rankings.
 
 ![The clearing where the game begins](docs/screenshots/play/arrival.jpg)
 
@@ -48,6 +48,10 @@ Three small places grow text as crystals, each in its own language: verse in the
 
 A model only learns the language it is fed. In a measured test, a small model trained on plays needed 4.6 bits per character to read unseen Python; with a dozen Python crystals added it needed 2.2.
 
+### The Refinery: garbage in, garbage out
+
+Three in every eight crystals are faulty: noise from a bad copy, a worn copy of another crystal, or poison, the same planted sentence over and over. At the Refinery west of the clearing (`C`) you read them raw and build regex filters and a deduplicator. Matches are highlighted as you type, an assay shows what is still dirty and what lost good text, and every run can be undone. Each mine has its own faults, so one filter does not fit all. A pattern that never finishes is stopped without freezing the game.
+
 ### The Tokenizer Forge
 
 East of the clearing, melt your pages into a tokenizer of your own: 320 to 2,048 pieces, learned from your pages by byte-pair encoding. More pieces make every text shorter, so each strike in the mines costs less stamina, but they weigh down your pack and you run slower. Ingots from the mines upgrade the BPE Anvil so it can hold more pieces, and the Workbench can train with what you forged.
@@ -79,11 +83,32 @@ No accounts and no server: everything travels in a link or a file.
 
 Links work for other people only once the game is online, not while it runs on your own computer. Scores are not proof of anything: a link can be edited by whoever sends it.
 
-### Six art styles
+### What you see is what the model does
 
-Press `T` to redraw the same world. Every style works on every quality level.
+One colour language runs through the whole game: cyan is tokens and actions, purple is weights, emerald is low loss. Every token id has its own colour, the same in the world, your backpack and every panel.
 
-![Diorama, Watercolour, Comic, Sketchbook, Pixel and Synapse](docs/screenshots/play/styles.jpg)
+- **Collecting** breaks a page into its real tokens, which fly into your backpack.
+- **The Workbench** shows the inside of your model as a graph, from embedding through attention and feed-forward to output, with every weight counted. Pulses speed up with the learning rate and the training speed.
+- **The Camp** rolls an orb downhill at the height of your real loss. In the Lab you can roll it yourself, get stuck in a shallow valley, and measure the valley your own model found.
+- **The Oracle** draws beams from each new word to the words it looked at, as thick as the attention is strong.
+- **Bit**, a small robot, reacts to all of it: it overheats when the learning rate is too high and celebrates when the loss on unseen text falls.
+
+| A page breaks into tokens | Inside your model | Rolling downhill |
+| :---: | :---: | :---: |
+| ![Token blocks above the player](docs/screenshots/play/harvest.jpg) | ![The pipeline graph in the Workbench](docs/screenshots/play/pipeline.png) | ![The loss landscape in the Lab](docs/screenshots/play/landscape.jpg) |
+
+### Companions that learn from you
+
+- **Talk to Bit** (`U`), and to the four figures in the world. After you agree to a download of about 300 MB, a small language model (SmolLM2) answers on your own computer: on the graphics card, or with WebAssembly on the processor. It is handed the facts and memories that fit your question, and shows the guide's own words when they answer it, because a model this small makes mistakes.
+- **Bit learns your habits.** A policy network with about 1,100 weights learns what you tend to do next, and suggests it once it guesses better than chance.
+- **Teach the Elder your pages** at the Oracle. Its weights stay frozen; a LoRA adapter beside them learns your text in about 4 seconds on a laptop graphics card, and shows what the lesson cost on Shakespeare.
+- **Share the world**, if you want to: see others walk by and play the guessing game against them live.
+
+### Seven art styles
+
+The game starts in Neon Blueprint. Press `T` to redraw the same world in another style. Every style works on every quality level.
+
+![Neon Blueprint, Watercolour, Comic, Sketchbook, Pixel and Synapse](docs/screenshots/play/styles.jpg)
 
 ### What to expect from your model
 
@@ -101,6 +126,8 @@ These are tiny models, about 450,000 weights, trained on what one person can pic
 | `N` | Map | `J` | Codex |
 | `T` | Next art style | `K` | Lab |
 | `X` | X-Ray Goggles (at the Sentence Door) | `Space` | Vent the rig (while training) |
+| `C` | Refinery | `I` | Rankings (online) |
+| `U` | Talk to Bit | | |
 | `M` | Sound | `H` | All controls |
 
 ## Run it
@@ -114,36 +141,44 @@ pnpm dev:game        # http://localhost:3000
 
 | Command | What it does |
 | --- | --- |
+| `pnpm dev:server` | Starts the optional online service with a built-in database; the development game finds it by itself |
 | `pnpm test` | Unit tests: terrain, light, tutorial, models, training, the Loom, the Lab, challenge links, the mines, the Forge, the Reactor (about 6 seconds) |
 | `pnpm build` | Type-checks and builds the production site into `apps/game/dist` |
 | `pnpm test:e2e` | Plays the production build from an empty profile to a trained model with real mouse and keyboard input (needs Chrome and a build; `--cpu` trains on the processor) |
 | `pnpm test:e2e --sprint` | Times a Sprint, plays the rig game (including an overheat) and tries the Sentence Door with the new model |
 | `pnpm test:e2e --mines` | Walks into each Data Mine, practises at the Reactor, forges a tokenizer, trains with it and banishes a ghost |
+| `pnpm test:e2e --online` | Creates an account, times a Spark model, enters the rankings and continues the save on a second computer |
+| `pnpm test:e2e --teach` | Teaches an adapter on the graphics card and on the processor, compares them, and checks that lessons and habits stay |
+| `pnpm test:e2e --mind` | Downloads the language model (about 300 MB) and talks to Bit. Add `--cpu` for the processor |
+| `pnpm test:edge` | Runs the Cloudflare edition of the online service in Cloudflare's local runtime |
+| `pnpm test:e2e --brokengpu` | Checks that training moves to WebAssembly when WebGPU is announced but fails |
 | `pnpm test:e2e --duel` | Plays a challenge link and a model battle between two players |
 | `pnpm test:e2e --perf` | Measures uncapped frame rates for every quality level and draws every art style. Add `--igpu` (integrated graphics, Windows), `--lowend` (no WebGPU, processor slowed 4x) or `--software` (no graphics card) |
 | `pnpm verify`, `pnpm results` | Reproduce the machine-learning measurements |
 
-The site is static. `vercel.json` sets the two headers that multi-threaded CPU training needs; see [docs/DEPLOY.md](docs/DEPLOY.md) for other hosts.
+The site is static. For online saves and rankings, run [apps/server](apps/server/README.md) and build with `VITE_ONLINE_URL`. `vercel.json` sets the two headers that multi-threaded CPU training needs; see [docs/DEPLOY.md](docs/DEPLOY.md) for other hosts.
 
 ## Performance
 
-Uncapped frames per second at four places and times of day, 1366 by 768, Chrome on Windows (26 December 2026, `pnpm test:e2e --perf`). Each range is the slowest to the fastest place:
+Uncapped frames per second in Neon Blueprint at four places and times of day, 1366 by 768, Chrome on Windows (26 December 2026, `pnpm test:e2e --perf`). Each range is the slowest to the fastest place:
 
 | Quality | RTX 3050 Laptop | AMD integrated graphics | No WebGPU, processor slowed 4x |
 | --- | ---: | ---: | ---: |
-| Very low | 215 to 714 | 142 to 227 | 73 to 77 |
-| Low | 492 to 625 | 166 to 218 | 72 to 110 |
-| Medium | 257 to 279 | 101 to 191 | 41 to 62 |
-| High | 126 to 183 | 126 to 149 | 22 to 37 |
+| Very low | 396 to 569 | 343 to 443 | 24 to 82 |
+| Low | 384 to 556 | 373 to 449 | 62 to 81 |
+| Medium | 281 to 351 | 224 to 272 | 31 to 53 |
+| High | 122 to 220 | 156 to 185 | 22 to 34 |
 
 The last column simulates a weak processor but still draws on the RTX 3050, through WebGL 2. The whole game, training included, also passes its playthrough in that mode.
 
-The game picks a level for your hardware and adjusts it while you play. If the lowest level is still too slow, it lowers the resolution too. A computer with no usable graphics hardware at all reaches only 7 to 10 frames per second, which is too slow to enjoy.
+Auto starts low, climbs while your computer keeps up, steps down when it does not, and remembers where it settled. Bloom, live shadows, dense particles and frosted glass are off on the two lowest levels. If the lowest level is still too slow, it lowers the resolution too. A computer with no usable graphics hardware at all reaches only 7 to 10 frames per second, which is too slow to enjoy.
 
 ## How it is built
 
 ```text
 apps/game          The game: title screen, world, HUD, map
+apps/server        Optional online service: Hono and PostgreSQL. It never trains or runs a model
+apps/edge          The same service for Cloudflare Workers, with R2 and Durable Objects
 apps/bench         Developer tools: benchmarks and the character viewer
 packages/engine    Rendering with three.js (WebGPU, WebGL 2 fallback): terrain, sky, grass, foliage, water, characters, Camp
 packages/ml-core   Everything learned: BPE tokenizer, GPT in WGSL and WebAssembly, n-grams, checkpoints. No ML framework.
@@ -154,7 +189,7 @@ legacy             The archived Unity prototype
 ```
 
 - **The land** is one height function shared by the renderer, physics and page placement. Biome colours come from a single table, so near ground, distant hills, grass and the map always agree.
-- **Training** runs in a worker: forward and backward passes, attention, AdamW and clipping are hand-written WGSL compute shaders. The CPU path is SIMD WebAssembly with worker threads.
+- **Training** runs in a worker: forward and backward passes, attention, AdamW and clipping are hand-written WGSL compute shaders. The CPU path is SIMD WebAssembly with worker threads, and takes over by itself when WebGPU is missing or fails.
 - **Your model** is the checkpoint with the lowest loss on held-out plays, not simply the last one. It is stored in IndexedDB together with its tokenizer.
 - **Page identity never depends on terrain**, so the landscape can change without breaking saves or published results.
 
@@ -162,7 +197,7 @@ More: [art direction](docs/ART_BIBLE.md), [measurements and provenance](docs/BEN
 
 ## Privacy
 
-Pages, progress and models are stored in your browser and never uploaded. "Download save file" on the title screen exports all of it.
+Pages, progress and models are stored in your browser. Nothing is uploaded unless you create an online account, which needs only a name. From then on your save goes online when a model finishes, when you leave the tab, or when you press Save; the rankings show your name and what you enter. Deleting the account deletes all of it. Conversations with companions never leave your computer; the language model is fetched from Hugging Face when you ask for it. Other players see your name and position only while you have joined the shared world. "Download save file" on the title screen exports all of it.
 
 ## Licences
 

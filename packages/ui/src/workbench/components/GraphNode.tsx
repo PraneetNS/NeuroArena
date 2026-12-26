@@ -1,6 +1,5 @@
 import React, { useRef } from 'react';
 import { GraphNode as GraphNodeType, PortDefinition } from '../types.js';
-import { Badge } from '../../components/Badge.js';
 import {
   DatasetIcon,
   TokenIcon,
@@ -14,13 +13,16 @@ export interface GraphNodeProps {
   node: GraphNodeType;
   isSelected: boolean;
   zoom: number;
-  onSelect: (e: React.MouseEvent, id: string) => void;
+  onSelect: (e: React.MouseEvent | React.KeyboardEvent, id: string) => void;
   onMove: (id: string, dx: number, dy: number) => void;
   onPortMouseDown: (e: React.MouseEvent, nodeId: string, port: PortDefinition) => void;
   onPortMouseUp: (nodeId: string, port: PortDefinition) => void;
   onOpenCodex: (node: GraphNodeType) => void;
   onOpenObservatory?: (node?: GraphNodeType) => void;
 }
+
+/** Where a node's n-th port sits, measured down from the node's top edge. The header and ports have fixed heights, so connections always meet their ports. */
+export const portY = (index: number): number => 56 + index * 22;
 
 export const GraphNode: React.FC<GraphNodeProps> = ({
   node,
@@ -53,24 +55,8 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
     }
   };
 
-  const getStateBadgeVariant = () => {
-    switch (node.state) {
-      case 'ready':
-        return 'accent-cool';
-      case 'running':
-        return 'accent';
-      case 'error':
-        return 'danger';
-      case 'stale':
-        return 'warning';
-      default:
-        return 'neutral';
-    }
-  };
-
   const handleHeaderMouseDown = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onSelect(e, node.id);
+    e.stopPropagation(); // the click selects it: opening the inspector now would move the node away from the pointer
     isDragging.current = true;
     dragStartPos.current = { x: e.clientX, y: e.clientY };
 
@@ -93,6 +79,11 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return; // a button inside the node
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      onSelect(e, node.id);
+    }
     const step = e.shiftKey ? 20 : 5;
     if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -133,7 +124,7 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
             {/* Signal mini sparkline */}
             {data.signalDistribution?.dictionaryHitRate && (
               <div style={{ height: '4px', display: 'flex', borderRadius: '2px', overflow: 'hidden', marginTop: '2px', backgroundColor: 'var(--na-ink)' }}>
-                <div style={{ width: `${Math.min(100, (data.signalDistribution.dictionaryHitRate.mean ?? 0.8) * 100)}%`, backgroundColor: '#4FB3A9' }} title="Dictionary Hit Rate" />
+                <div style={{ width: `${Math.min(100, (data.signalDistribution.dictionaryHitRate.mean ?? 0.8) * 100)}%`, backgroundColor: '#A78BFA' }} title="Dictionary Hit Rate" />
               </div>
             )}
           </div>
@@ -190,7 +181,7 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--na-muted)' }}>Tokens:</span>
-              <span style={{ fontFamily: 'var(--na-font-mono)', fontWeight: 600 }}>
+              <span style={{ fontFamily: 'var(--na-font-mono)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 {tokens >= 1000000 ? `${(tokens / 1000000).toFixed(2)}M` : `${Math.round(tokens / 1000)}k`}
                 <span style={{ fontSize: '9px', color: 'var(--na-muted)', marginLeft: '4px' }}>
                   ({data.tokensPerParam.toFixed(1)} t/p)
@@ -279,7 +270,7 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
                 textAlign: 'center'
               }}
             >
-              🔬 Open in Observatory
+              Open in Observatory
             </button>
           </div>
         );
@@ -294,6 +285,8 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
       onKeyDown={handleKeyDown}
       onClick={(e) => onSelect(e, node.id)}
       className={`na-graph-node na-focusable ${isSelected ? 'is-selected' : ''}`}
+      data-kind={node.kind}
+      data-state={node.state}
       style={{
         left: `${node.x}px`,
         top: `${node.y}px`,
@@ -303,18 +296,16 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
       {/* Node Header */}
       <div className="na-graph-node-header" onMouseDown={handleHeaderMouseDown}>
         <div className="na-graph-node-title">
-          <span style={{ color: 'var(--na-accent)' }}>{getNodeIcon()}</span>
-          <span>{node.title}</span>
+          {getNodeIcon()}
+          <span title={node.title}>{node.title}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <Badge variant={getStateBadgeVariant()} dot>
-            {node.state}
-          </Badge>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+          <span className="na-node-state" title={`State: ${node.state}`} />
           <button
             type="button"
-            className="na-button na-button--ghost na-button--sm na-button--icon-only"
+            className="na-node-help"
             title="Read Codex entry for this component"
-            style={{ width: '18px', height: '18px', padding: 0, fontSize: '11px', color: 'var(--na-muted)' }}
+            aria-label={`Read about ${node.title}`}
             onClick={(e) => {
               e.stopPropagation();
               onOpenCodex(node);
@@ -324,9 +315,6 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
           </button>
         </div>
       </div>
-
-      {/* Node Compact Body */}
-      <div className="na-graph-node-body">{renderCompactSummary()}</div>
 
       {/* Ports Area */}
       <div className="na-graph-node-ports">
@@ -349,9 +337,9 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
         </div>
 
         {/* Right Outputs */}
-        <div className="na-port-column" style={{ alignItems: 'flex-end' }}>
+        <div className="na-port-column na-port-column--out">
           {node.outputs.map((port) => (
-            <div key={port.id} className="na-port-row" style={{ flexDirection: 'row-reverse' }}>
+            <div key={port.id} className="na-port-row">
               <div
                 id={`port-${node.id}-${port.id}`}
                 className={`na-port-dot na-port-type-${port.type}`}
@@ -365,6 +353,12 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Node Compact Body */}
+      <div className="na-graph-node-body">
+        {renderCompactSummary()}
+        {node.state === 'stale' && <div className="na-node-stale">Changed since the last run</div>}
       </div>
 
       {/* Actionable Error Banner if in Error State */}

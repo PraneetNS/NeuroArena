@@ -1773,38 +1773,11 @@ export class GpuModel {
     device.queue.submit([encoder.finish()]);
   }
 
-  /**
-   * Encodes the complete forward + backward + gradNorm + clip + AdamW step into ONE command encoder.
-   */
-  public encodeFullStep(
-    encoder: GPUCommandEncoder,
-    lr: number,
-    stepCount: number,
-    weightDecay: number = 0.1,
-    maxGradNorm: number = 1.0,
-    beta1: number = 0.9,
-    beta2: number = 0.95,
-    eps: number = 1e-8
-  ): void {
+  /** Forward, backward, gradient norm and clip scale: everything of a training step but the optimizer. */
+  public encodeGradients(encoder: GPUCommandEncoder, maxGradNorm: number = 1.0): void {
     const { dModel, nLayers, dFF, vocabSize } = this.config;
     const M = this.B * this.T;
     const device = this.context.device;
-
-    // Update AdamW uniforms
-    const uData = new ArrayBuffer(32);
-    const f32 = new Float32Array(uData);
-    const u32 = new Uint32Array(uData);
-    f32[0] = lr;
-    f32[1] = beta1;
-    f32[2] = beta2;
-    f32[3] = eps;
-    f32[4] = weightDecay;
-    const bc1 = Math.max(1e-12, 1.0 - Math.pow(beta1, Math.max(1, stepCount)));
-    const bc2 = Math.max(1e-12, 1.0 - Math.pow(beta2, Math.max(1, stepCount)));
-    f32[5] = 1.0 / bc1;
-    f32[6] = 1.0 / bc2;
-    u32[7] = this.totalParams;
-    device.queue.writeBuffer(this.adamwUniformBuffer, 0, uData);
 
     // Update ReduceNorm uniforms
     const rnData = new ArrayBuffer(16);
@@ -1984,8 +1957,41 @@ export class GpuModel {
     pass.setBindGroup(0, this.reduceNormBindGroup);
     pass.dispatchWorkgroups(1);
     pass.end();
+  }
 
-    pass = encoder.beginComputePass({ label: 'AdamWPass' });
+  /**
+   * Encodes the complete forward + backward + gradNorm + clip + AdamW step into ONE command encoder.
+   */
+  public encodeFullStep(
+    encoder: GPUCommandEncoder,
+    lr: number,
+    stepCount: number,
+    weightDecay: number = 0.1,
+    maxGradNorm: number = 1.0,
+    beta1: number = 0.9,
+    beta2: number = 0.95,
+    eps: number = 1e-8
+  ): void {
+    const { device } = this.context;
+    this.encodeGradients(encoder, maxGradNorm);
+
+    // Update AdamW uniforms
+    const uData = new ArrayBuffer(32);
+    const f32 = new Float32Array(uData);
+    const u32 = new Uint32Array(uData);
+    f32[0] = lr;
+    f32[1] = beta1;
+    f32[2] = beta2;
+    f32[3] = eps;
+    f32[4] = weightDecay;
+    const bc1 = Math.max(1e-12, 1.0 - Math.pow(beta1, Math.max(1, stepCount)));
+    const bc2 = Math.max(1e-12, 1.0 - Math.pow(beta2, Math.max(1, stepCount)));
+    f32[5] = 1.0 / bc1;
+    f32[6] = 1.0 / bc2;
+    u32[7] = this.totalParams;
+    device.queue.writeBuffer(this.adamwUniformBuffer, 0, uData);
+
+    const pass = encoder.beginComputePass({ label: 'AdamWPass' });
     pass.setPipeline(this.pipelines.adamw);
     pass.setBindGroup(0, this.adamwBindGroup);
     pass.dispatchWorkgroups(Math.ceil(this.totalParams / 256));

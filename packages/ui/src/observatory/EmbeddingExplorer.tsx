@@ -160,11 +160,11 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
       }
 
       const categoryColors: Record<TokenCategory, string> = {
-        character_name: '#E8A33D',
-        capitalized: '#4FB3A9',
-        lowercase: '#E8E4DA',
-        subword: '#E0B04A',
-        punctuation: '#9AA3AE',
+        character_name: '#22D3EE',
+        capitalized: '#A78BFA',
+        lowercase: '#E6EDF3',
+        subword: '#FBBF24',
+        punctuation: '#93A1B0',
         whitespace: '#656E7B'
       };
 
@@ -190,14 +190,14 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
           const barW = (ratio / maxRatio) * (chartW - 140);
 
           ctx.font = '11px "IBM Plex Mono", monospace';
-          ctx.fillStyle = idx < 3 ? '#4FB3A9' : '#94A3B8';
+          ctx.fillStyle = idx < 3 ? '#A78BFA' : '#94A3B8';
           ctx.textAlign = 'right';
           ctx.fillText(`PC${idx + 1}`, padX + 30, y + barH * 0.7);
 
           ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
           ctx.fillRect(padX + 40, y, chartW - 140, barH);
 
-          ctx.fillStyle = idx < 3 ? '#4FB3A9' : '#334155';
+          ctx.fillStyle = idx < 3 ? '#A78BFA' : '#334155';
           ctx.fillRect(padX + 40, y, barW, barH);
 
           ctx.fillStyle = '#E2E8F0';
@@ -246,9 +246,9 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
 
           const radius = isHovered ? 6 : isNeighbor ? 4.5 : 2.5;
           const color = isHovered
-            ? '#F5B453'
+            ? '#67E8F9'
             : isNeighbor
-            ? '#62C5BB'
+            ? '#C4B5FD'
             : categoryColors[cat];
 
           ctx.beginPath();
@@ -325,9 +325,9 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
 
           const radius = isHovered ? 6 : isNeighbor ? 4.5 : Math.max(1.5, 3.2 - pt.depth * 0.04);
           const color = isHovered
-            ? '#F5B453'
+            ? '#67E8F9'
             : isNeighbor
-            ? '#62C5BB'
+            ? '#C4B5FD'
             : categoryColors[pt.category];
 
           ctx.beginPath();
@@ -350,7 +350,7 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
         if (hoveredTokenIdx !== null) {
           const targetPt = projected.find((p) => p.idx === hoveredTokenIdx);
           if (targetPt) {
-            ctx.strokeStyle = 'rgba(79, 179, 169, 0.4)';
+            ctx.strokeStyle = 'rgba(167, 139, 250, 0.4)';
             ctx.lineWidth = 1;
             for (const neighbor of nearestNeighbors) {
               const nPt = projected.find((p) => p.idx === neighbor.tokenId);

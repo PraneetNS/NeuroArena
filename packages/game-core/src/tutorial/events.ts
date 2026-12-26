@@ -25,6 +25,8 @@ export const tutorialEvents = {
   observatoryEntered: (): TutorialEvent => ({ type: 'observatory_entered' }),
   mineVisited: (): TutorialEvent => ({ type: 'mine_visited' }),
   crystalMined: (): TutorialEvent => ({ type: 'crystal_mined' }),
+  /** The player ran at least one filter or the Deduplicator over their pages. */
+  refineryRun: (): TutorialEvent => ({ type: 'refinery_run' }),
   tokenizerForged: (): TutorialEvent => ({ type: 'tokenizer_forged' }),
   reactorPracticed: (): TutorialEvent => ({ type: 'reactor_practiced' }),
   ghostBanished: (): TutorialEvent => ({ type: 'ghost_banished' }),

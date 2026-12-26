@@ -49,3 +49,9 @@ scratch/
 
 # End-to-end test screenshots
 test-results/
+
+# Development database of the online service
+apps/server/.data/
+
+# Local state of the Cloudflare edition
+.wrangler/

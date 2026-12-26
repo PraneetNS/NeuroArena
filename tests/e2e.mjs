@@ -6,7 +6,11 @@
  *   pnpm test:e2e --cpu                    CPU/WASM training
  *   pnpm test:e2e --perf                   uncapped frame rate per quality tier, no gameplay
  *   pnpm test:e2e --sprint                 times a Sprint and plays the rig-cooling game
- *   pnpm test:e2e --mines                  walks into each Data Mine and breaks crystals
+ *   pnpm test:e2e --mines                  walks into each Data Mine, breaks crystals and cleans them at the Refinery
+ *   pnpm test:e2e --online                 account, online save on two computers and rankings (development build and service)
+ *   pnpm test:e2e --teach                  teaches the Elder with an adapter on both routes, and checks that habits and lessons stay
+ *   pnpm test:e2e --mind                   downloads the companions' language model (about 300 MB) and talks to Bit; add --cpu for the processor
+ *   pnpm test:e2e --brokengpu              WebGPU is announced but does not work: training must move to WebAssembly
  *   pnpm test:e2e --duel                   challenge links and model battles between two players
  *   add --lowend                           no WebGPU, processor slowed 4x
  *   add --igpu                             integrated graphics on a two-GPU laptop
@@ -23,12 +27,16 @@ const cpu = process.argv.includes('--cpu');
 const perf = process.argv.includes('--perf');
 const duel = process.argv.includes('--duel');
 const mines = process.argv.includes('--mines');
+const online = process.argv.includes('--online');
+const teach = process.argv.includes('--teach');
+const mind = process.argv.includes('--mind');
+const brokengpu = process.argv.includes('--brokengpu');
 const sprint = process.argv.includes('--sprint');
 const lowend = process.argv.includes('--lowend');
 const igpu = process.argv.includes('--igpu');
 const software = process.argv.includes('--software');
-const PORT = (cpu ? 4174 : perf ? 4175 : duel ? 4176 : mines ? 4177 : sprint ? 4178 : 4173) + (lowend ? 10 : 0) + (igpu ? 20 : 0) + (software ? 40 : 0);
-const SHOTS = join('test-results', (cpu ? 'e2e-cpu' : perf ? 'perf' : duel ? 'duel' : mines ? 'mines' : sprint ? 'sprint' : 'e2e') + (lowend ? '-lowend' : '') + (igpu ? '-igpu' : '') + (software ? '-software' : ''));
+const PORT = (cpu && !mind ? 4174 : perf ? 4175 : duel ? 4176 : mines ? 4177 : sprint ? 4178 : online ? 4179 : brokengpu ? 4180 : teach ? 4181 : mind ? 4182 : 4173) + (lowend ? 10 : 0) + (igpu ? 20 : 0) + (software ? 40 : 0);
+const SHOTS = join('test-results', (mind ? (cpu ? 'mind-cpu' : 'mind') : cpu ? 'e2e-cpu' : perf ? 'perf' : duel ? 'duel' : mines ? 'mines' : sprint ? 'sprint' : online ? 'online' : brokengpu ? 'brokengpu' : teach ? 'teach' : 'e2e') + (lowend ? '-lowend' : '') + (igpu ? '-igpu' : '') + (software ? '-software' : ''));
 const CHROME = process.env.CHROME ?? [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -37,7 +45,9 @@ const CHROME = process.env.CHROME ?? [
 if (!CHROME) throw new Error('Google Chrome not found. Set CHROME to its path.');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const profile = mkdtempSync(join(tmpdir(), 'neuroarena-e2e-'));
+// The language model is large: E2E_PROFILE names a browser profile to keep, so it is downloaded only once.
+const keep = mind && process.env.E2E_PROFILE;
+const profile = keep || mkdtempSync(join(tmpdir(), 'neuroarena-e2e-'));
 mkdirSync(SHOTS, { recursive: true });
 
 /** Headless Chrome always picks the discrete GPU, so name the other one by its Windows adapter id. */
@@ -51,7 +61,12 @@ function integratedGpuFlags() {
   return [`--use-adapter-luid=${luid >> 32n},${luid & 0xffffffffn}`];
 }
 
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', 'apps/game', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+// A production build has online features only when it was built with VITE_ONLINE_URL, so --online uses the development server.
+const SERVICE = PORT + 1000;
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', ...(online ? [] : ['preview']), 'apps/game', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_ONLINE_URL: `http://localhost:${SERVICE}` } });
+const service = online && spawn(process.execPath, ['--import', 'tsx', 'apps/server/src/index.ts'], {
+  stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, DATABASE_URL: '', PORT: String(SERVICE), PGLITE_DIR: join(profile, 'service'), ALLOWED_ORIGINS: `http://localhost:${PORT}` }
+});
 const chrome = spawn(CHROME, [
   '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--window-size=1366,768',
   '--enable-unsafe-webgpu', '--mute-audio', ...(perf ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []), ...(igpu ? integratedGpuFlags() : []), ...(software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'] : []), 'about:blank'
@@ -59,7 +74,7 @@ const chrome = spawn(CHROME, [
 
 // Never leave a browser or server behind, however the run ends.
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1));
-process.on('exit', () => { chrome.kill(); server.kill(); });
+process.on('exit', () => { chrome.kill(); server.kill(); service && service.kill(); });
 
 // If the computer sleeps, Chrome may never answer again. Give up instead of waiting for ever.
 setTimeout(() => {
@@ -141,11 +156,18 @@ try {
   const press = async (key, ms = 60) => { await down(key); await sleep(ms); await up(key); };
   /** Clicks where the element is; fails if something else is on top of it. */
   const click = async (selector, text) => {
-    const at = await evaluate(`(() => {
+    const at = await evaluate(`(async () => {
       const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => (${text ? `new RegExp(${JSON.stringify(text)}).test(e.textContent)` : 'true'}) && e.getClientRects().length);
       if (!el) return null;
       el.scrollIntoView({ block: 'nearest' });
-      const r = el.getBoundingClientRect();
+      // Panels spring in. People wait for a button to stop moving before they press it.
+      let r = el.getBoundingClientRect();
+      for (let i = 0, still = 0; i < 40 && still < 2; i++) {
+        await new Promise((done) => setTimeout(done, 40));
+        const now = el.getBoundingClientRect();
+        still = Math.abs(now.x - r.x) + Math.abs(now.y - r.y) + Math.abs(now.width - r.width) < 0.5 ? still + 1 : 0;
+        r = now;
+      }
       const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
       const hit = document.elementFromPoint(x, y);
       return { x, y, covered: !(hit && (el.contains(hit) || hit.contains(el))) && (hit ? hit.tagName + '.' + hit.className + ' "' + hit.textContent.slice(0, 40) + '"' : 'outside the window') };
@@ -166,6 +188,12 @@ try {
     const { result } = await send('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})` });
     await send('DOM.setFileInputFiles', { files: [file], objectId: result.objectId });
     await sleep(500);
+  };
+  /** Clicks a text field and types into it. */
+  const type = async (selector, text) => {
+    await click(selector);
+    await send('Input.insertText', { text });
+    await sleep(150);
   };
   const step = () => evaluate('__game.director.getState().currentStep.id');
   const kept = () => evaluate('__game.vaultManager.getState().stats.keptCount');
@@ -204,12 +232,26 @@ try {
   };
 
   for (let i = 0; i < 60 && !(await fetch(`http://localhost:${PORT}/`).catch(() => null)); i++) await sleep(250);
+  for (let i = 0; online && i < 80 && !(await fetch(`http://localhost:${SERVICE}/health`).catch(() => null)); i++) await sleep(250);
   if (software) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'delete Navigator.prototype.gpu;' });
   if (lowend) {
     await send('Page.addScriptToEvaluateOnNewDocument', { source: 'delete Navigator.prototype.gpu;' });
     await send('Emulation.setCPUThrottlingRate', { rate: 4 });
   }
-  const query = [cpu && 'trainer=cpu', (perf || duel || mines || sprint) && 'direct=1'].filter(Boolean).join('&');
+  if (brokengpu) {
+    // The page sees a graphics card; the training worker finds none, as on computers whose driver is blocked.
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `{
+      const Real = Worker;
+      window.Worker = class extends Real {
+        constructor(url, options) {
+          if (!/trainer\\.worker/.test(String(url))) return super(url, options);
+          super(URL.createObjectURL(new Blob(['const early = []; self.onmessage = (e) => early.push(e); GPU.prototype.requestAdapter = async () => null; import(' + JSON.stringify(String(new URL(url, location.href))) + ').then(() => early.forEach((e) => self.onmessage(e)));'], { type: 'text/javascript' })), options);
+          window.__brokenWorkers = (window.__brokenWorkers ?? 0) + 1;
+        }
+      };
+    }` });
+  }
+  const query = [cpu && 'trainer=cpu', (perf || duel || mines || sprint || brokengpu || teach || mind) && 'direct=1'].filter(Boolean).join('&');
   await send('Page.navigate', { url: `http://localhost:${PORT}/${query ? `?${query}` : ''}` });
 
   if (perf) {
@@ -231,19 +273,19 @@ try {
     })()`);
     await shot('hero');
     const blank = [];
-    for (const style of ['storybook', 'comic', 'sketch', 'pixel', 'synapse']) {
+    for (const style of ['blueprint', 'storybook', 'comic', 'sketch', 'pixel', 'synapse']) {
       await evaluate(`(async () => { __game.world.setArtStyle('${style}'); await new Promise((r) => setTimeout(r, 1300)); })()`);
       if ((await shot(`style-${style}`)) < 60_000) blank.push(style); // an empty frame compresses to almost nothing
     }
     check('every art style draws a picture', blank.length === 0, blank.join(', '));
     check('every art style renders without GPU errors', (await evaluate('__game.world.webgpuDiagnostics.uncapturedErrors.length')) === 0, await evaluate('__game.world.webgpuDiagnostics.uncapturedErrors[0]?.slice(0, 600) ?? ""'));
-    await evaluate(`__game.world.setArtStyle('diorama')`);
+    await evaluate(`__game.world.setArtStyle('blueprint')`);
     await evaluate(`document.getElementById('app-ui-container').style.display = ''`);
     for (const tier of (process.env.TIERS ?? 'ultra-low,low,medium,high').split(',')) {
       const r = await evaluate(`(async () => {
         const g = __game, out = [];
         g.adaptiveQuality.setMode('${tier}');
-        if ('${tier}' === 'auto') await new Promise((r) => setTimeout(r, 25000)); // let it settle
+        if ("${tier}" === "auto") await new Promise((r) => setTimeout(r, 45000)); // let it settle
         g.world.environment.timeOfDay.isPaused = true;
         for (const [x, z, h] of [[0, 10, 9], [-400, -350, 12], [420, -380, 17], [-168, -108, 1]]) {
           g.player.position.set(x, g.world.terrain.getHeight(x, z), z);
@@ -262,7 +304,7 @@ try {
       })()`);
       check(`${tier} keeps rendering`, r.every((v) => v.fps > 5));
       const range = (k, d = 0) => `${Math.min(...r.map((v) => v[k])).toFixed(d)}-${Math.max(...r.map((v) => v[k])).toFixed(d)}`;
-      if (tier === 'auto') console.log(`automatic settled at ${await evaluate('__game.adaptiveQuality.getState().currentTier + ", " + __game.adaptiveQuality.getState().lastReason')}`);
+      if (tier === 'auto') console.log(`automatic settled at ${await evaluate("__game.deviceProfile.recommendedTier + \" is the most this computer is offered; now \"")}${await evaluate('__game.adaptiveQuality.getState().currentTier + ", " + __game.adaptiveQuality.getState().lastReason')}`);
       console.log(`${tier.padEnd(10)} fps ${range('fps').padEnd(9)} draw calls ${range('dc').padEnd(8)} triangles ${range('tris')}`);
     }
   } else if (sprint) {
@@ -336,6 +378,198 @@ try {
     check('a Sprint is a small real transformer', m.params >= 50_000 && m.params <= 200_000 && m.config.nLayers >= 2 && m.config.nLayers <= 4, m.params);
     check('it learns', m.bestValLoss < Math.log(1024) - 1.2, m.bestValLoss.toFixed(3));
     console.log(`       (this run included a deliberate overheat, which adds time)`);
+  } else if (brokengpu) {
+    await until('window.__game?.controllable', 60, 'the world loads');
+    await evaluate(`__game.vaultManager.fillRandomShards(60, __game.shardWorld.worldState.shards.filter((s) => s.tag === 'clean'))`);
+    await press('b');
+    await until(`Boolean(document.querySelector('.na-graph-node'))`, 15, 'the Workbench opens');
+    await sleep(1500);
+    await click('button', '^Spark');
+    await until('__game.latestStepStats?.step > 20', 60, 'training runs although the graphics card fails');
+    check('the test really broke the graphics card', (await evaluate('window.__brokenWorkers')) === 1);
+    check('the player is told', await evaluate(`/Training moved to the processor/.test(document.body.innerText)`));
+    await shot('fallback');
+    await until('__game.isTrainingCompleted', 180, 'the run finishes on the processor');
+    const m = await evaluate(`(({ weights, tokenizerJson, ...m }) => m)(__game.playerModels[0])`);
+    check('the finished model was trained with WebAssembly', m.backend === 'cpu-wasm' && m.params === 60288 && m.bestValLoss < Math.log(1024) - 1, `${m.params} weights, loss ${m.bestValLoss.toFixed(3)}`);
+  } else if (teach) {
+    await until('window.__game?.controllable && __game.shippedValTokens && window.__mlCore', 90, 'the world loads');
+    // Both routes start from the same numbers and must agree before and after the lesson.
+    const both = await evaluate(`(async () => {
+      const ml = __mlCore, g = __game;
+      const { manifest, weights } = await ml.loadElderPebbleCheckpoint();
+      const text = g.shardWorld.worldState.shards.filter((s) => s.tag === 'off_domain').slice(0, 24).map((s) => s.text);
+      const cut = (t) => g.shippedBpe.encode(t.join('\\n\\n'));
+      const job = { config: manifest.config, base: weights, train: cut(text.slice(0, 20)), held: cut(text.slice(20)), plays: g.shippedValTokens.slice(175000, 178000), rank: 8, alpha: 16, steps: 30, lr: 3e-3 };
+      const out = [];
+      for (const cpu of [false, true]) { const { data, ...r } = await ml.trainAdapter({ ...job, cpu }, () => {}); out.push({ ...r, norm: Math.hypot(...Array.from(data).slice(0, 5000)) }); }
+      return out;
+    })()`);
+    const [gpu, wasm] = both;
+    console.log(`       graphics card ${gpu.before.toFixed(4)} -> ${gpu.after.toFixed(4)}, processor ${wasm.before.toFixed(4)} -> ${wasm.after.toFixed(4)}`);
+    check('one lesson really ran on the graphics card and one on the processor', gpu.backend === 'webgpu' && wasm.backend === 'cpu-wasm');
+    check('both routes learn the same', Math.abs(gpu.before - wasm.before) < 1e-3 && Math.abs(gpu.after - wasm.after) < 0.02 && gpu.after < gpu.before - 0.1);
+
+    await evaluate(`__game.vaultManager.fillRandomShards(24, __game.shardWorld.worldState.shards.filter((s) => s.tag === 'off_domain'))`);
+    await press('r');
+    await until(`document.querySelector('.na-oracle, [data-panel="oracle"], .na-oracle-modal') || /The Oracle Stone/.test(document.body.innerText)`, 20, 'the Oracle opens');
+    await click('button', '^Teaching the Elder');
+    await until(`document.querySelector('.na-teach button')`, 15, 'the teaching panel opens');
+    await shot('panel');
+    await click('.na-teach button', '^Teach it 24 pages');
+    await evaluate(`(() => { window.__gap = 0; let last = performance.now(); setInterval(() => { const t = performance.now(); window.__gap = Math.max(window.__gap, t - last); last = t; }, 5); })()`);
+    const from = Date.now();
+    await until(`/fell by/.test(document.querySelector('.na-teach').textContent)`, 120, 'the lesson works');
+    const lesson = await evaluate(`(({ data, ...a }) => ({ ...a, numbers: data.length }))(__game.companions.adapters[0])`);
+    console.log(`       lesson: ${((Date.now() - from) / 1000).toFixed(1)} s on ${lesson.backend}, ${lesson.numbers} numbers, own pages ${lesson.before.toFixed(3)} -> ${lesson.after.toFixed(3)}, plays ${lesson.playsBefore.toFixed(3)} -> ${lesson.playsAfter.toFixed(3)}, longest pause ${(await evaluate('window.__gap')).toFixed(0)} ms`);
+    check('the game keeps moving during the lesson', (await evaluate('window.__gap')) < 400, `${(await evaluate('window.__gap')).toFixed(0)} ms`);
+    await shot('lesson');
+    await click('.na-teach button', '^Talk to it');
+    await click('button', '^Speak$');
+    await click('button', '^Continue this text');
+    await until(`/tokens, \\d+ per second/.test(document.body.innerText)`, 60, 'the taught Elder speaks');
+    await shot('speaks');
+    await press('Escape');
+
+    // Habits: play the same round over and over, faster than anyone could, and see Bit learn it.
+    const habit = await evaluate(`(() => { const c = __game.companions; for (let i = 0; i < 25; i++) for (const a of ['collect', 'mine', 'refine', 'train', 'talk']) c.did(a); return c.habits.score; })()`);
+    check('Bit learns the player\'s habits', habit.right / habit.tried > 0.6 && habit.right > habit.naive, `${habit.right} of ${habit.tried} right, ${habit.naive} by always naming the commonest`);
+    await evaluate(`__game.companions.think()`);
+    check('and suggests what usually comes next', await evaluate(`/collect some pages now/.test(__game.feel.mascot.getSnapshot().line ?? '')`), await evaluate(`__game.feel.mascot.getSnapshot().line`));
+    await sleep(500);
+    await send('Page.reload');
+    await sleep(1000);
+    await until('window.__game?.controllable && __game.companions.adapters.length === 1', 60, 'the lesson survives a reload');
+    check('the habits survive a reload', (await evaluate('__game.companions.habits.score.tried')) === habit.tried);
+    check('memories were made', (await evaluate('__game.companions.mind.getSnapshot().memories.length')) >= 1);
+  } else if (mind) {
+    await until('window.__game?.controllable', 90, 'the world loads');
+    await evaluate(`['The player trained the model Brave Verse on 60 pages. Its loss on unseen plays was 4.21.', 'The player discovered The Python Swamp.'].forEach((t) => __game.companions.mind.remember(t))`);
+    await press('u');
+    await until(`document.querySelector('.na-chat')`, 20, 'the chat opens');
+    await sleep(800);
+    await shot('gate');
+    const before = Date.now();
+    if (await evaluate(`__game.companions.mind.getSnapshot().status === 'off'`)) await click('.na-chat button', '^(Download|Wake)');
+    await until(`__game.companions.mind.getSnapshot().status === 'ready' || __game.companions.mind.getSnapshot().status === 'failed'`, 400, 'the model arrives');
+    const state = await evaluate(`(({ status, problem, model }) => ({ status, problem, model }))(__game.companions.mind.getSnapshot())`);
+    check('the model is ready', state.status === 'ready' && state.model.device === (cpu ? 'wasm' : 'webgpu'), state.problem || `${state.model.name} ${state.model.dtype} on ${state.model.device}, ${((Date.now() - before) / 1000).toFixed(0)} s`);
+    await evaluate(`(() => { window.__gap = 0; let last = performance.now(); setInterval(() => { const t = performance.now(); window.__gap = Math.max(window.__gap, t - last); last = t; }, 5); })()`);
+    for (const q of ['What are faulty crystals?', 'Why does my loss jump around?', 'Which model did I train?']) {
+      await type('.na-chat input', q);
+      await click('.na-chat button', '^Say it$');
+      const t = Date.now();
+      await until(`[...document.querySelectorAll('.na-chat-turn')].at(-1)?.querySelector('details')`, 90, 'an answer comes');
+      console.log(`       "${q}" (${((Date.now() - t) / 1000).toFixed(1)} s): ${await evaluate(`[...document.querySelectorAll('.na-chat-turn')].at(-1).querySelector('p').textContent`)}`);
+      const told = await evaluate(`[...document.querySelectorAll('.na-chat-turn')].at(-1).querySelector('ul').textContent`);
+      check('it was given what it needed', (q.includes('crystals') ? /faulty/ : q.includes('jump') ? /learning rate/ : /Brave Verse/).test(told), told.slice(0, 120));
+    }
+    check('talking never stops the game', (await evaluate('window.__gap')) < 200, `longest pause ${(await evaluate('window.__gap')).toFixed(0)} ms`);
+    await shot('talk');
+    await click('.na-chat button', '^What Bit knows');
+    await sleep(500);
+    await shot('memory');
+  } else if (online) {
+    await until(`document.querySelector('.na-title')`, 60, 'the title screen loads');
+    await click('.na-title summary', '^Online save');
+    await type('.na-title input[aria-label="Your name in the rankings"]', 'Ada');
+    await click('.na-title button', '^Create account');
+    await until(`document.querySelector('[data-testid="recovery-code"]')`, 15, 'an account shows its recovery code');
+    const code = await evaluate(`document.querySelector('[data-testid="recovery-code"]').textContent`);
+    await shot('account');
+    await click('.na-title .enter');
+    await until('window.__game?.controllable', 120, 'the world loads');
+    await evaluate(`__game.vaultManager.fillRandomShards(60, __game.shardWorld.worldState.shards.filter((s) => s.tag === 'clean'))`);
+    await press('b');
+    await until(`Boolean(document.querySelector('.na-graph-node'))`, 30, 'the Workbench opens');
+    await sleep(1500);
+    // The longest gap between two frames of the page while a model trains and is measured.
+    await evaluate(`(() => { window.__gap = 0; let last = performance.now(); setInterval(() => { const t = performance.now(); window.__gap = Math.max(window.__gap, t - last); last = t; }, 5); })()`);
+    await click('button', '^Spark');
+    await until('__game.latestStepStats?.step > 0', 60, 'Spark starts training');
+    await evaluate('window.__gap = 0');
+    const from = Date.now();
+    for (let i = 0; i < 300 && !(await evaluate('__game.isTrainingCompleted')); i++) {
+      // Keep the rig cool, as a player would, so the time is that of an ordinary run.
+      for (const at of await evaluate(`[...document.querySelectorAll('.na-rig-vent[data-spark="true"]')].map((b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })`)) {
+        for (const kind of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type: kind, x: at[0], y: at[1], button: 'left', clickCount: kind === 'mouseMoved' ? 0 : 1 });
+      }
+      if ((await evaluate(`parseInt(document.querySelector('[data-testid="rig-temp"]')?.textContent ?? '0')`)) > 75) await press(' ');
+      await sleep(200);
+    }
+    const seconds = (Date.now() - from) / 1000;
+    const m = await evaluate(`(({ weights, tokenizerJson, ...m }) => m)(__game.playerModels[0])`);
+    check('Spark trains from scratch in under 30 seconds', seconds <= 30 && m.params === 60288, `${m.params} weights, ${m.steps} steps, ${seconds.toFixed(1)} s on ${m.backend}, loss ${m.bestValLoss.toFixed(3)}`);
+    await until('__reactor().hauntings.length === 3', 30, 'the new model is measured in the background');
+    const gap = await evaluate('window.__gap');
+    check('the game never stops while a model trains', gap < 500, `longest pause ${gap.toFixed(0)} ms`);
+
+    await press('Escape');
+    await sleep(1000);
+    await press('i');
+    await until(`document.querySelector('.na-rankings')`, 20, 'the rankings open');
+    await click('.na-rankings button', '^Measure and enter$');
+    await until(`/Ada/.test(document.querySelector('[data-testid="rankings"]')?.textContent)`, 30, 'the model enters the rankings');
+    await click('.na-rankings .na-chip', '^Up to 100k');
+    await until(`/Ada.*60,288/.test(document.querySelector('[data-testid="rankings"]')?.textContent)`, 10, 'a 60k model is in the smallest class');
+    await shot('rankings');
+    await click('.na-rankings button', '^Save online now$');
+    await until(`/Saved online\\./.test(document.querySelector('.na-rankings').textContent)`, 30, 'the game is saved online');
+
+    // The shared world: another player joins from outside, walks, and wants a duel.
+    const inRankings = (text) => `new RegExp(${JSON.stringify(text)}).test(document.querySelector('.na-rankings')?.textContent)`;
+    await click('.na-rankings button', '^Join$');
+    await until(inRankings('You are here as Ada'), 15, 'the player joins the shared world under the account name');
+    const heard = [];
+    const friend = new WebSocket(`ws://localhost:${SERVICE}/v1/live`, { headers: { Origin: `http://localhost:${PORT}` } });
+    friend.onmessage = ({ data }) => heard.push(JSON.parse(data));
+    await new Promise((r) => { friend.onopen = r; });
+    friend.send('{}');
+    await until(inRankings('one other player'), 10, 'someone else is noticed');
+    const me = await evaluate('({ x: __game.player.position.x, z: __game.player.position.z })');
+    friend.send(JSON.stringify({ t: 'at', x: me.x + 2.5, z: me.z - 4, r: 0, m: false }));
+    await click('.na-rankings button', '^Find an opponent$');
+    await until(`/Waiting for someone/.test(document.body.innerText)`, 15, 'the player waits for an opponent');
+    friend.send('{"t":"seek"}');
+    await until(`document.querySelector('[data-testid="lab-guess-options"]')`, 30, 'both get the same eight lines');
+    check('the opponent was dealt the lines', heard.some((m) => m.t === 'deal' && m.rounds.length === 8));
+    for (let i = 0; i < 8; i++) {
+      await click('[data-testid="lab-guess-options"] button');
+      if (i < 7) await click('button', '^Next line$');
+    }
+    for (let i = 0; i < 8; i++) friend.send(JSON.stringify({ t: 'hit', ok: false }));
+    await until(`/You win|A draw/.test(document.body.innerText)`, 10, 'the duel ends when both are done');
+    check('the opponent saw every answer', heard.filter((m) => m.t === 'rival').length === 8);
+    await shot('live-duel');
+    await press('Escape');
+    await sleep(1500);
+    await shot('other-player');
+    check('the other player stands in the world', await evaluate('__game.otherPlayers.figures.size === 1'));
+    friend.close();
+    await until('__game.otherPlayers.figures.size === 0', 10, 'and disappears when they leave');
+    // Small things sync by themselves.
+    await evaluate(`(async () => { const c = __game.companions; for (const a of ['collect', 'mine', 'train']) c.did(a); await c.syncNow(); })()`);
+    check('habits reach the online account', await evaluate(`fetch('http://localhost:${SERVICE}/v1/weights', { headers: { Authorization: 'Bearer ' + JSON.parse(localStorage.na_online_account).token } }).then((r) => r.json()).then((r) => r.rows.some((w) => w.kind === 'habits'))`));
+
+    // Another computer: nothing in this browser but the recovery code.
+    await send('Page.navigate', { url: 'about:blank' });
+    await send('Storage.clearDataForOrigin', { origin: `http://localhost:${PORT}`, storageTypes: 'all' });
+    await send('Page.navigate', { url: `http://localhost:${PORT}/` });
+    await until(`document.querySelector('.na-title')`, 60, 'the title screen loads on another computer');
+    check('the other computer starts empty', await evaluate(`localStorage.getItem('na_online_account') === null && document.querySelector('.na-title .enter').textContent === 'Enter the world'`));
+    await click('.na-title summary', '^Online save');
+    await type('.na-title input[aria-label="Recovery code"]', code);
+    await click('.na-title button', '^Open account');
+    await until(`/Signed in as Ada/.test(document.body.innerText) && /made on another computer/.test(document.body.innerText)`, 15, 'the recovery code opens the account');
+    await click('.na-title button', '^Load online save');
+    await click('.na-title button', '^Load it$');
+    await until(`/Loaded\\. Everything/.test(document.body.innerText)`, 30, 'the online save loads');
+    await shot('second-computer');
+    await click('.na-title .enter');
+    await until('window.__game?.controllable', 120, 'the world loads again');
+    await until('__game.playerModels.length === 1', 20, 'the model came along');
+    check('the pages came along', (await kept()) === 60, await kept());
+    check('the model is still the player\'s own', await evaluate(`__game.playerModels[0].id === ${JSON.stringify(m.id)} && !__game.playerModels[0].imported`));
   } else if (mines) {
     await until('window.__game?.controllable', 60, 'the world loads');
     const mineList = await evaluate(`__mines()`);
@@ -358,6 +592,44 @@ try {
       await sleep(600);
       await shot(`mine-${m.id}`);
     }
+    // The Refinery: break crystals until one is noisy and one is poisoned, then write filters that clean them.
+    const ruins = mineList.at(-1);
+    for (let n = 0; n < 4; n++) {
+      const c = await evaluate(`(() => { __game.mines.stamina = 100; return __mineCrystal('${ruins.id}'); })()`);
+      await walkTo(c.x, c.z, 1.6);
+      for (let k = 0; k < 3; k++) { await press('e'); await sleep(350); }
+    }
+    check('a faulty crystal is pointed out', await evaluate(`__game.faultPointedOut === true`));
+    const rawTexts = await evaluate(`__game.vaultManager.getState().entries.filter((e) => e.sourceId === 'mine-ruins').map((e) => e.text)`);
+    check('the Ruins gave noise and poison', rawTexts.length === 5 && rawTexts.some((t) => /\\x[0-9a-f]{2}/.test(t)) && rawTexts.some((t) => /inject/.test(t)), rawTexts.length);
+    const ingotsRaw = (await evaluate('__forge()')).ingots;
+    await press('c');
+    await until(`document.querySelector('.na-refinery')`, 15, 'the Refinery opens');
+    check('the assay finds the faulty crystals', await evaluate(`/2 still carrying/.test(document.querySelector('.na-refinery-assay').textContent)`), await evaluate(`document.querySelector('.na-refinery-assay')?.textContent`));
+    await click('.na-refinery button', '^Add a filter');
+    await type('.na-refinery-pattern', '(\\\\x[0-9a-f]{2})+');
+    await click('.na-refinery button', '^Add a filter');
+    await evaluate(`[...document.querySelectorAll('.na-refinery-pattern')].at(-1).id = 'second-pattern'`);
+    await type('#second-pattern', '\\{\\{inject.*?\\}\\}');
+    await click('.na-refinery .na-chip', '^Show one that is not clean$');
+    await until(`document.querySelectorAll('.na-refinery-text mark').length > 3`, 5, 'junk is highlighted before anything is cut');
+    await shot('refinery');
+    await click('.na-refinery button', '^Refine 7 pages');
+    await until(`document.querySelector('[data-testid="refinery-report"]')`, 10, 'the Refinery reports');
+    check('good filters make every crystal sound', await evaluate(`/0 still carrying.* 0 with good text lost/.test(document.querySelector('.na-refinery-assay').textContent)`), await evaluate(`document.querySelector('.na-refinery-assay').textContent`));
+    check('purified crystals give ingots', (await evaluate('__forge()')).ingots === ingotsRaw + 2);
+    check('a filter that never ends is stopped, and the game goes on', await (async () => {
+      await evaluate(`(() => { const p = document.querySelector('#second-pattern'); p.focus(); p.select(); })()`);
+      await send('Input.insertText', { text: '(([a-zA-Z ]+)+)+@' });
+      const frames = await evaluate('__game.renderedFrames');
+      await until(`/takes too long/.test(document.querySelector('.na-refinery').textContent)`, 15, 'a runaway pattern is explained');
+      return (await evaluate('__game.renderedFrames')) > frames;
+    })());
+    await evaluate(`(() => { const p = document.querySelector('#second-pattern'); p.focus(); p.select(); })()`);
+    await send('Input.insertText', { text: 'inject' });
+    await press('Escape');
+    await sleep(400);
+    check('the guide counts the Refinery', await evaluate(`__game.director.getState().progress.completedStepIds.includes('refine_crystals')`));
     const texts = await evaluate(`__game.vaultManager.getState().entries.filter((e) => e.sourceId.startsWith('mine-')).map((e) => e.text.slice(0, 40))`);
     check('each mine gives its own kind of text', /def |class /.test(texts[1]) && /==/.test(texts[2]) && !/def |==/.test(texts[0]), JSON.stringify(texts));
     await press('v');
@@ -381,6 +653,7 @@ try {
     check('practice gives ingots', (await evaluate('__forge()')).ingots === ingotsBefore + 2);
     console.log(`       practice: knocked back ${practice.hits} times`);
 
+    await evaluate('__game.mines.progress.ingots = 5');
     // The Tokenizer Forge: forge a big tokenizer, use it, and train a model with it.
     await evaluate(`__game.vaultManager.fillRandomShards(40, __game.shardWorld.worldState.shards.filter((s) => s.tag === 'clean'))`);
     const swampBefore = await evaluate(`__game.strikeCostIn('swamp')`);
@@ -430,6 +703,7 @@ try {
     // That model barely knows Python, so a ghost haunts the Swamp.
     await press('Escape');
     await sleep(500);
+    await until('__reactor().hauntings.length === 3', 30, 'the new model is measured in the background');
     const haunt = await evaluate(`__reactor().hauntings`);
     console.log(`       bits per letter: ${haunt.map((h) => `${h.mine} ${h.bits.toFixed(2)}${h.haunted ? ' (haunted)' : ''}`).join(', ')}`);
     // Whether a ghost appears is measured, not scripted: models near the line go either way.
@@ -739,8 +1013,9 @@ try {
 } finally {
   chrome.kill();
   server.kill();
+  service && service.kill();
   await sleep(500);
-  try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Chrome may still hold a lock */ }
+  if (!keep) try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Chrome may still hold a lock */ }
 }
 console.log(failures === 0 ? '\nAll good.' : `\n${failures} failed.`);
 process.exit(failures === 0 ? 0 : 1);

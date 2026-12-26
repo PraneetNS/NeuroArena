@@ -1,5 +1,8 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ModelInspectionResult } from '@na/ml-core';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import { ModelInspectionResult, tokenColor } from '@na/ml-core';
+import { visible } from '../beams/AttentionBeams.js';
+import { BeamLink, arcBetween, averageRows, beamOpacity, beamWidth, headHue, pulseSeconds, strongestLinks } from '../beams/beamCore.js';
+import { useCalm } from '../motion/index.js';
 
 export interface AttentionInstrumentProps {
   inspection: ModelInspectionResult;
@@ -7,6 +10,10 @@ export interface AttentionInstrumentProps {
   selectedHead: number;
   onSelectLayerHead: (layer: number, head: number) => void;
 }
+
+/** Arcs drawn at once; more would be a hairball. Every word gets its share, or the first words, which have few to look at, would take them all. */
+const MAX_ARCS = 90;
+const PULSES = 14;
 
 export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
   inspection,
@@ -17,23 +24,20 @@ export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
   const [selectedTokenIdx, setSelectedTokenIdx] = useState<number | null>(null);
   const [directionFilter, setDirectionFilter] = useState<'all' | 'incoming' | 'outgoing'>('all');
   const [minWeightThreshold, setMinWeightThreshold] = useState<number>(0.02);
-  const [hoveredBeam, setHoveredBeam] = useState<{
-    source: number;
-    target: number;
-    weight: number;
-    x: number;
-    y: number;
-  } | null>(null);
-  const [hoveredTokenIdx, setHoveredTokenIdx] = useState<number | null>(null);
+  const [hoveredBeam, setHoveredBeam] = useState<(BeamLink & { x: number; y: number }) | null>(null);
+  const [averaged, setAveraged] = useState(false);
+  const calm = useCalm();
 
-  const containerRef = useRef<HTMLDivElement>(null);
   const tokenRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const { T, attention, nLayers, nHeads } = inspection;
   const currentLayerData = attention[selectedLayer] || attention[0];
   const currentHeadData = currentLayerData?.heads[selectedHead] || currentLayerData?.heads[0];
 
-  const probs = currentHeadData?.probs;
+  const probs = useMemo(
+    () => (averaged && currentLayerData ? averageRows([currentLayerData.heads.map((h) => h.probs)], { layer: 0, head: null }) : currentHeadData?.probs),
+    [averaged, currentLayerData, currentHeadData]
+  );
   const headMetrics = currentHeadData?.metrics;
 
   const avgEntropy = useMemo(() => {
@@ -66,436 +70,127 @@ export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
 
   const arcsRef = useRef<SVGSVGElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
-  // Track token element X coordinates for exact SVG curve anchor points
-  const [tokenCoords, setTokenCoords] = useState<{ x: number; y: number }[]>([]);
 
-  useEffect(() => {
-    const updateCoords = () => {
-      // Same origin as the paths: the SVG itself, with arcs standing on its lower edge.
-      const canvas = arcsRef.current?.getBoundingClientRect();
-      if (!canvas) return;
-
-      const coords: { x: number; y: number }[] = [];
-      for (let i = 0; i < T; i++) {
-        const el = tokenRefs.current[i];
-        if (el) {
-          const rect = el.getBoundingClientRect();
-          coords.push({
-            x: rect.left + rect.width / 2 - canvas.left,
-            y: canvas.height - 2
-          });
-        } else {
-          coords.push({ x: i * 40 + 20, y: canvas.height - 2 });
-        }
-      }
-      setTokenCoords(coords);
-    };
-
-    updateCoords();
-    const strip = stripRef.current;
-    strip?.addEventListener('scroll', updateCoords, { passive: true });
-    const observer = new ResizeObserver(updateCoords);
-    if (arcsRef.current) observer.observe(arcsRef.current);
-    return () => {
-      strip?.removeEventListener('scroll', updateCoords);
-      observer.disconnect();
-    };
-  }, [T, inspection.tokens]);
-
-  // Compute all arc beams for current head
-  const arcs = useMemo(() => {
-    if (!probs || tokenCoords.length < T) return [];
-    const list: Array<{
-      source: number;
-      target: number;
-      weight: number;
-      path: string;
-      sourceX: number;
-      targetX: number;
-    }> = [];
-
-    for (let target = 0; target < T; target++) {
-      for (let source = 0; source <= target; source++) {
-        const weight = probs[target * T + source];
-        if (weight < minWeightThreshold) continue; // Skip beams below interactive cutoff threshold
-
-        const pSource = tokenCoords[source];
-        const pTarget = tokenCoords[target];
-        if (!pSource || !pTarget) continue;
-
-        const distance = Math.abs(pTarget.x - pSource.x);
-        const arcHeight = Math.min(180, Math.max(20, distance * 0.45));
-        const midX = (pSource.x + pTarget.x) / 2;
-        const midY = Math.min(pSource.y, pTarget.y) - arcHeight;
-
-        const path = `M ${pSource.x} ${pSource.y} Q ${midX} ${midY} ${pTarget.x} ${pTarget.y}`;
-
-        list.push({
-          source,
-          target,
-          weight,
-          path,
-          sourceX: pSource.x,
-          targetX: pTarget.x
+  const { arcs, total } = useMemo(() => {
+    const list: BeamLink[] = [];
+    let total = 0;
+    if (probs) {
+      for (let to = 0; to < T; to++) {
+        const row = strongestLinks(probs.slice(to * T, to * T + to + 1), to, 0, minWeightThreshold, T);
+        const wanted = row.filter(({ from }) => {
+          const into = to === selectedTokenIdx, outOf = from === selectedTokenIdx;
+          return selectedTokenIdx === null || (directionFilter === 'incoming' ? into : directionFilter === 'outgoing' ? outOf : into || outOf);
         });
+        total += wanted.length;
+        list.push(...(selectedTokenIdx === null ? wanted.slice(0, Math.max(1, Math.floor(MAX_ARCS / T))) : wanted));
       }
     }
-    return list;
-  }, [probs, tokenCoords, T, minWeightThreshold]);
+    return { arcs: list.sort((a, b) => b.weight - a.weight).slice(0, 2 * MAX_ARCS), total };
+  }, [probs, T, minWeightThreshold, selectedTokenIdx, directionFilter]);
+
+  // The arcs stand on the lower edge of the drawing, above the words wherever the strip is scrolled to.
+  const relay = useRef(() => {});
+  relay.current = () => {
+    const svg = arcsRef.current;
+    if (!svg) return;
+    const box = svg.getBoundingClientRect();
+    const at = tokenRefs.current.slice(0, T).map((el) => {
+      const r = el?.getBoundingClientRect();
+      return { x: r ? r.left + r.width / 2 - box.left : 0, top: box.height - 3, bottom: box.height - 3 };
+    });
+    svg.querySelectorAll('g').forEach((g, i) => {
+      const arc = arcs[i];
+      if (!arc || !at[arc.to]) return;
+      const { d } = arcBetween(at[arc.from], at[arc.to], Math.max(20, box.height - 16), 0.55);
+      for (const path of g.children) path.setAttribute('d', d);
+    });
+  };
+  useLayoutEffect(() => { relay.current(); });
+  useEffect(() => {
+    const strip = stripRef.current!;
+    const redraw = (): void => relay.current();
+    strip.addEventListener('scroll', redraw, { passive: true });
+    const observer = new ResizeObserver(redraw);
+    observer.observe(arcsRef.current!);
+    observer.observe(strip);
+    return () => { strip.removeEventListener('scroll', redraw); observer.disconnect(); };
+  }, []);
+
+  // The last stage of the logit lens is the model's real output: what it expects after this word.
+  const next = selectedTokenIdx === null ? null : inspection.logitLens[inspection.logitLens.length - 1]?.positions[selectedTokenIdx]?.top5;
+  const hue = headHue(averaged ? null : selectedHead, nHeads);
+  const most = Math.log2(Math.max(2, T));
 
   return (
-    <div style={{ display: 'flex', gap: 'var(--na-space-4)', height: '100%', overflow: 'hidden' }}>
-      {/* Main Interactive Arc View */}
-      <div
-        ref={containerRef}
-        style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          backgroundColor: 'var(--na-surface)',
-          border: '1px solid var(--na-line)',
-          borderRadius: 'var(--na-radius-base)',
-          position: 'relative',
-          overflow: 'hidden',
-          padding: 'var(--na-space-4)'
-        }}
-      >
-        {/* Top Controls Header */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 'var(--na-space-4)',
-            borderBottom: '1px solid var(--na-line)',
-            paddingBottom: 'var(--na-space-3)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-4)' }}>
-            {/* Layer Selector */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-2)' }}>
-              <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Layer:</span>
-              <div style={{ display: 'flex', gap: 'var(--na-space-1)' }}>
-                {Array.from({ length: nLayers }).map((_, l) => (
-                  <button
-                    key={l}
-                    onClick={() => onSelectLayerHead(l, selectedHead)}
-                    style={{
-                      padding: '2px 8px',
-                      fontSize: 'var(--na-text-xs)',
-                      fontFamily: 'var(--na-font-mono)',
-                      borderRadius: 'var(--na-radius-sm)',
-                      backgroundColor: selectedLayer === l ? 'var(--na-accent)' : 'var(--na-raised)',
-                      color: selectedLayer === l ? 'var(--na-ink)' : 'var(--na-text)',
-                      border: '1px solid var(--na-line)',
-                      cursor: 'pointer',
-                      fontWeight: selectedLayer === l ? 600 : 400
-                    }}
-                  >
-                    L{l}
-                  </button>
-                ))}
-              </div>
+    <div className="na-obs-attention">
+      <section className="na-obs-card na-obs-arcs">
+        <header>
+          <div className="na-beams-pickers">
+            <div className="na-beams-pick" role="group" aria-label="Layer">
+              <span>Layer</span>
+              {Array.from({ length: nLayers }, (_, l) => <button key={l} type="button" aria-pressed={selectedLayer === l} onClick={() => onSelectLayerHead(l, selectedHead)}>L{l}</button>)}
             </div>
-
-            {/* Head Selector */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-2)' }}>
-              <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Head:</span>
-              <div style={{ display: 'flex', gap: 'var(--na-space-1)' }}>
-                {Array.from({ length: nHeads }).map((_, h) => (
-                  <button
-                    key={h}
-                    onClick={() => onSelectLayerHead(selectedLayer, h)}
-                    style={{
-                      padding: '2px 8px',
-                      fontSize: 'var(--na-text-xs)',
-                      fontFamily: 'var(--na-font-mono)',
-                      borderRadius: 'var(--na-radius-sm)',
-                      backgroundColor: selectedHead === h ? 'var(--na-accent-cool)' : 'var(--na-raised)',
-                      color: selectedHead === h ? 'var(--na-ink)' : 'var(--na-text)',
-                      border: '1px solid var(--na-line)',
-                      cursor: 'pointer',
-                      fontWeight: selectedHead === h ? 600 : 400
-                    }}
-                  >
-                    H{h}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Weight Cutoff Threshold Slider */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-2)' }}>
-              <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Cutoff:</span>
-              <input
-                type="range"
-                min="0.01"
-                max="0.25"
-                step="0.01"
-                value={minWeightThreshold}
-                onChange={(e) => setMinWeightThreshold(parseFloat(e.target.value) || 0.01)}
-                style={{ width: '64px', cursor: 'pointer' }}
-                title={`Filter out attention beams below ${(minWeightThreshold * 100).toFixed(0)}% weight`}
-              />
-              <span style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)' }}>
-                {(minWeightThreshold * 100).toFixed(0)}%
-              </span>
-            </div>
-          </div>
-
-          {/* Active Head Summary Tag */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-2)' }}>
-            {headMetrics?.entropy != null && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--na-space-1)',
-                  backgroundColor: 'var(--na-raised)',
-                  padding: '2px 6px',
-                  borderRadius: 'var(--na-radius-sm)',
-                  border: '1px solid var(--na-line)'
-                }}
-                title={`Head entropy: ${headMetrics.entropy.toFixed(3)} bits (${(headMetrics.entropy * Math.LN2).toFixed(3)} nats) — ${Math.min(100, Math.max(0, (headMetrics.entropy / Math.log2(Math.max(2, T))) * 100)).toFixed(1)}% of maximum ${Math.log2(Math.max(2, T)).toFixed(2)}b over T=${T} tokens`}
-              >
-                <span
-                  style={{
-                    fontSize: 'var(--na-text-xs)',
-                    fontFamily: 'var(--na-font-mono)',
-                    color: 'var(--na-accent-cool)'
-                  }}
-                >
-                  H: {headMetrics.entropy.toFixed(2)}b
-                </span>
-                <div
-                  style={{
-                    width: '32px',
-                    height: '4px',
-                    backgroundColor: 'var(--na-line)',
-                    borderRadius: '2px',
-                    overflow: 'hidden'
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${Math.min(100, Math.max(0, (headMetrics.entropy / Math.log2(Math.max(2, T))) * 100))}%`,
-                      height: '100%',
-                      backgroundColor: 'var(--na-accent-cool)',
-                      borderRadius: '2px'
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-            <span
-              style={{
-                fontSize: 'var(--na-text-xs)',
-                fontFamily: 'var(--na-font-mono)',
-                color: 'var(--na-muted)',
-                backgroundColor: 'var(--na-raised)',
-                padding: '3px 8px',
-                borderRadius: 'var(--na-radius-sm)',
-                border: '1px solid var(--na-line)'
-              }}
-              title="Number of active attention beams exceeding cutoff threshold"
-            >
-              {arcs.length} beams
-            </span>
-            <span
-              style={{
-                fontSize: 'var(--na-text-xs)',
-                color: avgEntropy < 2.0 ? 'var(--na-accent)' : 'var(--na-muted)',
-                backgroundColor: 'var(--na-card-bg)',
-                padding: '3px 8px',
-                borderRadius: 'var(--na-radius-full)',
-                border: '1px solid var(--na-line)'
-              }}
-              title="Mean Shannon entropy across queries (lower indicates sharper, more focused attention)"
-            >
-              H: {avgEntropy.toFixed(2)} bits
-            </span>
-            {perTokenEntropies.length > 1 && (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  backgroundColor: 'var(--na-card-bg)',
-                  padding: '2px 8px',
-                  borderRadius: 'var(--na-radius-full)',
-                  border: '1px solid var(--na-line)'
-                }}
-                title="Token-by-token attention entropy sparkline (0 to T-1)"
-              >
-                <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>profile:</span>
-                <svg width="48" height="14" style={{ overflow: 'visible', verticalAlign: 'middle' }}>
-                  {(() => {
-                    const maxH = Math.max(0.1, ...perTokenEntropies);
-                    const pts = perTokenEntropies.map((h, i) => {
-                      const x = (i / (perTokenEntropies.length - 1)) * 48;
-                      const y = 13 - (h / maxH) * 11;
-                      return `${x.toFixed(1)},${y.toFixed(1)}`;
-                    }).join(' ');
-                    return (
-                      <polyline
-                        points={pts}
-                        fill="none"
-                        stroke="var(--na-accent)"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    );
-                  })()}
-                </svg>
-              </span>
-            )}
-            {headMetrics?.label && (
-              <span
-                style={{
-                  fontSize: 'var(--na-text-xs)',
-                  color: 'var(--na-accent)',
-                  backgroundColor: 'var(--na-accent-muted)',
-                  padding: '3px 8px',
-                  borderRadius: 'var(--na-radius-full)',
-                  border: '1px solid var(--na-accent-glow)'
-                }}
-              >
-                {headMetrics.label}
-              </span>
-            )}
-            {selectedTokenIdx !== null && (
-              <div style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
-                <div style={{ display: 'inline-flex', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', overflow: 'hidden' }}>
-                  {(['all', 'incoming', 'outgoing'] as const).map(dir => (
-                    <button
-                      key={dir}
-                      onClick={() => setDirectionFilter(dir)}
-                      style={{
-                        padding: '2px 6px',
-                        fontSize: 'var(--na-text-xs)',
-                        color: directionFilter === dir ? 'var(--na-accent)' : 'var(--na-muted)',
-                        backgroundColor: directionFilter === dir ? 'var(--na-accent-muted)' : 'transparent',
-                        border: 'none',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {dir}
-                    </button>
-                  ))}
-                </div>
+            <div className="na-beams-pick" role="group" aria-label="Head">
+              <span>Head</span>
+              <button type="button" aria-pressed={averaged} onClick={() => setAveraged(true)}>Average</button>
+              {Array.from({ length: nHeads }, (_, h) => (
                 <button
-                  onClick={() => setSelectedTokenIdx(null)}
-                  style={{
-                    padding: '2px 6px',
-                    fontSize: 'var(--na-text-xs)',
-                    color: 'var(--na-muted)',
-                    backgroundColor: 'transparent',
-                    border: '1px solid var(--na-line)',
-                    borderRadius: 'var(--na-radius-sm)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Clear (Pos {selectedTokenIdx})
-                </button>
-              </div>
-            )}
+                  key={h} type="button" aria-pressed={!averaged && selectedHead === h} style={{ '--beam': `hsl(${headHue(h, nHeads)} 90% 74%)` } as React.CSSProperties}
+                  onClick={() => { setAveraged(false); onSelectLayerHead(selectedLayer, h); }}
+                >H{h}</button>
+              ))}
+            </div>
+            <label className="na-obs-cutoff" title={`Hide beams under ${(minWeightThreshold * 100).toFixed(0)}% of the attention`}>
+              Cutoff
+              <input type="range" min="0.01" max="0.25" step="0.01" value={minWeightThreshold} onChange={(e) => setMinWeightThreshold(parseFloat(e.target.value) || 0.01)} />
+              <output>{(minWeightThreshold * 100).toFixed(0)}%</output>
+            </label>
           </div>
-        </div>
+          <div className="na-obs-facts">
+            <span title="Beams above the cutoff">{total > arcs.length ? `strongest ${arcs.length} of ${total}` : arcs.length} beams</span>
+            <span title={`Average over the words. Low means focused on few words, ${most.toFixed(2)} would be even over all ${T}.`}>
+              spread {avgEntropy.toFixed(2)} bits
+              {perTokenEntropies.length > 1 && (
+                <svg width="48" height="14" aria-hidden="true">
+                  <polyline
+                    points={perTokenEntropies.map((h, i) => `${((i / (perTokenEntropies.length - 1)) * 48).toFixed(1)},${(13 - (h / Math.max(0.1, ...perTokenEntropies)) * 11).toFixed(1)}`).join(' ')}
+                    fill="none" stroke="var(--na-weight)" strokeWidth="1.5" strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+            </span>
+            {!averaged && headMetrics?.label && <span data-hot>{headMetrics.label}</span>}
+          </div>
+        </header>
 
-        {/* SVG Arcs Canvas */}
-        <div style={{ flex: 1, position: 'relative', minHeight: '260px' }}>
-          <svg
-            ref={arcsRef}
-            data-testid="attention-arcs"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              pointerEvents: 'stroke'
-            }}
-          >
-            {arcs.map((arc, idx) => {
-              const isSource = selectedTokenIdx !== null && arc.source === selectedTokenIdx;
-              const isTarget = selectedTokenIdx !== null && arc.target === selectedTokenIdx;
-              let isIsolated = selectedTokenIdx === null;
-              if (selectedTokenIdx !== null) {
-                if (directionFilter === 'all') isIsolated = isSource || isTarget;
-                else if (directionFilter === 'incoming') isIsolated = isTarget;
-                else if (directionFilter === 'outgoing') isIsolated = isSource;
-              }
-
-              if (!isIsolated) return null;
-
-              const strokeOpacity = Math.max(0.12, Math.min(0.95, arc.weight * (isIsolated && selectedTokenIdx !== null ? 1.5 : 1.0)));
-              const strokeWidth = Math.max(1, arc.weight * 5);
-              const color = isTarget ? 'var(--na-accent)' : isSource ? 'var(--na-accent-cool)' : 'var(--na-accent-cool)';
-
-              return (
+        <div className="na-obs-canvas" style={{ '--beam': `hsl(${hue} 90% 74%)` } as React.CSSProperties}>
+          <svg ref={arcsRef} data-testid="attention-arcs" className="na-beams-svg" data-lit={hoveredBeam !== null}>
+            {arcs.map((arc, i) => (
+              <g key={`${selectedLayer}-${averaged ? 'a' : selectedHead}-${arc.to}-${arc.from}`} className="na-beam" data-lit={hoveredBeam?.from === arc.from && hoveredBeam.to === arc.to} data-into={arc.to === selectedTokenIdx}>
+                <path className="na-beam-core" pathLength={1} style={{ strokeWidth: beamWidth(arc.weight) * 0.8, strokeOpacity: beamOpacity(arc.weight) * (selectedTokenIdx === null ? 0.7 : 1) }} />
                 <path
-                  key={idx}
-                  d={arc.path}
-                  fill="none"
-                  stroke={color}
-                  strokeWidth={strokeWidth}
-                  strokeOpacity={strokeOpacity}
-                  strokeLinecap="round"
-                  style={{
-                    cursor: 'pointer',
-                    transition: 'stroke-width var(--na-duration-fast) var(--na-ease-standard)'
-                  }}
-                  onMouseEnter={(e) => {
-                    const rect = containerRef.current?.getBoundingClientRect();
-                    setHoveredBeam({
-                      source: arc.source,
-                      target: arc.target,
-                      weight: arc.weight,
-                      x: e.clientX - (rect?.left || 0),
-                      y: e.clientY - (rect?.top || 0) - 20
-                    });
+                  className="na-beam-hit"
+                  onMouseMove={(e) => {
+                    const box = arcsRef.current!.getBoundingClientRect();
+                    setHoveredBeam({ ...arc, x: Math.min(box.width - 120, Math.max(120, e.clientX - box.left)), y: Math.max(34, e.clientY - box.top) });
                   }}
                   onMouseLeave={() => setHoveredBeam(null)}
-                  onClick={() => setSelectedTokenIdx(arc.target)}
+                  onClick={() => setSelectedTokenIdx(arc.to)}
                 />
-              );
-            })}
+                {!calm && i < PULSES && <path className="na-beam-pulse" pathLength={1} style={{ strokeWidth: beamWidth(arc.weight) * 0.8 + 1.2, strokeOpacity: 0.85, animationDuration: `${pulseSeconds(arc.weight)}s` }} />}
+              </g>
+            ))}
           </svg>
-
-          {/* Hovered Beam Tooltip */}
           {hoveredBeam && (
-            <div
-              style={{
-                position: 'absolute',
-                left: `${hoveredBeam.x}px`,
-                top: `${hoveredBeam.y}px`,
-                transform: 'translate(-50%, -100%)',
-                backgroundColor: 'var(--na-ink)',
-                border: '1px solid var(--na-accent-cool)',
-                borderRadius: 'var(--na-radius-sm)',
-                padding: '4px 8px',
-                fontSize: 'var(--na-text-xs)',
-                fontFamily: 'var(--na-font-mono)',
-                color: 'var(--na-text)',
-                boxShadow: '0 4px 12px var(--na-overlay)',
-                pointerEvents: 'none',
-                zIndex: 'var(--na-z-tooltip)',
-                whiteSpace: 'nowrap'
-              }}
-            >
-              <span>{inspection.tokenStrings[hoveredBeam.target]}</span>
-              <span style={{ color: 'var(--na-muted)', margin: '0 4px' }}>attends to</span>
-              <span>{inspection.tokenStrings[hoveredBeam.source]}</span>
-              <span style={{ color: 'var(--na-accent-cool)', marginLeft: '6px', fontWeight: 600 }}>
-                ({hoveredBeam.weight.toFixed(4)})
-              </span>
+            <div className="na-beams-tip" style={{ transform: `translate(${hoveredBeam.x}px, ${hoveredBeam.y - 8}px) translate(-50%, -100%)` }}>
+              <b>{visible(inspection.tokenStrings[hoveredBeam.to])}</b> looks at <b>{visible(inspection.tokenStrings[hoveredBeam.from])}</b> {(hoveredBeam.weight * 100).toFixed(1)}%
             </div>
           )}
         </div>
 
-        {/* Horizontal Tokens Row */}
         <div
           ref={stripRef}
+          className="na-obs-strip"
           tabIndex={0}
           role="region"
           aria-label="Attention token strip. Use Left and Right arrow keys to navigate tokens."
@@ -510,208 +205,62 @@ export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
               setSelectedTokenIdx(null);
             }
           }}
-          style={{
-            display: 'flex',
-            gap: 'var(--na-space-1)',
-            overflowX: 'auto',
-            paddingTop: 'var(--na-space-3)',
-            borderTop: '1px solid var(--na-line)',
-            alignItems: 'flex-start',
-            outline: 'none'
-          }}
         >
-          {inspection.tokens.map((_tokId, idx) => {
+          {inspection.tokens.map((id, idx) => {
             const isSelected = selectedTokenIdx === idx;
-            const isHovered = hoveredTokenIdx === idx;
-
-            // Compute attention received by this token when another token is selected
-            let receivedWeight = 0;
-            if (selectedTokenIdx !== null && probs) {
-              receivedWeight = probs[selectedTokenIdx * T + idx];
-            }
-
+            const received = selectedTokenIdx !== null && probs && idx <= selectedTokenIdx ? probs[selectedTokenIdx * T + idx] : 0;
             return (
               <button
                 key={idx}
-                ref={(el) => {
-                  tokenRefs.current[idx] = el;
-                }}
-                role="button"
+                ref={(el) => { tokenRefs.current[idx] = el; }}
+                className="na-beam-chip"
+                data-role={isSelected ? 'to' : received >= minWeightThreshold ? 'from' : ''}
                 aria-pressed={isSelected}
-                aria-label={`Token ${idx}: ${inspection.tokenStrings[idx]}${selectedTokenIdx !== null ? ` (weight: ${(receivedWeight * 100).toFixed(1)}%)` : ''}`}
+                aria-label={`Token ${idx}: ${inspection.tokenStrings[idx]}${selectedTokenIdx !== null ? ` (weight: ${(received * 100).toFixed(1)}%)` : ''}`}
+                style={{ '--hue': tokenColor(id), '--tint': tokenColor(id, 60, 0.13), '--w': received } as React.CSSProperties}
                 onClick={() => setSelectedTokenIdx(isSelected ? null : idx)}
-                onMouseEnter={() => setHoveredTokenIdx(idx)}
-                onMouseLeave={() => setHoveredTokenIdx(null)}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  padding: '4px 6px',
-                  backgroundColor: isSelected
-                    ? 'var(--na-accent)'
-                    : isHovered
-                    ? 'var(--na-raised)'
-                    : 'var(--na-surface)',
-                  color: isSelected ? 'var(--na-ink)' : 'var(--na-text)',
-                  border: `1px solid ${
-                    isSelected
-                      ? 'var(--na-accent)'
-                      : receivedWeight > 0.1
-                      ? 'var(--na-accent-cool)'
-                      : 'var(--na-line)'
-                  }`,
-                  borderRadius: 'var(--na-radius-sm)',
-                  cursor: 'pointer',
-                  minWidth: '28px',
-                  flexShrink: 0,
-                  transition: 'background-color var(--na-duration-fast)'
-                }}
               >
-                <span
-                  style={{
-                    fontFamily: 'var(--na-font-mono)',
-                    fontSize: 'var(--na-text-xs)',
-                    fontWeight: isSelected ? 600 : 400
-                  }}
-                >
-                  {inspection.tokenStrings[idx]}
-                </span>
-                <span
-                  style={{
-                    fontSize: 'var(--na-text-xs)',
-                    color: isSelected ? 'var(--na-ink)' : 'var(--na-muted)',
-                    fontFamily: 'var(--na-font-mono)',
-                    opacity: 0.85
-                  }}
-                >
-                  {idx}
-                </span>
+                {visible(inspection.tokenStrings[idx])}
+                <small>{received >= 0.005 ? `${(received * 100).toFixed(0)}%` : idx}</small>
               </button>
             );
           })}
         </div>
-      </div>
 
-      {/* Head Cards Sidebar */}
-      <div
-        style={{
-          width: '320px',
-          display: 'flex',
-          flexDirection: 'column',
-          backgroundColor: 'var(--na-surface)',
-          border: '1px solid var(--na-line)',
-          borderRadius: 'var(--na-radius-base)',
-          overflow: 'hidden'
-        }}
-      >
-        <div
-          style={{
-            padding: 'var(--na-space-3) var(--na-space-4)',
-            borderBottom: '1px solid var(--na-line)',
-            fontSize: 'var(--na-text-sm)',
-            fontWeight: 600,
-            color: 'var(--na-text)'
-          }}
-        >
-          Attention Head Cards ({nLayers * nHeads} Total)
-        </div>
-
-        <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--na-space-3)', display: 'flex', flexDirection: 'column', gap: 'var(--na-space-2)' }}>
-          {attention.flatMap((layerData) =>
-            layerData.heads.map((headData) => {
-              const isSelected = selectedLayer === headData.layer && selectedHead === headData.head;
-              const { metrics } = headData;
-
-              return (
-                <div
-                  key={`${headData.layer}-${headData.head}`}
-                  onClick={() => onSelectLayerHead(headData.layer, headData.head)}
-                  style={{
-                    padding: 'var(--na-space-3)',
-                    backgroundColor: isSelected ? 'var(--na-raised)' : 'var(--na-surface)',
-                    border: `1px solid ${isSelected ? 'var(--na-accent-cool)' : 'var(--na-line)'}`,
-                    borderRadius: 'var(--na-radius-sm)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 'var(--na-space-1)',
-                    transition: 'border-color var(--na-duration-fast)'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span
-                      style={{
-                        fontFamily: 'var(--na-font-mono)',
-                        fontSize: 'var(--na-text-xs)',
-                        fontWeight: 600,
-                        color: isSelected ? 'var(--na-accent-cool)' : 'var(--na-text)'
-                      }}
-                    >
-                      Layer {headData.layer} · Head {headData.head}
-                    </span>
-                    {metrics.label && (
-                      <span
-                        style={{
-                          fontSize: 'var(--na-text-xs)',
-                          color: 'var(--na-accent)',
-                          backgroundColor: 'var(--na-accent-muted)',
-                          padding: '1px 6px',
-                          borderRadius: 'var(--na-radius-full)'
-                        }}
-                      >
-                        Specialized
-                      </span>
-                    )}
-                  </div>
-
-                  {metrics.label && (
-                    <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)', fontStyle: 'italic' }}>
-                      "{metrics.label}"
-                    </div>
-                  )}
-
-                  {/* Quantitative Metric Grid */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: 'var(--na-space-1)',
-                      marginTop: 'var(--na-space-1)',
-                      fontSize: 'var(--na-text-xs)',
-                      fontFamily: 'var(--na-font-mono)'
-                    }}
-                  >
-                    <div style={{ color: 'var(--na-muted)' }}>
-                      Prev-Token:{' '}
-                      <span style={{ color: 'var(--na-text)', fontWeight: 600 }}>
-                        {metrics.prevTokenScore.toFixed(3)}
-                      </span>
-                    </div>
-                    <div style={{ color: 'var(--na-muted)' }}>
-                      Sink Mass:{' '}
-                      <span style={{ color: 'var(--na-text)', fontWeight: 600 }}>
-                        {metrics.firstTokenScore.toFixed(3)}
-                      </span>
-                    </div>
-                    <div style={{ color: 'var(--na-muted)' }}>
-                      Local Window:{' '}
-                      <span style={{ color: 'var(--na-text)', fontWeight: 600 }}>
-                        {metrics.localWindowScore.toFixed(3)}
-                      </span>
-                    </div>
-                    <div style={{ color: 'var(--na-muted)' }}>
-                      Entropy:{' '}
-                      <span style={{ color: 'var(--na-text)', fontWeight: 600 }}>
-                        {metrics.entropy.toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
+        <footer>
+          {selectedTokenIdx === null ? <p>Click a word to follow only its beams.</p> : (
+            <>
+              <div className="na-beams-pick" role="group" aria-label="Which beams">
+                {([['all', 'Both ways'], ['incoming', 'What it looked at'], ['outgoing', 'What looked at it']] as const).map(([dir, label]) => (
+                  <button key={dir} type="button" aria-pressed={directionFilter === dir} onClick={() => setDirectionFilter(dir)}>{label}</button>
+                ))}
+              </div>
+              {next && <p className="na-obs-next">After “{visible(inspection.tokenStrings[selectedTokenIdx].trim())}” it expects {next.map((c) => <span key={c.tokenId}>{visible(c.tokenStr)} <small>{(c.prob * 100).toFixed(0)}%</small></span>)}</p>}
+              <button type="button" className="na-button na-button--ghost na-button--sm" onClick={() => setSelectedTokenIdx(null)}>Show all</button>
+            </>
           )}
+        </footer>
+      </section>
+
+      <aside className="na-obs-card na-obs-heads">
+        <h3>{nLayers * nHeads} attention heads</h3>
+        <div>
+          {attention.flatMap((layerData) => layerData.heads.map(({ layer, head, metrics }) => (
+            <button
+              key={`${layer}-${head}`} type="button" aria-pressed={!averaged && selectedLayer === layer && selectedHead === head}
+              style={{ '--beam': `hsl(${headHue(head, nHeads)} 90% 74%)` } as React.CSSProperties}
+              onClick={() => { setAveraged(false); onSelectLayerHead(layer, head); }}
+            >
+              <b>Layer {layer} · Head {head}</b>
+              {metrics.label && <em>{metrics.label}</em>}
+              {([['Word before', metrics.prevTokenScore], ['First word', metrics.firstTokenScore], ['Close by', metrics.localWindowScore]] as const).map(([name, v]) => (
+                <span key={name}>{name}<i><i style={{ transform: `scaleX(${Math.min(1, v)})` }} /></i><small>{(v * 100).toFixed(0)}%</small></span>
+              ))}
+              <span title="Bits. Low means it looks at few words at a time.">Spread<i><i style={{ transform: `scaleX(${Math.min(1, metrics.entropy / Math.LN2 / most)})` }} /></i><small>{(metrics.entropy / Math.LN2).toFixed(1)}b</small></span>
+            </button>
+          )))}
         </div>
-      </div>
+      </aside>
     </div>
   );
 };

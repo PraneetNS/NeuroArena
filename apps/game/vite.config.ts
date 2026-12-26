@@ -2,6 +2,10 @@ import { defineConfig } from 'vite';
 import path from 'path';
 import fs from 'fs';
 import react from '@vitejs/plugin-react';
+import { createRequire } from 'module';
+
+/** The runtime files of exactly the ONNX Runtime that Transformers.js was built with. */
+const ortRuntime = path.dirname(createRequire(fs.realpathSync(path.resolve(__dirname, 'node_modules/@huggingface/transformers/package.json'))).resolve('onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm'));
 
 function strictStatic404Plugin() {
   return {
@@ -112,10 +116,12 @@ export default defineConfig({
       { find: '@na/ml-core', replacement: path.resolve(__dirname, '../../packages/ml-core/src') },
       { find: '@nа/ml-core', replacement: path.resolve(__dirname, '../../packages/ml-core/src') },
       { find: '@na/engine', replacement: path.resolve(__dirname, '../../packages/engine/src') },
+      { find: '@ort-runtime', replacement: ortRuntime },
       { find: '@na/ui/styles', replacement: path.resolve(__dirname, '../../packages/ui/src/styles/theme.css') },
       { find: '@na/ui', replacement: path.resolve(__dirname, '../../packages/ui/src') }
     ]
   },
+  worker: { format: 'es' },
   build: {
     target: 'esnext'
   }

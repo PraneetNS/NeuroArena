@@ -1,6 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import * as m from 'motion/react-m';
 import { KEYMAP } from '@na/game-core';
 import { AdaptationPanel } from './AdaptationPanel.js';
+import { AttentionBeams, BeamToken, HeadPicker } from '../beams/AttentionBeams.js';
+import { AttentionSource, useAttention, useAttentionSource } from '../beams/useAttention.js';
+import { HeadChoice, averageRows, headHue, rowsFor, strongestLinks, windowStart } from '../beams/beamCore.js';
+import { MotionRoot, modalVariants, useCalm } from '../motion/index.js';
 
 export interface CandidateTokenMeta {
   id: number;
@@ -25,6 +30,8 @@ export interface OracleBranch {
   prompt: string;
   tokens: OracleTokenStep[];
   label: string;
+  /** The model that wrote it, which may not be the one chosen now. */
+  modelId?: string;
 }
 
 /** A model the Oracle can speak with. */
@@ -46,6 +53,10 @@ export interface OracleModalProps {
   onImportModel?: (file: File) => Promise<void>;
   onDeleteModel?: (id: string) => void;
   onPrompted?: () => void;
+  /** Weights and tokenizer of a model, to show what it looks at. Null when they are not at hand. Without it there are no beams. */
+  loadAttentionSource?: (id: string) => Promise<AttentionSource | null>;
+  /** Shown above the recorded runs: teaching the Elder live. */
+  teach?: React.ReactNode;
   isOpen: boolean;
   onClose: () => void;
   onOpenCodex?: (entryId?: string) => void;
@@ -69,6 +80,16 @@ export interface OracleModalProps {
   ) => Promise<void>;
 }
 
+// Expected words in the calm colour, surprising ones in red.
+const getSurpriseColor = (surprise: number): string => (surprise < 2 ? 'var(--na-success)' : surprise < 4.5 ? 'var(--na-warning)' : 'var(--na-danger)');
+
+const Slider: React.FC<{ label: string; hint: string; min: number; max: number; step: number; value: number; digits?: number; disabled: boolean; onChange: (v: number) => void }> = ({ label, hint, value, digits = 2, onChange, ...input }) => (
+  <label className="na-oracle-slider" title={hint}>
+    <span>{label}</span><output>{value.toFixed(digits)}</output>
+    <input type="range" value={value} onChange={(e) => onChange(Number(e.target.value))} {...input} />
+  </label>
+);
+
 export const OracleModal: React.FC<OracleModalProps> = ({
   isOpen,
   onClose,
@@ -84,7 +105,9 @@ export const OracleModal: React.FC<OracleModalProps> = ({
   onExportModel,
   onImportModel,
   onDeleteModel,
-  onPrompted
+  onPrompted,
+  loadAttentionSource,
+  teach
 }) => {
   const activeModel = models.find((m) => m.id === activeModelId);
   const importRef = useRef<HTMLInputElement>(null);
@@ -113,6 +136,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
   const [activeBranchId, setActiveBranchId] = useState('root');
   const [selectedTokenIndex, setSelectedTokenIndex] = useState<number | null>(null);
   const [copiedTranscript, setCopiedTranscript] = useState(false);
+  const [run, setRun] = useState(0); // counts generations, so attention read from an old text is never drawn on a new one
   const [genTokensPerSec, setGenTokensPerSec] = useState<number | null>(null);
 
   // Tab & Fine-Tune panel state
@@ -131,6 +155,50 @@ export const OracleModal: React.FC<OracleModalProps> = ({
     if (!curr.parentId) break;
     curr = branches.find((b) => b.id === curr!.parentId);
   }
+
+  // What the model looked at. The beams walk through the text at a pace one can follow; the text itself never waits.
+  const calm = useCalm();
+  const [beamsOn, setBeamsOn] = useState(true);
+  const [choice, setChoice] = useState<HeadChoice>({ layer: null, head: null });
+  const [walk, setWalk] = useState(-1);
+  const textKey = `${activeBranchId}:${run}`;
+  const written = activeTokens.length;
+  // With one or two processor cores the second model would slow the first one down, so it waits until the text is done.
+  const mayRead = isOpen && beamsOn && written > 0 && (!isGenerating || (navigator.hardwareConcurrency ?? 4) > 2);
+  const { source, problem: noSource } = useAttentionSource(activeBranch.modelId, loadAttentionSource, mayRead);
+  const promptIds = useMemo(() => {
+    if (!source || !written) return null;
+    const ids = Array.from(source.tokenizer.encode(activeBranch.prompt));
+    return ids.length ? ids : [0]; // an empty prompt is read as token 0
+  }, [source, activeBranch.prompt, written > 0]);
+  const ids = useMemo(() => [...(promptIds ?? []), ...activeTokens.map((t) => t.tokenId)], [promptIds, activeTokens]);
+  const offset = promptIds?.length ?? 0;
+  const latest = written - 1;
+  const step = selectedTokenIndex !== null && selectedTokenIndex < written ? selectedTokenIndex : Math.min(walk, latest);
+  const { grid, problem: noReading } = useAttention(isOpen && beamsOn ? source : null, ids, mayRead && promptIds && step >= 0 ? offset + step : -1, textKey);
+  const beamProblem = noSource ?? noReading;
+  const following = Boolean(source && mayRead && !beamProblem);
+  useEffect(() => { setWalk(-1); }, [textKey]);
+  const newest = useRef(latest);
+  newest.current = latest;
+  const behind = walk < latest;
+  useEffect(() => {
+    if (!behind) return;
+    if (!following || calm || walk < 0) { setWalk(following && !calm ? 0 : latest); return; }
+    if (!grid || selectedTokenIndex !== null) return;
+    // Not restarted by every new word, or a fast model would never let it fire.
+    const timer = setTimeout(() => setWalk((w) => w + Math.max(1, Math.ceil((newest.current - w) / 4))), 260);
+    return () => clearTimeout(timer);
+  }, [walk, behind, following, calm, grid, selectedTokenIndex, following && !calm ? 0 : latest]);
+  const links = useMemo(() => (grid ? strongestLinks(averageRows(rowsFor(grid, offset + step), choice), offset + step, grid.start) : []), [grid, offset, step, choice]);
+  const horizon = source && step >= 0 ? windowStart(offset + step, source.config.contextLen) : 0;
+  const beamTokens = useMemo((): BeamToken[] => [
+    ...(promptIds ?? []).map((id, i): BeamToken => ({ id, text: source!.tokenizer.decode([id]), state: i < horizon ? 'far' : undefined, title: i < horizon ? 'Too far back: the model no longer saw this word' : undefined })),
+    ...activeTokens.map((t, i): BeamToken => ({
+      id: t.tokenId, text: t.token, mark: getSurpriseColor(t.surprise), state: offset + i < horizon ? 'far' : undefined,
+      title: `Word ${i + 1}. Surprise ${t.surprise.toFixed(2)} bits, entropy ${t.entropy.toFixed(2)} bits. Click to see what it came from.`
+    }))
+  ], [promptIds, activeTokens, source, horizon, offset]);
 
   const avgEntropy = activeTokens.length > 0
     ? (activeTokens.reduce((acc, t) => acc + t.entropy, 0) / activeTokens.length).toFixed(2)
@@ -196,14 +264,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Surprise tint color resolver based on design tokens
-  const getSurpriseColor = (surprise: number): string => {
-    if (surprise < 2.0) return 'var(--na-accent-cool)';
-    if (surprise < 4.5) return 'var(--na-warning)';
-    return 'var(--na-danger)';
-  };
-
-  const handleStartGeneration = async (customPrompt?: string, _fromStep = -1, branchToUpdate?: string) => {
+  const handleStartGeneration = async (customPrompt?: string, branchToUpdate?: string) => {
     if (isGenerating) return;
     setIsGenerating(true);
     setGenerationError(null);
@@ -211,9 +272,14 @@ export const OracleModal: React.FC<OracleModalProps> = ({
     abortControllerRef.current = controller;
 
     const currentBranchId = branchToUpdate || activeBranchId;
-    const effectivePrompt = customPrompt ?? prompt;
-    // A new question starts a new scroll; forks keep the tokens they branched from.
-    setBranches((prev) => prev.map((b) => (b.id === currentBranchId && b.parentId === null ? { ...b, prompt: effectivePrompt, tokens: [] } : b)));
+    const branch = branches.find((b) => b.id === currentBranchId);
+    // A fork goes on from its own words. They become its prompt, so the model really reads what is on the page.
+    const goOn = Boolean(branch?.parentId && branch.tokens.length && prompt === branch.prompt);
+    const effectivePrompt = customPrompt ?? (goOn ? branch!.prompt + branch!.tokens.map((t) => t.token).join('') : prompt);
+    if (goOn) setPrompt(effectivePrompt);
+    setSelectedTokenIndex(null);
+    setRun((r) => r + 1);
+    setBranches((prev) => prev.map((b) => (b.id === currentBranchId ? { ...b, prompt: effectivePrompt, tokens: [], modelId: activeModelId } : b)));
     const genStartTime = performance.now();
     let genCount = 0;
 
@@ -299,850 +365,206 @@ export const OracleModal: React.FC<OracleModalProps> = ({
       forkStep: stepIndex,
       prompt: activeBranch.prompt,
       tokens: [...tokensUpToFork, newForkStepToken],
+      modelId: activeBranch.modelId,
       label: `Fork @ Step ${stepIndex + 1} ("${candidate.tokenStr.trim()}")`
     };
 
     setBranches((prev) => [...prev, newBranch]);
     setActiveBranchId(newBranchId);
+    setPrompt(activeBranch.prompt);
     setSelectedTokenIndex(stepIndex);
     onForkBranch?.(stepIndex, candidate);
   };
 
-  const inspectedToken =
-    selectedTokenIndex !== null && selectedTokenIndex < activeTokens.length
-      ? activeTokens[selectedTokenIndex]
-      : activeTokens.length > 0
-      ? activeTokens[activeTokens.length - 1]
-      : null;
+  const switchBranch = (b: OracleBranch): void => {
+    if (isGenerating) return;
+    setActiveBranchId(b.id);
+    setPrompt(b.prompt);
+    setSelectedTokenIndex(null);
+  };
+
+  const inspected = activeTokens[step] ?? null;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 'var(--na-z-modal)' as any,
-        backgroundColor: 'var(--na-overlay)',
-        backdropFilter: 'blur(8px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 'var(--na-space-4)'
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '1120px',
-          maxHeight: '90vh',
-          backgroundColor: 'var(--na-surface)',
-          border: '1px solid var(--na-line-strong)',
-          borderRadius: 'var(--na-radius-lg)',
-          boxShadow: 'var(--na-elevation-3)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          fontFamily: 'var(--na-font-ui)'
-        }}
-      >
-        {/* Header Bar */}
-        <div
-          style={{
-            padding: 'var(--na-space-4) var(--na-space-6)',
-            backgroundColor: 'var(--na-raised)',
-            borderBottom: '1px solid var(--na-line)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-3)' }}>
-            <span style={{ fontSize: 'var(--na-text-xl)', color: 'var(--na-accent)' }}>✦</span>
+    <MotionRoot>
+      <div className="na-oracle-veil">
+        <m.div className="na-oracle" role="dialog" aria-modal="true" aria-label="The Oracle Stone" variants={modalVariants} initial="hidden" animate="shown">
+          <header className="na-oracle-head">
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-3)' }}>
-                <h2
-                  style={{
-                    fontFamily: 'var(--na-font-display)',
-                    fontSize: 'var(--na-text-xl)',
-                    color: 'var(--na-text)',
-                    margin: 0
-                  }}
-                >
-                  The Oracle Stone
-                </h2>
-                {/* Tab Switcher */}
-                <div
-                  style={{
-                    display: 'flex',
-                    backgroundColor: 'var(--na-surface)',
-                    borderRadius: 'var(--na-radius-sm)',
-                    padding: '2px',
-                    border: '1px solid var(--na-line)'
-                  }}
-                >
-                  <button
-                    onClick={() => setActiveTab('communion')}
-                    style={{
-                      backgroundColor: activeTab === 'communion' ? 'var(--na-raised)' : 'transparent',
-                      color: activeTab === 'communion' ? 'var(--na-accent)' : 'var(--na-muted)',
-                      border: 'none',
-                      borderRadius: 'var(--na-radius-sm)',
-                      padding: '4px 10px',
-                      fontSize: 'var(--na-text-xs)',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Speak
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('finetune')}
-                    style={{
-                      backgroundColor: activeTab === 'finetune' ? 'var(--na-raised)' : 'transparent',
-                      color: activeTab === 'finetune' ? 'var(--na-accent-cool)' : 'var(--na-muted)',
-                      border: 'none',
-                      borderRadius: 'var(--na-radius-sm)',
-                      padding: '4px 10px',
-                      fontSize: 'var(--na-text-xs)',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Teaching the Elder new books
-                  </button>
-                </div>
-              </div>
-              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginTop: '2px' }}>
-                {activeTab === 'communion'
-                  ? 'A language model continues text. It does not answer questions.'
-                  : 'How the Elder was taught Pride and Prejudice, from recorded runs'}
-              </div>
+              <h2><span aria-hidden="true">✦</span> The Oracle Stone</h2>
+              <p>{activeTab === 'communion' ? 'A language model continues text. It does not answer questions.' : 'How the Elder was taught Pride and Prejudice, from recorded runs'}</p>
             </div>
-          </div>
+            <nav className="na-seg">
+              <button type="button" aria-pressed={activeTab === 'communion'} onClick={() => setActiveTab('communion')}>Speak</button>
+              <button type="button" aria-pressed={activeTab === 'finetune'} onClick={() => setActiveTab('finetune')}>Teaching the Elder new books</button>
+            </nav>
+            <button type="button" className="na-oracle-close" onClick={onClose} title="Close [Esc]" aria-label="Close">✕</button>
+          </header>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-4)' }}>
-            <button
-              onClick={onClose}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--na-muted)',
-                fontSize: 'var(--na-text-lg)',
-                cursor: 'pointer',
-                padding: 'var(--na-space-1) var(--na-space-2)'
-              }}
-              title="Close [Esc]"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
-        {/* Who is speaking */}
-        {activeTab === 'communion' && models.length > 0 && (
-          <div
-            style={{
-              display: 'flex', alignItems: 'center', gap: 'var(--na-space-3)', flexWrap: 'wrap',
-              padding: 'var(--na-space-3) var(--na-space-6)', borderBottom: '1px solid var(--na-line)', backgroundColor: 'var(--na-surface)'
-            }}
-          >
-            <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Speaking with</span>
-            <select
-              aria-label="Model to speak with"
-              data-testid="oracle-model-select"
-              value={activeModelId}
-              disabled={isGenerating}
-              onChange={(e) => onSelectModel?.(e.target.value)}
-              style={{
-                backgroundColor: 'var(--na-raised)', color: 'var(--na-text)', border: `1px solid ${activeModel?.mine ? 'var(--na-accent)' : 'var(--na-line)'}`,
-                borderRadius: 'var(--na-radius-sm)', padding: '6px 10px', fontFamily: 'var(--na-font-ui)', fontSize: 'var(--na-text-sm)', fontWeight: 600
-              }}
-            >
-              {models.map((m) => (
-                <option key={m.id} value={m.id}>{m.mine ? `${m.name} (yours)` : m.name}</option>
-              ))}
-            </select>
-            <span data-testid="oracle-model-detail" style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)', fontFamily: 'var(--na-font-mono)' }}>
-              {activeModel?.detail}
-            </span>
-            <span style={{ flex: 1 }} />
-            {activeModel?.mine && (
-              <>
-                <button
-                  className="na-button na-button--secondary na-button--sm"
-                  onClick={() => {
-                    const next = window.prompt('Name your model', activeModel.name)?.trim();
-                    if (next) onRenameModel?.(activeModel.id, next.slice(0, 40));
-                  }}
-                >
-                  Rename
-                </button>
-                <button className="na-button na-button--secondary na-button--sm" onClick={() => onExportModel?.(activeModel.id)}>Download model</button>
-                <button
-                  className="na-button na-button--ghost na-button--sm"
-                  disabled={isGenerating}
-                  onClick={() => window.confirm(`Delete “${activeModel.name}”? This cannot be undone. Download it first if you may want it back.`) && onDeleteModel?.(activeModel.id)}
-                >
-                  Delete
-                </button>
-              </>
-            )}
-            <button className="na-button na-button--secondary na-button--sm" onClick={() => importRef.current?.click()}>Load model file</button>
-            <input
-              ref={importRef}
-              type="file"
-              accept=".napm"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  setGenerationError(null);
-                  onImportModel?.(file).catch((err) => setGenerationError(`That model could not be loaded: ${err instanceof Error ? err.message : String(err)}`));
-                }
-                e.target.value = '';
-              }}
-            />
-          </div>
-        )}
-        {activeTab === 'communion' && models.length > 0 && !models.some((m) => m.mine) && (
-          <div style={{ padding: 'var(--na-space-2) var(--na-space-6)', fontSize: 'var(--na-text-xs)', color: 'var(--na-accent)' }}>
-            You have not trained a model yet. Collect pages, train in the Workbench, and your own model will appear here.
-          </div>
-        )}
-        {generationError && (
-          <div role="alert" style={{ padding: 'var(--na-space-2) var(--na-space-6)', fontSize: 'var(--na-text-xs)', color: 'var(--na-danger)' }}>
-            {generationError}
-          </div>
-        )}
-
-        {/* Modal Body */}
-        {activeTab === 'communion' ? (
-          <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-          {/* Left Column: Manuscript Scroll & Branch Tree */}
-          <div
-            style={{
-              flex: '1.2',
-              display: 'flex',
-              flexDirection: 'column',
-              borderRight: '1px solid var(--na-line)',
-              padding: 'var(--na-space-5)',
-              overflowY: 'auto',
-              gap: 'var(--na-space-4)'
-            }}
-          >
-            {/* Branch Lineage Breadcrumb */}
-            {activeLineage.length > 1 && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--na-space-1)',
-                  fontSize: 'var(--na-text-xs)',
-                  color: 'var(--na-text-secondary)',
-                  backgroundColor: 'var(--na-raised)',
-                  padding: 'var(--na-space-1) var(--na-space-3)',
-                  borderRadius: 'var(--na-radius-sm)',
-                  border: '1px solid var(--na-line)'
-                }}
+          {activeTab === 'communion' && models.length > 0 && (
+            <div className="na-oracle-model">
+              <span>Speaking with</span>
+              <select
+                aria-label="Model to speak with" data-testid="oracle-model-select" data-mine={activeModel?.mine}
+                value={activeModelId} disabled={isGenerating} onChange={(e) => onSelectModel?.(e.target.value)}
               >
-                <span style={{ color: 'var(--na-muted)' }}>Lineage:</span>
-                {activeLineage.map((item, idx) => (
-                  <React.Fragment key={item.id}>
-                    {idx > 0 && <span style={{ color: 'var(--na-muted)' }}>&gt;</span>}
-                    <span
-                      onClick={() => setActiveBranchId(item.id)}
-                      style={{
-                        cursor: 'pointer',
-                        color: item.id === activeBranchId ? 'var(--na-accent)' : 'var(--na-text-secondary)',
-                        fontWeight: item.id === activeBranchId ? 600 : 400,
-                        textDecoration: item.id === activeBranchId ? 'underline' : 'none'
-                      }}
-                      title={item.forkStep >= 0 ? `Forked at token #${item.forkStep + 1}` : 'Root'}
-                    >
-                      {item.label}{item.forkStep >= 0 ? ` (#${item.forkStep + 1})` : ''}
-                    </span>
-                  </React.Fragment>
-                ))}
-              </div>
-            )}
-
-            {/* Branch Switcher Tabs */}
-            <div style={{ display: branches.length > 1 ? 'flex' : 'none', alignItems: 'center', gap: 'var(--na-space-2)', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
-                Branches
-              </span>
-              {branches.map((b) => (
-                <button
-                  key={b.id}
-                  onClick={() => setActiveBranchId(b.id)}
-                  style={{
-                    backgroundColor: b.id === activeBranchId ? 'var(--na-raised)' : 'transparent',
-                    border: `1px solid ${b.id === activeBranchId ? 'var(--na-accent)' : 'var(--na-line)'}`,
-                    borderRadius: 'var(--na-radius-sm)',
-                    padding: 'var(--na-space-1) var(--na-space-3)',
-                    fontSize: 'var(--na-text-xs)',
-                    color: b.id === activeBranchId ? 'var(--na-accent)' : 'var(--na-text-secondary)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {b.label} ({b.tokens.length} tok)
-                </button>
-              ))}
-            </div>
-
-            {/* Prompt Input Scroll */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-2)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label
-                  style={{
-                    fontSize: 'var(--na-text-xs)',
-                    color: 'var(--na-accent)',
-                    fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em'
-                  }}
-                >
-                  Your first line
-                </label>
-                <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                  {PROMPT_PRESETS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      disabled={isGenerating}
-                      onClick={() => setPrompt(preset.text)}
-                      style={{
-                        padding: '1px 6px',
-                        fontSize: '10px',
-                        fontFamily: 'var(--na-font-mono)',
-                        backgroundColor: prompt === preset.text ? 'var(--na-accent-muted)' : 'var(--na-surface)',
-                        color: prompt === preset.text ? 'var(--na-accent)' : 'var(--na-muted)',
-                        border: '1px solid var(--na-line)',
-                        borderRadius: 'var(--na-radius-sm)',
-                        cursor: isGenerating ? 'not-allowed' : 'pointer'
-                      }}
-                      title={preset.text}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <textarea
-                value={prompt}
-                disabled={isGenerating}
-                onChange={(e) => setPrompt(e.target.value)}
-                rows={2}
-                style={{
-                  width: '100%',
-                  backgroundColor: 'var(--na-raised)',
-                  border: '1px solid var(--na-line)',
-                  borderRadius: 'var(--na-radius-md)',
-                  padding: 'var(--na-space-3)',
-                  color: 'var(--na-text)',
-                  fontFamily: 'var(--na-font-mono)',
-                  fontSize: 'var(--na-text-sm)',
-                  lineHeight: 'var(--na-lh-base)',
-                  resize: 'vertical',
-                  boxSizing: 'border-box'
+                {models.map((choiceOf) => <option key={choiceOf.id} value={choiceOf.id}>{choiceOf.mine ? `${choiceOf.name} (yours)` : choiceOf.name}</option>)}
+              </select>
+              <span data-testid="oracle-model-detail" className="na-oracle-detail">{activeModel?.detail}</span>
+              {activeModel?.mine && (
+                <>
+                  <button
+                    className="na-button na-button--secondary na-button--sm"
+                    onClick={() => {
+                      const next = window.prompt('Name your model', activeModel.name)?.trim();
+                      if (next) onRenameModel?.(activeModel.id, next.slice(0, 40));
+                    }}
+                  >
+                    Rename
+                  </button>
+                  <button className="na-button na-button--secondary na-button--sm" onClick={() => onExportModel?.(activeModel.id)}>Download model</button>
+                  <button
+                    className="na-button na-button--ghost na-button--sm"
+                    disabled={isGenerating}
+                    onClick={() => window.confirm(`Delete “${activeModel.name}”? This cannot be undone. Download it first if you may want it back.`) && onDeleteModel?.(activeModel.id)}
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
+              <button className="na-button na-button--secondary na-button--sm" onClick={() => importRef.current?.click()}>Load model file</button>
+              <input
+                ref={importRef}
+                type="file"
+                accept=".napm"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    setGenerationError(null);
+                    onImportModel?.(file).catch((err) => setGenerationError(`That model could not be loaded: ${err instanceof Error ? err.message : String(err)}`));
+                  }
+                  e.target.value = '';
                 }}
               />
             </div>
+          )}
+          {activeTab === 'communion' && models.length > 0 && !models.some((one) => one.mine) && (
+            <p className="na-oracle-note">You have not trained a model yet. Collect pages, train in the Workbench, and your own model will appear here.</p>
+          )}
+          {generationError && <p role="alert" className="na-oracle-note" data-bad>{generationError}</p>}
 
-            {/* Action Bar */}
-            <div style={{ display: 'flex', gap: 'var(--na-space-3)', alignItems: 'center' }}>
-              <button
-                disabled={isGenerating}
-                onClick={() => handleStartGeneration()}
-                style={{
-                  flex: 1,
-                  backgroundColor: 'var(--na-accent)',
-                  color: 'var(--na-ink)',
-                  border: 'none',
-                  borderRadius: 'var(--na-radius-md)',
-                  padding: 'var(--na-space-3) var(--na-space-4)',
-                  fontFamily: 'var(--na-font-mono)',
-                  fontSize: 'var(--na-text-sm)',
-                  fontWeight: 700,
-                  cursor: isGenerating ? 'not-allowed' : 'pointer',
-                  opacity: isGenerating ? 0.6 : 1,
-                  transition: 'opacity var(--na-duration-fast)'
-                }}
-              >
-                {isGenerating ? 'Speaking…' : 'Continue this text'}
-              </button>
-
-              {isGenerating && (
-                <button
-                  onClick={handleStop}
-                  style={{
-                    backgroundColor: 'var(--na-danger)',
-                    color: 'var(--na-text)',
-                    border: 'none',
-                    borderRadius: 'var(--na-radius-md)',
-                    padding: 'var(--na-space-3) var(--na-space-4)',
-                    fontFamily: 'var(--na-font-mono)',
-                    fontSize: 'var(--na-text-sm)',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Stop
-                </button>
-              )}
-
-              <button
-                disabled={isGenerating}
-                onClick={() => {
-                  setBranches([
-                    {
-                      id: 'root',
-                      parentId: null,
-                      forkStep: -1,
-                      prompt,
-                      tokens: [],
-                      label: 'Main Branch'
-                    }
-                  ]);
-                  setActiveBranchId('root');
-                  setSelectedTokenIndex(null);
-                }}
-                style={{
-                  backgroundColor: 'transparent',
-                  color: 'var(--na-muted)',
-                  border: '1px solid var(--na-line)',
-                  borderRadius: 'var(--na-radius-md)',
-                  padding: 'var(--na-space-3) var(--na-space-4)',
-                  fontSize: 'var(--na-text-sm)',
-                  cursor: 'pointer'
-                }}
-              >
-                Clear
-              </button>
-            </div>
-
-            {/* Generated Continuation Scroll with Surprise Tinting */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-2)', flex: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
-                  {activeTokens.length === 0 ? 'Continuation' : `${activeTokens.length} tokens${genTokensPerSec ? `, ${Math.round(genTokensPerSec)} per second` : ''}`}
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-3)', fontSize: '11px' }}>
-                  <span style={{ color: 'var(--na-accent-cool)' }}>■ expected</span>
-                  <span style={{ color: 'var(--na-warning)' }}>■ less likely</span>
-                  <span style={{ color: 'var(--na-danger)' }}>■ surprising</span>
-                  {activeTokens.length > 0 && (
-                    <>
-                      <button className="na-button na-button--ghost na-button--sm" onClick={handleCopyTranscript}>{copiedTranscript ? 'Copied' : 'Copy'}</button>
-                      <button className="na-button na-button--ghost na-button--sm" onClick={handleDownloadMarkdown}>Save</button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  flex: 1,
-                  minHeight: '170px',
-                  backgroundColor: 'var(--na-raised)',
-                  border: '1px solid var(--na-line)',
-                  borderRadius: 'var(--na-radius-md)',
-                  padding: 'var(--na-space-4)',
-                  fontFamily: 'var(--na-font-display)',
-                  fontSize: 'var(--na-text-md)',
-                  lineHeight: '1.7',
-                  color: 'var(--na-text)',
-                  overflowY: 'auto',
-                  whiteSpace: 'pre-wrap'
-                }}
-              >
-                <span style={{ color: 'var(--na-text-secondary)', fontStyle: 'italic' }}>{activeTokens.length > 0 ? activeBranch.prompt : prompt}</span>
-                {activeTokens.map((step, idx) => {
-                  const isSelected = selectedTokenIndex === idx;
-                  const color = getSurpriseColor(step.surprise);
-                  return (
-                    <span
-                      key={idx}
-                      onClick={() => setSelectedTokenIndex(idx)}
-                      style={{
-                        cursor: 'pointer',
-                        borderRadius: 'var(--na-radius-sm)',
-                        backgroundColor: isSelected ? 'var(--na-accent-muted)' : 'transparent',
-                        borderBottom: `2px solid ${color}`,
-                        color: isSelected ? 'var(--na-accent)' : 'var(--na-text)',
-                        transition: 'background-color var(--na-duration-fast)'
-                      }}
-                      title={`Step ${idx + 1}: "${step.token}" | Surprise: ${step.surprise.toFixed(2)} bits | Entropy: ${step.entropy.toFixed(2)}`}
-                    >
-                      {step.token}
-                    </span>
-                  );
-                })}
-                {isGenerating && (
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      width: '8px',
-                      height: '15px',
-                      backgroundColor: 'var(--na-accent)',
-                      marginLeft: '4px',
-                      verticalAlign: 'middle',
-                      animation: 'pulse 1s infinite'
-                    }}
-                  />
-                )}
-              </div>
-            </div>
-
-          </div>
-
-          {/* Right Column: Next-Token Inspection, Branching & Controls */}
-          <div
-            style={{
-              flex: '1',
-              display: 'flex',
-              flexDirection: 'column',
-              backgroundColor: 'var(--na-raised)',
-              padding: 'var(--na-space-5)',
-              overflowY: 'auto',
-              gap: 'var(--na-space-5)'
-            }}
-          >
-            {/* NEXT-TOKEN VIEW */}
-            <div
-              style={{
-                backgroundColor: 'var(--na-surface)',
-                border: '1px solid var(--na-line)',
-                borderRadius: 'var(--na-radius-md)',
-                padding: 'var(--na-space-4)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--na-space-3)'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span
-                  style={{
-                    fontSize: 'var(--na-text-xs)',
-                    color: 'var(--na-accent-cool)',
-                    fontWeight: 600,
-                    textTransform: 'uppercase'
-                  }}
-                >
-                  Next-Token Distribution
-                </span>
-                {inspectedToken && (
-                  <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>
-                    Step {inspectedToken.step + 1}
-                  </span>
-                )}
-              </div>
-
-              {inspectedToken ? (
-                <>
-                  {/* Entropy & Surprise Gauges */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: 'var(--na-space-2)',
-                      padding: 'var(--na-space-2)',
-                      backgroundColor: 'var(--na-raised)',
-                      borderRadius: 'var(--na-radius-sm)',
-                      fontSize: '11px',
-                      fontFamily: 'var(--na-font-mono)'
-                    }}
-                  >
-                    <div>
-                      <span style={{ color: 'var(--na-muted)' }}>Entropy H: </span>
-                      <span style={{ color: 'var(--na-text)', fontWeight: 600 }}>
-                        {inspectedToken.entropy.toFixed(2)} bits
-                      </span>
-                    </div>
-                    <div>
-                      <span style={{ color: 'var(--na-muted)' }}>Surprise S: </span>
-                      <span style={{ color: getSurpriseColor(inspectedToken.surprise), fontWeight: 600 }}>
-                        {inspectedToken.surprise.toFixed(2)} bits
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Top-5 Candidate Probability Bars */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginBottom: '2px' }}>
-                      Top 5 Candidates (Click candidate to fork branch):
-                    </div>
-                    {inspectedToken.top5.map((c, cIdx) => {
-                      const isChosen = c.tokenStr === inspectedToken.token || c.id === inspectedToken.tokenId;
-                      return (
-                        <div
-                          key={cIdx}
-                          onClick={() => handleForkCandidate(inspectedToken.step, c)}
-                          style={{
-                            padding: '6px 8px',
-                            backgroundColor: isChosen ? 'var(--na-surface)' : 'var(--na-raised)',
-                            border: `1px solid ${isChosen ? 'var(--na-accent)' : 'var(--na-line)'}`,
-                            borderRadius: 'var(--na-radius-sm)',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '4px',
-                            transition: 'border-color var(--na-duration-fast)'
+          {activeTab === 'communion' ? (
+            <div className="na-oracle-body">
+              <main>
+                <section className="na-oracle-ask">
+                  <textarea aria-label="Your first line" value={prompt} disabled={isGenerating} onChange={(e) => setPrompt(e.target.value)} rows={2} />
+                  <div>
+                    <button className="na-button na-button--primary na-button--md na-oracle-go" disabled={isGenerating} onClick={() => handleStartGeneration()}>{isGenerating ? 'Speaking…' : 'Continue this text'}</button>
+                    {isGenerating
+                      ? <button className="na-button na-button--danger na-button--sm" onClick={handleStop}>Stop</button>
+                      : (
+                        <button
+                          className="na-button na-button--ghost na-button--sm"
+                          onClick={() => {
+                            setBranches([{ id: 'root', parentId: null, forkStep: -1, prompt, tokens: [], label: 'Main Branch' }]);
+                            setActiveBranchId('root');
+                            setSelectedTokenIndex(null);
+                            setRun((r) => r + 1);
                           }}
-                          title={`Click to fork narrative using "${c.tokenStr}"`}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '10px', color: 'var(--na-muted)' }}>
-                                #{cIdx + 1}
-                              </span>
-                              <span
-                                style={{
-                                  fontFamily: 'var(--na-font-mono)',
-                                  fontSize: '13px',
-                                  fontWeight: isChosen ? 700 : 500,
-                                  color: isChosen ? 'var(--na-accent)' : 'var(--na-text)'
-                                }}
-                              >
-                                "{c.tokenStr}"
-                              </span>
-                              {isChosen && (
-                                <span
-                                  style={{
-                                    fontSize: '9px',
-                                    backgroundColor: 'var(--na-accent-muted)',
-                                    color: 'var(--na-accent)',
-                                    padding: '1px 4px',
-                                    borderRadius: '2px'
-                                  }}
-                                >
-                                  CHOSEN
-                                </span>
-                              )}
-                            </div>
-                            <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '11px', color: 'var(--na-accent-cool)' }}>
-                              {(c.prob * 100).toFixed(1)}%
-                            </span>
-                          </div>
-
-                          {/* Probability Bar */}
-                          <div
-                            style={{
-                              width: '100%',
-                              height: '4px',
-                              backgroundColor: 'var(--na-line)',
-                              borderRadius: '2px',
-                              overflow: 'hidden'
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: `${Math.min(100, c.prob * 100)}%`,
-                                height: '100%',
-                                backgroundColor: isChosen ? 'var(--na-accent)' : 'var(--na-accent-cool)'
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
+                          Clear
+                        </button>
+                      )}
                   </div>
-                </>
-              ) : (
-                <div style={{ color: 'var(--na-muted)', fontSize: '12px', textAlign: 'center', padding: '16px 0' }}>
-                  Generate some text, then click any word to see what else the model considered.
-                </div>
-              )}
-            </div>
+                  <p>
+                    {PROMPT_PRESETS.map((preset) => (
+                      <button key={preset.label} type="button" disabled={isGenerating} aria-pressed={prompt === preset.text} title={preset.text} onClick={() => setPrompt(preset.text)}>{preset.label}</button>
+                    ))}
+                  </p>
+                </section>
 
-            {/* Inference & Sampling Hyperparameters */}
-            <div
-              style={{
-                backgroundColor: 'var(--na-surface)',
-                border: '1px solid var(--na-line)',
-                borderRadius: 'var(--na-radius-md)',
-                padding: 'var(--na-space-4)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--na-space-3)'
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 'var(--na-text-xs)',
-                  color: 'var(--na-accent)',
-                  fontWeight: 600,
-                  textTransform: 'uppercase'
-                }}
-              >
-                Sampling Controls
-              </div>
-
-              {/* Temperature */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                  <span style={{ color: 'var(--na-text-secondary)' }}>Temperature:</span>
-                  <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 600 }}>
-                    {temperature.toFixed(2)}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0.1"
-                  max="2.0"
-                  step="0.05"
-                  value={temperature}
-                  disabled={isGenerating}
-                  onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--na-accent)' }}
-                />
-              </div>
-
-              {/* Top-K */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                  <span style={{ color: 'var(--na-text-secondary)' }}>Top-K Truncation:</span>
-                  <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 600 }}>
-                    {topK}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="1"
-                  max="50"
-                  step="1"
-                  value={topK}
-                  disabled={isGenerating}
-                  onChange={(e) => setTopK(parseInt(e.target.value, 10))}
-                  style={{ width: '100%', accentColor: 'var(--na-accent-cool)' }}
-                />
-              </div>
-
-              {/* Top-P */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                  <span style={{ color: 'var(--na-text-secondary)' }}>Top-P (Nucleus):</span>
-                  <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 600 }}>
-                    {topP.toFixed(2)}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0.1"
-                  max="1.0"
-                  step="0.05"
-                  value={topP}
-                  disabled={isGenerating}
-                  onChange={(e) => setTopP(parseFloat(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--na-accent-cool)' }}
-                />
-              </div>
-
-              {/* Min-P (Relative Threshold) */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                  <span style={{ color: 'var(--na-text-secondary)' }}>Min-P Threshold:</span>
-                  <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 600 }}>
-                    {minP.toFixed(2)}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0.0"
-                  max="0.5"
-                  step="0.01"
-                  value={minP}
-                  disabled={isGenerating}
-                  onChange={(e) => setMinP(parseFloat(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--na-accent-cool)' }}
-                />
-              </div>
-
-              {/* Repetition Penalty */}
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                  <span style={{ color: 'var(--na-text-secondary)' }}>Repetition Penalty:</span>
-                  <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 600 }}>
-                    {repetitionPenalty.toFixed(2)}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="1.0"
-                  max="1.5"
-                  step="0.05"
-                  value={repetitionPenalty}
-                  disabled={isGenerating}
-                  onChange={(e) => setRepetitionPenalty(parseFloat(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--na-accent)' }}
-                />
-              </div>
-
-              {/* Max Tokens & Seed */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--na-space-3)' }}>
-                <div>
-                  <label style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Max Tokens:</label>
-                  <input
-                    type="number"
-                    min="5"
-                    max="200"
-                    value={maxTokens}
-                    disabled={isGenerating}
-                    onChange={(e) => setMaxTokens(parseInt(e.target.value, 10) || 50)}
-                    style={{
-                      width: '100%',
-                      backgroundColor: 'var(--na-raised)',
-                      border: '1px solid var(--na-line)',
-                      borderRadius: 'var(--na-radius-sm)',
-                      padding: '4px 8px',
-                      color: 'var(--na-text)',
-                      fontFamily: 'var(--na-font-mono)',
-                      fontSize: '12px',
-                      boxSizing: 'border-box'
-                    }}
-                  />
-                </div>
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Seed:</label>
-                    <button
-                      onClick={() => setSeed(Math.floor(Math.random() * 100000))}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--na-accent)',
-                        fontSize: '10px',
-                        cursor: 'pointer',
-                        padding: 0
-                      }}
-                    >
-                      🎲 Random
-                    </button>
+                {branches.length > 1 && (
+                  <div className="na-oracle-branches">
+                    <span>Branches</span>
+                    {branches.map((b) => (
+                      <button key={b.id} type="button" aria-pressed={b.id === activeBranchId} disabled={isGenerating} onClick={() => switchBranch(b)}>{b.label} <small>{b.tokens.length}</small></button>
+                    ))}
+                    {activeLineage.length > 1 && <small title="Where this branch came from">{activeLineage.map((b) => (b.forkStep >= 0 ? `word ${b.forkStep + 1}` : 'start')).join(' → ')}</small>}
                   </div>
-                  <input
-                    type="number"
-                    value={seed}
-                    disabled={isGenerating}
-                    onChange={(e) => setSeed(parseInt(e.target.value, 10) || 0)}
-                    style={{
-                      width: '100%',
-                      backgroundColor: 'var(--na-raised)',
-                      border: '1px solid var(--na-line)',
-                      borderRadius: 'var(--na-radius-sm)',
-                      padding: '4px 8px',
-                      color: 'var(--na-text)',
-                      fontFamily: 'var(--na-font-mono)',
-                      fontSize: '12px',
-                      boxSizing: 'border-box'
-                    }}
+                )}
+
+                <section className="na-oracle-stage">
+                  <header>
+                    <span className="na-oracle-count">{written === 0 ? 'Continuation' : `${written} tokens${genTokensPerSec ? `, ${Math.round(genTokensPerSec)} per second` : ''}`}</span>
+                    {source && following && <HeadPicker layers={source.config.nLayers} heads={source.config.nHeads} choice={choice} onChoose={setChoice} />}
+                    <span className="na-oracle-tools">
+                      <button type="button" className="na-button na-button--ghost na-button--sm" aria-pressed={beamsOn} title="Show which words the model looked at" onClick={() => setBeamsOn(!beamsOn)}>Beams {beamsOn ? 'on' : 'off'}</button>
+                      {written > 0 && (
+                        <>
+                          <button className="na-button na-button--ghost na-button--sm" onClick={handleCopyTranscript}>{copiedTranscript ? 'Copied' : 'Copy'}</button>
+                          <button className="na-button na-button--ghost na-button--sm" onClick={handleDownloadMarkdown}>Save</button>
+                        </>
+                      )}
+                    </span>
+                  </header>
+                  <AttentionBeams
+                    tokens={beamTokens}
+                    lead={promptIds ? undefined : written ? activeBranch.prompt : prompt}
+                    to={step >= 0 ? offset + step : -1}
+                    links={links}
+                    hue={headHue(choice.head, source?.config.nHeads ?? 1)}
+                    guesses={inspected?.top5.map((c) => ({ id: c.id, text: c.tokenStr, p: c.prob, chosen: c.id === inspected.tokenId }))}
+                    guessHeader={inspected && (
+                      <header>
+                        <h3>What came next?</h3>
+                        <p>Word {step + 1}: <b>{inspected.entropy.toFixed(2)}</b> bits unsure, <b style={{ color: getSurpriseColor(inspected.surprise) }}>{inspected.surprise.toFixed(2)}</b> bits surprised</p>
+                      </header>
+                    )}
+                    onPickToken={(i) => { if (i >= offset && !isGenerating) setSelectedTokenIndex(i - offset); }}
+                    onPickGuess={isGenerating ? undefined : (g) => handleForkCandidate(step, inspected!.top5.find((c) => c.id === g.id)!)}
+                    tail={isGenerating && <span className="na-oracle-cursor" />}
                   />
-                </div>
-              </div>
+                  <footer>
+                    <span>
+                      {written === 0 ? 'Beams will show which words your model looks at while it writes.'
+                        : !beamsOn ? 'Click any written word to see what else the model considered.'
+                          : beamProblem ?? (isGenerating && !mayRead ? 'The beams follow when the text is done.'
+                            : !source ? 'Getting the beams ready…'
+                              : 'A thicker beam means more attention. Click a written word to see what it came from, or a guess to try it instead.')}
+                    </span>
+                    <span className="na-oracle-key"><i style={{ background: 'var(--na-success)' }} />expected <i style={{ background: 'var(--na-warning)' }} />less likely <i style={{ background: 'var(--na-danger)' }} />surprising</span>
+                  </footer>
+                </section>
+              </main>
+
+              <aside>
+                <h3>How it picks words</h3>
+                <Slider label="Temperature" hint="Higher takes more risks" min={0.1} max={2} step={0.05} value={temperature} disabled={isGenerating} onChange={setTemperature} />
+                <Slider label="Top-K" hint="Choose only among this many best guesses" min={1} max={50} step={1} digits={0} value={topK} disabled={isGenerating} onChange={setTopK} />
+                <Slider label="Top-P" hint="Choose among the best guesses that together reach this chance" min={0.1} max={1} step={0.05} value={topP} disabled={isGenerating} onChange={setTopP} />
+                <Slider label="Min-P" hint="Drop guesses this much weaker than the best one" min={0} max={0.5} step={0.01} value={minP} disabled={isGenerating} onChange={setMinP} />
+                <Slider label="Repetition penalty" hint="Above 1, words already used become less likely" min={1} max={1.5} step={0.05} value={repetitionPenalty} disabled={isGenerating} onChange={setRepetitionPenalty} />
+                <label className="na-oracle-number">Length in tokens
+                  <input type="number" min={5} max={200} value={maxTokens} disabled={isGenerating} onChange={(e) => setMaxTokens(parseInt(e.target.value, 10) || 50)} />
+                </label>
+                <label className="na-oracle-number">Seed
+                  <span>
+                    <button type="button" className="na-button na-button--ghost na-button--sm" disabled={isGenerating} onClick={() => setSeed(Math.floor(Math.random() * 100000))}>Random</button>
+                    <input type="number" value={seed} disabled={isGenerating} onChange={(e) => setSeed(parseInt(e.target.value, 10) || 0)} />
+                  </span>
+                </label>
+                <p>The same seed and settings give the same text.</p>
+              </aside>
             </div>
-          </div>
-        </div>
-      ) : (
-        <AdaptationPanel onOpenCodex={onOpenCodex} />
-      )}
-    </div>
-  </div>
-);
+          ) : (
+            <>
+              {teach}
+              <AdaptationPanel onOpenCodex={onOpenCodex} />
+            </>
+          )}
+        </m.div>
+      </div>
+    </MotionRoot>
+  );
 };

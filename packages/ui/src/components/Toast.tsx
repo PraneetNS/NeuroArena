@@ -1,4 +1,7 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
+import { MotionRoot, spring } from '../motion/index.js';
 import { CloseIcon, CheckIcon, InfoIcon } from '../icons/index.js';
 
 export type ToastVariant = 'info' | 'success' | 'warning' | 'danger';
@@ -42,31 +45,20 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <ToastContext.Provider value={{ addToast, removeToast }}>
       {children}
       <div className="na-toast-container" aria-live="polite">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            role="status"
-            className={`na-toast na-toast--${toast.variant || 'info'}`}
-          >
-            <div style={{ flexShrink: 0, marginTop: '2px' }}>
-              {toast.variant === 'success' ? (
-                <CheckIcon size={16} />
-              ) : (
-                <InfoIcon size={16} />
-              )}
-            </div>
-            <div style={{ flex: 1 }}>{toast.message}</div>
-            <button
-              type="button"
-              onClick={() => removeToast(toast.id)}
-              className="na-button na-button--ghost na-button--sm na-button--icon-only"
-              aria-label="Dismiss toast"
-              style={{ width: '20px', height: '20px', padding: 0 }}
-            >
-              <CloseIcon size={14} />
-            </button>
-          </div>
-        ))}
+        <MotionRoot>
+          <AnimatePresence>
+            {toasts.map((toast) => (
+              <m.div
+                key={toast.id} role="status" className={`na-toast na-toast--${toast.variant || 'info'}`}
+                initial={{ opacity: 0, x: 28, scale: 0.96 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0, x: 16, transition: { duration: 0.12 } }} transition={spring.snap}
+              >
+                <span style={{ flexShrink: 0, marginTop: 1 }}>{toast.variant === 'success' ? <CheckIcon size={16} /> : <InfoIcon size={16} />}</span>
+                <div style={{ flex: 1 }}>{toast.message}</div>
+                <button type="button" onClick={() => removeToast(toast.id)} className="na-close" aria-label="Dismiss" style={{ width: 22, height: 22 }}><CloseIcon size={13} /></button>
+              </m.div>
+            ))}
+          </AnimatePresence>
+        </MotionRoot>
       </div>
     </ToastContext.Provider>
   );

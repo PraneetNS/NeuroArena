@@ -1141,7 +1141,7 @@ export function diagnose(
     const presetMap: Record<string, number> = {
       Scout: 446304,
       S: 940800,
-      M: 2468544,
+      M: 2890752,
       C: 119424
     };
     paramCount = presetMap[probes.preset];

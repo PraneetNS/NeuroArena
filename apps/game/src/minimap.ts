@@ -4,6 +4,7 @@
  */
 import { WATER_LEVEL, getTerrainHeight, getTerrainNormal, writeGroundColor } from '@na/engine';
 import type { RegionDef } from '@na/game-core';
+import { springIn } from '@na/ui/motion/ease.js';
 
 const WORLD = 2000;
 const LAND = 320;
@@ -16,11 +17,16 @@ export class Minimap {
   private readonly land = document.createElement('canvas');
   private row = 0;
   private open = false;
+  /** Where names already stand, so the crowded clearing stays readable. */
+  private taken: Array<[left: number, top: number, right: number, bottom: number]> = [];
 
   constructor(parent: HTMLElement, private readonly regions: RegionDef[], private readonly markers: MapMarker[]) {
     this.root.className = 'na-hud-panel na-hud-map';
     this.root.setAttribute('aria-label', 'Map. Press to enlarge.');
     this.root.appendChild(this.canvas);
+    const key = document.createElement('kbd');
+    key.textContent = 'N';
+    this.root.appendChild(key);
     this.root.addEventListener('click', () => { this.root.blur(); this.toggle(); });
     parent.appendChild(this.root);
     this.land.width = this.land.height = LAND;
@@ -33,6 +39,7 @@ export class Minimap {
   public toggle(open = !this.open): void {
     this.open = open;
     this.root.classList.toggle('is-open', open);
+    if (open) springIn(this.root, { opacity: 0, scale: '0.9' });
   }
 
   private paintLand(): void {
@@ -74,21 +81,24 @@ export class Minimap {
     const py = (wz: number) => ((wz - top) / span) * size;
     const u = size / css;
 
-    ctx.fillStyle = '#10212c';
+    ctx.fillStyle = '#0D1117';
     ctx.fillRect(0, 0, size, size);
     ctx.drawImage(this.land, px(-WORLD / 2), py(-WORLD / 2), (WORLD / span) * size, (WORLD / span) * size);
 
+    ctx.fillStyle = 'rgba(7, 12, 20, 0.42)'; // dusk, so the marks and names stand out
+    ctx.fillRect(0, 0, size, size);
     ctx.textAlign = 'center';
+    this.taken = [];
     if (this.open) {
       for (const r of this.regions) {
         ctx.beginPath();
         ctx.arc(px(r.center.x), py(r.center.z), (r.radius / span) * size, 0, Math.PI * 2);
         ctx.setLineDash([5 * u, 6 * u]);
-        ctx.strokeStyle = 'rgba(255, 250, 235, 0.45)';
+        ctx.strokeStyle = 'rgba(103, 232, 249, 0.6)';
         ctx.lineWidth = 1.2 * u;
         ctx.stroke();
         ctx.setLineDash([]);
-        this.label(ctx, r.name, px(r.center.x), py(r.center.z), `600 ${15 * u}px Fraunces, serif`, '#fffaeb', u);
+        this.label(ctx, r.name, px(r.center.x), [py(r.center.z)], `600 ${15 * u}px "Chakra Petch", sans-serif`, '#E6EDF3', u);
       }
     }
     for (const m of this.markers) {
@@ -96,10 +106,10 @@ export class Minimap {
       ctx.arc(px(m.x), py(m.z), 4 * u, 0, Math.PI * 2);
       ctx.fillStyle = m.color;
       ctx.fill();
-      ctx.strokeStyle = '#0e1116';
+      ctx.strokeStyle = '#070A0F';
       ctx.lineWidth = 1.5 * u;
       ctx.stroke();
-      if (this.open) this.label(ctx, m.label, px(m.x), py(m.z) - 9 * u, `500 ${12 * u}px "IBM Plex Sans", sans-serif`, '#ffffff', u);
+      if (this.open) this.label(ctx, m.label, px(m.x), [py(m.z) - 9 * u, py(m.z) + 18 * u, py(m.z) + 33 * u, py(m.z) - 24 * u], `500 ${12 * u}px "IBM Plex Sans", sans-serif`, '#ffffff', u);
     }
 
     if (target) {
@@ -110,8 +120,8 @@ export class Minimap {
       ctx.save();
       ctx.translate(tx, ty);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = '#e8a33d';
-      ctx.strokeStyle = '#0e1116';
+      ctx.fillStyle = '#22D3EE';
+      ctx.strokeStyle = '#070A0F';
       ctx.lineWidth = 1.5 * u;
       ctx.fillRect(-4.5 * u, -4.5 * u, 9 * u, 9 * u);
       ctx.strokeRect(-4.5 * u, -4.5 * u, 9 * u, 9 * u);
@@ -128,17 +138,21 @@ export class Minimap {
     ctx.lineTo(-5.5 * u, 6 * u);
     ctx.closePath();
     ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#0e1116';
+    ctx.strokeStyle = '#070A0F';
     ctx.lineWidth = 1.6 * u;
     ctx.stroke();
     ctx.fill();
     ctx.restore();
   }
 
-  private label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, font: string, color: string, u: number): void {
+  private label(ctx: CanvasRenderingContext2D, text: string, x: number, places: number[], font: string, color: string, u: number): void {
     ctx.font = font;
+    const half = ctx.measureText(text).width / 2 + 3 * u;
+    const y = places.find((at) => this.taken.every(([l, t, r, b]) => x + half < l || x - half > r || at + 3 * u < t || at - 12 * u > b));
+    if (y === undefined) return; // its dot still shows
+    this.taken.push([x - half, y - 12 * u, x + half, y + 3 * u]);
     ctx.lineWidth = 3.5 * u;
-    ctx.strokeStyle = 'rgba(14, 17, 22, 0.75)';
+    ctx.strokeStyle = 'rgba(7, 10, 15, 0.75)';
     ctx.strokeText(text, x, y);
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);

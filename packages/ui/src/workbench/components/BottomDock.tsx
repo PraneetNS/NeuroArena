@@ -28,6 +28,18 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const [selectedSampleIndex, setSelectedSampleIndex] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** With nothing to plot yet the dock takes less room. */
+  const isEmpty = activeTab === 'chart' && history.length < 2;
+
+  /** The canvas has no size while the Workbench is closed, so draw again whenever it gets one. */
+  const [canvasSize, setCanvasSize] = useState('');
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const watch = new ResizeObserver(() => setCanvasSize(`${canvas.clientWidth}x${canvas.clientHeight}`));
+    watch.observe(canvas);
+    return () => watch.disconnect();
+  }, [activeTab, isCollapsed]);
 
   // High-performance Canvas rendering of Live Loss Chart
   useEffect(() => {
@@ -46,8 +58,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     ctx.scale(dpr, dpr);
 
     // Clear background
-    ctx.fillStyle = '#151A21'; // --na-surface
-    ctx.fillRect(0, 0, width, height);
+    ctx.clearRect(0, 0, width, height); // the panel's glass shows through
 
     const padLeft = 45;
     const padRight = 20;
@@ -56,8 +67,16 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     const plotW = width - padLeft - padRight;
     const plotH = height - padTop - padBottom;
 
+    if (history.length < 2) {
+      ctx.fillStyle = '#93A1B0';
+      ctx.font = '13px "IBM Plex Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(isRunning ? 'Waiting for the first steps…' : 'Start training to see the loss fall', width / 2, height / 2 + 4);
+      return;
+    }
+
     // Grid lines
-    ctx.strokeStyle = '#2A333F'; // --na-line
+    ctx.strokeStyle = '#232B36'; // --na-line
     ctx.lineWidth = 1;
     ctx.beginPath();
 
@@ -68,19 +87,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       ctx.lineTo(width - padRight, y);
     }
     ctx.stroke();
-
-    if (history.length < 2) {
-      // Empty state
-      ctx.fillStyle = '#9AA3AE';
-      ctx.font = '12px "IBM Plex Sans", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        isRunning ? 'Waiting for the first steps…' : 'Start training to see the loss fall',
-        width / 2,
-        height / 2
-      );
-      return;
-    }
 
     // Min and Max values
     let minLoss = Infinity;
@@ -112,7 +118,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     };
 
     // Y-Axis Labels
-    ctx.fillStyle = '#9AA3AE';
+    ctx.fillStyle = '#93A1B0';
     ctx.font = '10px "IBM Plex Mono", monospace';
     ctx.textAlign = 'right';
     for (let i = 0; i <= 4; i++) {
@@ -124,13 +130,15 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     }
 
     // EMA Smoothing computation
+    // An unseen-text result can arrive before the first training report; its training loss is 0, meaning "none yet".
     const smoothedTrain: number[] = [];
-    let prevT = history[0].trainLoss;
+    let prevT = 0;
 
     for (const h of history) {
-      prevT = smoothing * prevT + (1 - smoothing) * h.trainLoss;
+      if (h.trainLoss > 0) prevT = prevT === 0 ? h.trainLoss : smoothing * prevT + (1 - smoothing) * h.trainLoss;
       smoothedTrain.push(prevT);
     }
+    const firstTrain = history.findIndex((h) => h.trainLoss > 0);
 
     // Draw Baseline Target Lines (Unigram, Bigram [Tier 2], Trigram [Tier 3])
     const baselines = [
@@ -160,31 +168,33 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     }
 
     // Draw Raw Train Loss Line (faint)
-    ctx.strokeStyle = 'rgba(232, 163, 61, 0.25)';
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.25)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     history.forEach((h, idx) => {
       const x = getX(idx);
+      if (h.trainLoss <= 0) return;
       const y = getY(h.trainLoss);
-      if (idx === 0) ctx.moveTo(x, y);
+      if (idx === firstTrain) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
     ctx.stroke();
 
     // Draw Smoothed Train Loss Line (Amber)
-    ctx.strokeStyle = '#E8A33D';
+    ctx.strokeStyle = '#22D3EE';
     ctx.lineWidth = 2;
     ctx.beginPath();
     smoothedTrain.forEach((val, idx) => {
       const x = getX(idx);
+      if (val <= 0) return;
       const y = getY(val);
-      if (idx === 0) ctx.moveTo(x, y);
+      if (idx === firstTrain) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
     ctx.stroke();
 
     // Draw measured validation loss (Signal Teal)
-    ctx.strokeStyle = '#4FB3A9';
+    ctx.strokeStyle = '#A78BFA';
     ctx.lineWidth = 2;
     ctx.beginPath();
     let started = false;
@@ -200,7 +210,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     history.forEach((h, idx) => {
       if (h.annotations && h.annotations.length > 0) {
         const x = getX(idx);
-        ctx.strokeStyle = '#D9564A';
+        ctx.strokeStyle = '#FB6A6A';
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
         ctx.moveTo(x, padTop);
@@ -209,13 +219,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         ctx.setLineDash([]);
 
         // Event pin dot
-        ctx.fillStyle = '#D9564A';
+        ctx.fillStyle = '#FB6A6A';
         ctx.beginPath();
         ctx.arc(x, padTop + 4, 3, 0, Math.PI * 2);
         ctx.fill();
 
         // Event text
-        ctx.fillStyle = '#E8E4DA';
+        ctx.fillStyle = '#E6EDF3';
         ctx.font = '9px "IBM Plex Sans", sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText(h.annotations[0], x + 4, padTop + 14);
@@ -223,16 +233,16 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     });
 
     // Step Axis Labels
-    ctx.fillStyle = '#9AA3AE';
+    ctx.fillStyle = '#93A1B0';
     ctx.textAlign = 'left';
     ctx.fillText(`Step ${history[0].step}`, padLeft, height - 8);
     ctx.textAlign = 'right';
     ctx.fillText(`Step ${history[history.length - 1].step}`, width - padRight, height - 8);
 
-  }, [history, activeTab, isCollapsed, smoothing, isLogScale, isRunning]);
+  }, [history, activeTab, isCollapsed, smoothing, isLogScale, isRunning, canvasSize]);
 
   return (
-    <div className={`na-workbench-bottom-dock ${isCollapsed ? 'is-collapsed' : ''}`}>
+    <div className={`na-workbench-bottom-dock ${isCollapsed ? 'is-collapsed' : isEmpty ? 'is-empty' : ''}`}>
       {/* Dock Header Tabs & Controls */}
       <div className="na-dock-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -283,20 +293,20 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         {/* Live Controls and Telemetry Readout */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           {history.length > 0 && (() => {
-            const last20 = history.slice(-20);
-            const meanLast20 = last20.reduce((acc, h) => acc + h.trainLoss, 0) / last20.length;
+            const last20 = history.filter((h) => h.trainLoss > 0).slice(-20);
+            const meanLast20 = last20.reduce((acc, h) => acc + h.trainLoss, 0) / Math.max(1, last20.length);
             return (
               <div style={{ display: 'flex', gap: '10px', fontSize: '11px', fontFamily: 'var(--na-font-mono)', alignItems: 'center' }}>
                 <span>Step: <strong>{history[history.length - 1].step}</strong></span>
-                <span>Train (last 20): <strong style={{ color: '#E8A33D' }}>{meanLast20.toFixed(3)}</strong></span>
-                <span>Val: <strong style={{ color: '#4FB3A9' }}>{history[history.length - 1].valLoss > 0 ? history[history.length - 1].valLoss.toFixed(3) : '–'}</strong></span>
+                <span>Train (last 20): <strong style={{ color: '#22D3EE' }}>{meanLast20.toFixed(3)}</strong></span>
+                <span>Val: <strong style={{ color: '#A78BFA' }}>{history[history.length - 1].valLoss > 0 ? history[history.length - 1].valLoss.toFixed(3) : '–'}</strong></span>
                 <span>Grad: <strong style={{ color: '#ec4899' }}>{(history[history.length - 1].gradNorm ?? 0).toFixed(2)}</strong></span>
                 <span>LR: <strong style={{ color: '#38bdf8' }}>{history[history.length - 1].learningRate.toExponential(2)}</strong></span>
               </div>
             );
           })()}
 
-          {activeTab === 'chart' && (
+          {activeTab === 'chart' && !isEmpty && (
             <>
               <Toggle
                 label="Log Scale"
@@ -305,8 +315,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               />
 
               <div style={{ display: 'flex', gap: '8px', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
-                <span style={{ color: '#E8A33D' }}>● Train Loss</span>
-                <span style={{ color: '#4FB3A9' }}>● Val Loss</span>
+                <span style={{ color: '#22D3EE' }}>● Train Loss</span>
+                <span style={{ color: '#A78BFA' }}>● Val Loss</span>
               </div>
             </>
           )}
@@ -392,7 +402,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                               }}
                             >
                               <span style={{ color: 'var(--na-muted)' }}>{ev.metric}:</span>
-                              <span style={{ color: '#E8A33D', fontWeight: 600 }}>{typeof ev.value === 'number' ? ev.value.toFixed(4) : ev.value}</span>
+                              <span style={{ color: '#22D3EE', fontWeight: 600 }}>{typeof ev.value === 'number' ? ev.value.toFixed(4) : ev.value}</span>
                               <span style={{ color: 'var(--na-muted)' }}>(threshold: {typeof ev.threshold === 'number' ? ev.threshold.toFixed(4) : ev.threshold})</span>
                             </div>
                           ))}

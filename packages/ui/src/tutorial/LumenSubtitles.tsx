@@ -3,6 +3,8 @@
  */
 import React, { useEffect, useState } from 'react';
 import { TutorialDirector, TutorialState } from '@na/game-core';
+import { Reveal } from '../components/Reveal.js';
+import { MotionRoot } from '../motion/index.js';
 
 export type PerformanceQualityTier = 'ultra-low' | 'low' | 'medium' | 'high';
 export type PerformanceOverrideMode = 'auto' | PerformanceQualityTier;
@@ -34,7 +36,7 @@ export interface LumenSubtitlesProps {
 }
 
 const TONE: Record<TutorialState['lumenMood'], string> = {
-  calm: 'var(--na-accent-cool)', guiding: 'var(--na-accent)', alert: 'var(--na-danger)', success: 'var(--na-success)'
+  calm: 'var(--na-accent)', guiding: 'var(--na-accent)', alert: 'var(--na-danger)', success: 'var(--na-success)'
 };
 const TEXT_SIZE = { small: 14, medium: 16, large: 19 } as const;
 const QUALITY: Array<[PerformanceOverrideMode, string]> = [['auto', 'Auto'], ['ultra-low', 'Very low'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
@@ -70,9 +72,8 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onExpo
   }
 
   return (
-    <aside className="na-lumen" aria-label="Lumen, your guide">
-      {settingsOpen && (
-        <div className="na-hud-panel na-lumen-settings">
+    <MotionRoot><aside className="na-lumen" aria-label="Lumen, your guide">
+      <Reveal show={settingsOpen} from="bottom" className="na-hud-panel na-lumen-settings">
           {perf && (
             <>
               <Chips label="Quality" value={perf.overrideMode} options={QUALITY} onPick={perf.onChangeOverride} />
@@ -116,9 +117,8 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onExpo
             <button className="na-chip" onClick={() => director.replayTutorial()}>Restart the guide</button>{' '}
             {onExportTelemetry && <button className="na-chip" onClick={onExportTelemetry}>Export session log</button>}
           </div>
-        </div>
-      )}
-      <div className="na-hud-panel na-lumen-card" style={{ '--lumen-tone': TONE[state.lumenMood] } as React.CSSProperties} key={minimised ? 'min' : state.currentStep.id}>
+      </Reveal>
+      <div className="na-hud-panel na-frosted na-lumen-card" style={{ '--lumen-tone': TONE[state.lumenMood] } as React.CSSProperties}>
         <div className="na-lumen-head">
           <b>{progress.finished ? 'Lumen' : state.currentStep.title}</b>
           {!progress.finished && <span>{Math.min(progress.completedStepIds.length + 1, state.totalSteps)} of {state.totalSteps}</span>}
@@ -127,8 +127,9 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onExpo
           <button aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>Settings</button>
           <button aria-label={minimised ? 'Show guide' : 'Hide guide'} onClick={() => setMinimised(!minimised)}>{minimised ? '▴' : '▾'}</button>
         </div>
-        {!minimised && <div style={{ fontSize: TEXT_SIZE[size] }} aria-live="polite">{lines.map((line, i) => <p key={i}>{line}</p>)}</div>}
+        {!minimised && <div className="na-lumen-text" key={state.currentStep.id} style={{ fontSize: TEXT_SIZE[size] }} aria-live="polite">{lines.map((line, i) => <p key={i}>{line}</p>)}</div>}
+        {!progress.finished && <div className="na-lumen-steps"><i style={{ transform: `scaleX(${Math.min(1, progress.completedStepIds.length / Math.max(1, state.totalSteps))})` }} /></div>}
       </div>
-    </aside>
+    </aside></MotionRoot>
   );
 };

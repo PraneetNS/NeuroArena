@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+/** The Codex: one short page per idea, each with something to try. */
+import React, { useMemo, useState } from 'react';
 import {
   CODEX_ENTRIES,
   CodexConceptId,
@@ -6,7 +7,10 @@ import {
   LeakQuestState,
   formatLeakQuestSummary
 } from '@na/game-core';
-import { BASELINES, PERPLEXITY_CANONICAL, GENERATED_RESULTS } from '@na/ml-core';
+import { BASELINES, PERPLEXITY_CANONICAL, GENERATED_RESULTS, getBpeTokenizer } from '@na/ml-core';
+import { CloseButton, ModalFrame } from '../components/ModalFrame.js';
+import { SlideMarker } from '../components/Segments.js';
+import { tokenStyle } from '../components/tokenStyle.js';
 import type { RunSummary, VerdictRecord } from '../workbench/types.js';
 
 export interface CodexModalProps {
@@ -19,8 +23,14 @@ export interface CodexModalProps {
   leakQuestState?: LeakQuestState | null;
 }
 
-export const CodexModal: React.FC<CodexModalProps> = ({
-  isOpen,
+export const CodexModal: React.FC<CodexModalProps> = ({ isOpen, ...book }) => (
+  <ModalFrame isOpen={isOpen} onClose={book.onClose} panel="codex" label="The Codex"><Book {...book} /></ModalFrame>
+);
+
+/** "OPTIMIZATION // METRICS" becomes ["Optimization", "Metrics"]. */
+const partsOf = (category: string): string[] => category.split('//').map((t) => t.trim()).map((t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase());
+
+const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
   onClose,
   initialEntryId = 'token',
   completedStepIds: _completedStepIds = [],
@@ -52,7 +62,11 @@ export const CodexModal: React.FC<CodexModalProps> = ({
     count: 3
   });
 
-  if (!isOpen) return null;
+  const [demoMinP, setDemoMinP] = useState<number>(0.15);
+  const pieces = useMemo(() => {
+    const bpe = getBpeTokenizer();
+    return Array.from(bpe.encode(sampleText), (id) => ({ id, text: bpe.decode([id]) }));
+  }, [sampleText]);
 
   // Live player run & verdict telemetry (falls back to persisted localStorage when opened outside Workbench)
   const liveVerdicts: VerdictRecord[] = (() => {
@@ -80,20 +94,12 @@ export const CodexModal: React.FC<CodexModalProps> = ({
     return null;
   })();
 
-  const entries = Object.values(CODEX_ENTRIES);
+  const chapters = new Map<string, CodexEntryDef[]>();
+  for (const entry of Object.values(CODEX_ENTRIES)) {
+    const [chapter] = partsOf(entry.category);
+    chapters.set(chapter, [...(chapters.get(chapter) ?? []), entry]);
+  }
   const currentEntry: CodexEntryDef = CODEX_ENTRIES[selectedId] || CODEX_ENTRIES.token;
-
-  // Simple token splitter demo: simulates bpe1024-v2 leading-space subwords
-  const getSimulatedTokens = (text: string) => {
-    const regex = / ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
-    const matches = text.match(regex) || [];
-    let idCounter = 120;
-    return matches.map((w) => {
-      const id = (idCounter += 17) % 1024;
-      const visual = w.startsWith(' ') ? '␣' + w.slice(1) : w;
-      return { text: w, visual, id, hasSpace: w.startsWith(' ') };
-    });
-  };
 
   // Learning rate ball curve calculation
   const getBallState = (lr: number) => {
@@ -201,210 +207,34 @@ export const CodexModal: React.FC<CodexModalProps> = ({
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'var(--na-overlay)',
-        backdropFilter: 'blur(12px)',
-        zIndex: 'var(--na-z-modal)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 'var(--na-space-6)'
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        style={{
-          width: 'min(1080px, 94vw)',
-          height: 'min(720px, 90vh)',
-          backgroundColor: 'var(--na-ink)',
-          border: '1px solid var(--na-line-strong)',
-          borderRadius: 'var(--na-radius-lg)',
-          boxShadow: '0 24px 64px var(--na-overlay)',
-          display: 'flex',
-          overflow: 'hidden'
-        }}
-      >
-        {/* Left Concept Sidebar */}
-        <div
-          style={{
-            width: '280px',
-            backgroundColor: 'var(--na-surface)',
-            borderRight: '1px solid var(--na-line)',
-            display: 'flex',
-            flexDirection: 'column'
-          }}
-        >
-          <div
-            style={{
-              padding: 'var(--na-space-4) var(--na-space-5)',
-              borderBottom: '1px solid var(--na-line)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center'
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  fontFamily: 'var(--na-font-display)',
-                  fontSize: 'var(--na-text-md)',
-                  color: 'var(--na-text)',
-                  fontWeight: 600
-                }}
-              >
-                The Codex
-              </div>
-              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Foundations & Mechanisms</div>
-            </div>
-            <span
-              style={{
-                fontSize: 'var(--na-text-xs)',
-                fontFamily: 'var(--na-font-mono)',
-                color: 'var(--na-accent-cool)',
-                backgroundColor: 'var(--na-accent-cool-muted)',
-                padding: 'var(--na-space-1) var(--na-space-2)',
-                borderRadius: 'var(--na-radius-full)'
-              }}
-            >
-              {entries.length} Entries
-            </span>
-          </div>
-
-          <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--na-space-3)' }}>
-            {entries.map((entry) => {
-              const isSelected = selectedId === entry.id;
-              return (
-                <button
-                  key={entry.id}
-                  onClick={() => setSelectedId(entry.id)}
-                  style={{
-                    width: '100%',
-                    padding: 'var(--na-space-2) var(--na-space-3)',
-                    marginBottom: 'var(--na-space-1)',
-                    backgroundColor: isSelected ? 'var(--na-raised)' : 'transparent',
-                    border: `1px solid ${isSelected ? 'var(--na-accent-cool)' : 'transparent'}`,
-                    borderRadius: 'var(--na-radius-sm)',
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '2px',
-                    transition: 'background-color var(--na-duration-fast)'
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 'var(--na-text-sm)',
-                      fontWeight: isSelected ? 600 : 400,
-                      color: isSelected ? 'var(--na-accent-cool)' : 'var(--na-text)'
-                    }}
-                  >
-                    {entry.title}
-                  </div>
-                  <div style={{ fontSize: 'var(--na-text-2xs)', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
-                    {entry.category}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+    <>
+      <nav aria-label="Entries">
+        <h2>The Codex</h2>
+        <p>Look anything up. Every page has something to try.</p>
+        <div>
+          <SlideMarker at={selectedId} />
+          {[...chapters].map(([chapter, entries]) => (
+            <React.Fragment key={chapter}>
+              <h3>{chapter}</h3>
+              {entries.map((entry) => <button key={entry.id} aria-current={entry.id === selectedId} onClick={() => setSelectedId(entry.id)}>{entry.title}</button>)}
+            </React.Fragment>
+          ))}
         </div>
-
-        {/* Right Detail & Interactive Widget Panel */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
-          {/* Header */}
-          <div
-            style={{
-              padding: 'var(--na-space-5) var(--na-space-6)',
-              borderBottom: '1px solid var(--na-line)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              backgroundColor: 'var(--na-surface)'
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-accent-cool)', textTransform: 'uppercase', fontWeight: 600 }}>
-                {currentEntry.category}
-              </div>
-              <h2
-                style={{
-                  fontFamily: 'var(--na-font-display)',
-                  fontSize: 'var(--na-text-2xl)',
-                  color: 'var(--na-text)',
-                  margin: 'var(--na-space-1) 0 0'
-                }}
-              >
-                {currentEntry.title}
-              </h2>
-            </div>
-            <button
-              onClick={onClose}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--na-muted)',
-                fontSize: 'var(--na-text-lg)',
-                cursor: 'pointer',
-                padding: 'var(--na-space-1) var(--na-space-2)'
-              }}
-            >
-              ✕
-            </button>
-          </div>
-
-          {/* Content Body */}
-          <div style={{ padding: 'var(--na-space-6)', display: 'flex', flexDirection: 'column', gap: 'var(--na-space-5)' }}>
-            {/* Paragraphs */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-              {currentEntry.paragraphs.map((p, idx) => (
-                <p key={idx} style={{ fontSize: 'var(--na-text-base)', lineHeight: 1.6, color: 'var(--na-text-secondary)', margin: 0 }}>
-                  {p}
-                </p>
-              ))}
-            </div>
-
-            {/* Formula Block */}
-            <div
-              style={{
-                backgroundColor: 'var(--na-surface)',
-                border: '1px solid var(--na-line)',
-                borderRadius: 'var(--na-radius-sm)',
-                padding: 'var(--na-space-3) var(--na-space-4)',
-                fontFamily: 'var(--na-font-mono)',
-                fontSize: 'var(--na-text-xs)',
-                color: 'var(--na-accent)'
-              }}
-            >
-              <span style={{ color: 'var(--na-muted)', marginRight: '8px' }}>FORMULA:</span>
-              {currentEntry.formulaPlain}
-            </div>
-
-            {/* Interactive Live Mini-Widgets */}
-            <div
-              style={{
-                backgroundColor: 'var(--na-surface)',
-                border: '1px solid var(--na-line)',
-                borderRadius: 'var(--na-radius-md)',
-                padding: 'var(--na-space-5)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--na-space-4)'
-              }}
-            >
-              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
-                Interactive Model Simulation
-              </div>
+      </nav>
+      <main className="na-lab-body" key={currentEntry.id}>
+        <header>
+          <div><h3>{currentEntry.title}</h3><small>{partsOf(currentEntry.category)[1]}</small></div>
+          <CloseButton onClick={onClose} />
+        </header>
+        {currentEntry.paragraphs.map((text, i) => <p key={i}>{text}</p>)}
+        <pre className="na-codex-formula">{currentEntry.formulaPlain}</pre>
+        <section className="na-codex-try" aria-label="Try it">
+              <h4>Try it</h4>
 
               {/* Widget: Attention Matrix */}
               {currentEntry.id === 'attention' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Causal attention weights across token sequence. Click a query token to isolate its routing distribution:
                   </div>
 
@@ -431,9 +261,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                                   : 'color-mix(in srgb, var(--na-accent-cool) 30%, var(--na-surface))',
                                 border: `1px solid ${isSelectedRow ? 'var(--na-accent)' : 'var(--na-line)'}`,
                                 borderRadius: 'var(--na-radius-sm)',
-                                fontSize: '10px',
+                                fontSize: '11px',
                                 fontFamily: 'var(--na-font-mono)',
-                                color: isMasked ? 'var(--na-faint)' : 'var(--na-text)',
+                                color: isMasked ? 'var(--na-muted)' : 'var(--na-text)',
                                 cursor: isMasked ? 'default' : 'pointer'
                               }}
                             >
@@ -450,7 +280,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       </div>
                       <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         {attnTokens.slice(0, selectedAttnRow + 1).map((tok, c) => (
-                          <div key={c} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
+                          <div key={c} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontFamily: 'var(--na-font-mono)' }}>
                             <span style={{ color: 'var(--na-text)' }}>→ "{tok}"</span>
                             <span style={{ color: 'var(--na-accent-cool)', fontWeight: 600 }}>
                               {(sampleAttnMatrix[selectedAttnRow][c] * 100).toFixed(0)}%
@@ -466,33 +296,33 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: Embedding Space */}
               {currentEntry.id === 'embedding' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
-                    2D PCA Projection of token vectors demonstrating semantic semantic clustering:
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
+                    2D PCA Projection of token vectors demonstrating semantic clustering:
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--na-space-3)' }}>
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-accent)' }}>Royalty / Persons</div>
+                      <div style={{ fontSize: '12px', color: 'var(--na-accent)' }}>Royalty / Persons</div>
                       <div style={{ fontSize: '13px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', marginTop: '4px' }}>
                         KING · QUEEN · LORD · PRINCE
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px' }}>Mean Cosine: 0.842</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '4px' }}>Mean Cosine: 0.842</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-accent-cool)' }}>Verbs of Speech</div>
+                      <div style={{ fontSize: '12px', color: 'var(--na-accent-cool)' }}>Verbs of Speech</div>
                       <div style={{ fontSize: '13px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', marginTop: '4px' }}>
                         say · speak · tell · declare
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px' }}>Mean Cosine: 0.791</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '4px' }}>Mean Cosine: 0.791</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-warning)' }}>Connective Syntax</div>
+                      <div style={{ fontSize: '12px', color: 'var(--na-warning)' }}>Connective Syntax</div>
                       <div style={{ fontSize: '13px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', marginTop: '4px' }}>
                         and · but · or · nor · yet
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px' }}>Mean Cosine: 0.819</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '4px' }}>Mean Cosine: 0.819</div>
                     </div>
                   </div>
                 </div>
@@ -501,13 +331,13 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: Residual Stream Norm Growth */}
               {currentEntry.id === 'residual_stream' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Empirical L2 norm progression through Transformer depth (additive accumulation):
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {[
-                      { stage: 'Embedding', norm: 1.41, color: 'var(--na-faint)' },
+                      { stage: 'Embedding', norm: 1.41, color: 'var(--na-muted)' },
                       { stage: 'Layer 0 Mid (Attn)', norm: 1.84, color: 'var(--na-accent-cool)' },
                       { stage: 'Layer 0 Out (MLP)', norm: 2.31, color: 'var(--na-accent-cool)' },
                       { stage: 'Layer 1 Mid (Attn)', norm: 2.89, color: 'var(--na-accent)' },
@@ -515,7 +345,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       { stage: 'Layer 2 Out (MLP)', norm: 4.88, color: 'var(--na-warning)' },
                       { stage: 'Layer 3 Out (MLP)', norm: 6.24, color: 'var(--na-warning)' }
                     ].map((s, idx) => (
-                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
+                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', fontFamily: 'var(--na-font-mono)' }}>
                         <span style={{ width: '130px', color: 'var(--na-muted)' }}>{s.stage}</span>
                         <div style={{ flex: 1, height: '8px', backgroundColor: 'var(--na-raised)', borderRadius: '4px', overflow: 'hidden' }}>
                           <div style={{ width: `${(s.norm / 7.0) * 100}%`, height: '100%', backgroundColor: s.color }} />
@@ -531,16 +361,16 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {currentEntry.id === 'logit_lens' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                    <span style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                       Scrub depth to inspect intermediate unembedded prediction for "The quiet ridge glows":
                     </span>
-                    <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 600 }}>
+                    <span style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 600 }}>
                       {lensStages[lensDepth].stage}
                     </span>
                   </div>
 
                   <input
-                    type="range"
+                    className="na-slider-input" type="range"
                     min="0"
                     max="4"
                     value={lensDepth}
@@ -550,17 +380,17 @@ export const CodexModal: React.FC<CodexModalProps> = ({
 
                   <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Decoded Virtual Prediction:</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Decoded Virtual Prediction:</div>
                       <div style={{ fontSize: 'var(--na-text-lg)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 600, marginTop: '2px' }}>
                         "{lensStages[lensDepth].topToken}"
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--na-text-secondary)', marginTop: '2px' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--na-text-secondary)', marginTop: '2px' }}>
                         {lensStages[lensDepth].note}
                       </div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Probability:</div>
-                      <div style={{ fontSize: 'var(--na-text-xl)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 700 }}>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Probability:</div>
+                      <div style={{ fontSize: 'var(--na-text-xl)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 500 }}>
                         {(lensStages[lensDepth].prob * 100).toFixed(0)}%
                       </div>
                     </div>
@@ -572,7 +402,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {currentEntry.id === 'token' && (
                 <div>
                   <div style={{ marginBottom: '8px', fontSize: '13px', color: 'var(--na-muted)' }}>
-                    Type text to observe subword tokenization:
+                    This is the game's own tokenizer. Type anything and watch it cut.
                   </div>
                   <input
                     type="text"
@@ -591,30 +421,8 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       boxSizing: 'border-box'
                     }}
                   />
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                    {getSimulatedTokens(sampleText).map((t, idx) => (
-                      <div
-                        key={idx}
-                        style={{
-                          display: 'inline-flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          padding: '6px 10px',
-                          backgroundColor: 'var(--na-raised)',
-                          border: '1px solid var(--na-accent-cool)',
-                          borderRadius: 'var(--na-radius-sm)',
-                          fontSize: '12px'
-                        }}
-                      >
-                        <span style={{ color: 'var(--na-text)', fontWeight: 600 }}>
-                          {t.hasSpace && <span style={{ color: 'var(--na-accent)', marginRight: '2px' }}>␣</span>}
-                          {t.hasSpace ? t.text.slice(1) : t.text}
-                        </span>
-                        <span style={{ fontSize: '10px', color: 'var(--na-accent-cool)', fontFamily: 'var(--na-font-mono)', marginTop: '2px' }}>
-                          id: {t.id}
-                        </span>
-                      </div>
-                    ))}
+                  <div className="na-lab-tokens">
+                    {pieces.map((t, i) => <span key={i} style={tokenStyle(t.id)}>{t.text.replace(/\n/g, '↵').replace(/ /g, '·')}<small>{t.id}</small></span>)}
                   </div>
                 </div>
               )}
@@ -624,12 +432,12 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                     <span style={{ fontSize: '13px', color: 'var(--na-muted)' }}>Simulate Learning Rate:</span>
-                    <span style={{ fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 700 }}>
+                    <span style={{ fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 500 }}>
                       {simulatedLr.toFixed(4)}
                     </span>
                   </div>
                   <input
-                    type="range"
+                    className="na-slider-input" type="range"
                     min="0.0001"
                     max="0.1"
                     step="0.0005"
@@ -643,18 +451,18 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       <circle cx={ball.x} cy={ball.y} r="5" fill={ball.color} />
                     </svg>
                   </div>
-                  <div style={{ fontSize: '12px', color: ball.color, marginTop: '8px', fontWeight: 500 }}>
+                  <div style={{ fontSize: '13px', color: ball.color, marginTop: '8px', fontWeight: 500 }}>
                     {ball.label}
                   </div>
                   <div style={{
                     marginTop: '16px',
                     padding: '12px 14px',
-                    backgroundColor: 'rgba(232, 163, 61, 0.08)',
-                    border: '1px solid rgba(232, 163, 61, 0.25)',
+                    backgroundColor: 'rgba(34, 211, 238, 0.08)',
+                    border: '1px solid rgba(34, 211, 238, 0.25)',
                     borderRadius: 'var(--na-radius-sm)',
-                    fontSize: '12px',
+                    fontSize: '13px',
                     lineHeight: '1.6',
-                    color: '#E8E4DA'
+                    color: 'var(--na-text)'
                   }}>
                     <strong style={{ color: 'var(--na-accent)' }}>Architectural Note: Scale-Invariance &amp; Gradient Clipping in Adam</strong>
                     <p style={{ margin: '6px 0 0 0' }}>
@@ -669,12 +477,12 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                     <span style={{ fontSize: '13px', color: 'var(--na-muted)' }}>Assigned Probability to Target:</span>
-                    <span style={{ fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 700 }}>
+                    <span style={{ fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 500 }}>
                       {(assignedProb * 100).toFixed(1)}%
                     </span>
                   </div>
                   <input
-                    type="range"
+                    className="na-slider-input" type="range"
                     min="0.01"
                     max="0.99"
                     step="0.01"
@@ -684,12 +492,12 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                   />
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                     <div style={{ padding: '12px 18px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Loss:</span>
-                      <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 700 }}>
+                      <span style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Loss:</span>
+                      <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 500 }}>
                         {calculatedLoss}
                       </div>
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--na-muted)', lineHeight: 1.4 }}>
+                    <div style={{ fontSize: '13px', color: 'var(--na-muted)', lineHeight: 1.4 }}>
                       As confidence approaches 100%, surprisal vanishes to 0. As probability drops toward 0, loss spikes toward infinity.
                     </div>
                   </div>
@@ -703,14 +511,14 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     Benchmark validation loss thresholds on ByteBPE-1024 Shakespeare:
                   </div>
                   {[
-                    { label: 'Uniform Random Guessing', loss: BASELINES.uniform, color: 'var(--na-faint)' },
+                    { label: 'Uniform Random Guessing', loss: BASELINES.uniform, color: 'var(--na-muted)' },
                     { label: 'Unigram Frequency (Tutorial Gate - Cleared)', loss: BASELINES.unigram, color: 'var(--na-success)' },
                     { label: 'Bigram Frequency (Region 1 Gate)', loss: BASELINES.bigram, color: 'var(--na-accent)' },
                     { label: 'Trigram Frequency (Region 2 Gate)', loss: BASELINES.trigram, color: 'var(--na-accent-cool)' },
                     { label: 'Elder Neural Model (Preset S · 12k)', loss: 2.595, color: 'var(--na-accent-cool-hover)' }
                   ].map((b, i) => (
                     <div key={i} style={{ marginBottom: '10px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'var(--na-text)', marginBottom: '4px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: 'var(--na-text)', marginBottom: '4px' }}>
                         <span>{b.label}</span>
                         <span style={{ fontFamily: 'var(--na-font-mono)', fontWeight: 600 }}>{b.loss.toFixed(3)}</span>
                       </div>
@@ -729,7 +537,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     <div style={{ fontSize: '13px', color: 'var(--na-muted)' }}>
                       Measured 3,000-Step Scout Overfitting Run (Shakespeare 60k tokens):
                     </div>
-                    <div style={{ display: 'flex', gap: '12px', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
+                    <div style={{ display: 'flex', gap: '12px', fontSize: '12px', fontFamily: 'var(--na-font-mono)' }}>
                       <span style={{ color: 'var(--na-accent)' }}>● Train Loss (plunging)</span>
                       <span style={{ color: 'var(--na-danger)' }}>● Val Loss (surging)</span>
                     </div>
@@ -771,7 +579,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     </svg>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', fontSize: '12px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', fontSize: '13px' }}>
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '8px', borderRadius: '6px' }}>
                       <span style={{ color: 'var(--na-muted)' }}>Optimal Early Stop:</span>
                       <div style={{ color: 'var(--na-success)', fontWeight: 600, fontFamily: 'var(--na-font-mono)' }}>Step 600 (Val 3.8918)</div>
@@ -793,10 +601,10 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                     <span style={{ fontSize: '13px', color: 'var(--na-muted)' }}>Vocabulary Size (Tokens):</span>
-                    <span style={{ fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 700 }}>{vocabSize}</span>
+                    <span style={{ fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 500 }}>{vocabSize}</span>
                   </div>
                   <input
-                    type="range"
+                    className="na-slider-input" type="range"
                     min="256"
                     max="4096"
                     step="256"
@@ -806,13 +614,13 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                   />
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                     <div style={{ padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Embedding Memory:</div>
+                      <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Embedding Memory:</div>
                       <div style={{ fontSize: '15px', color: 'var(--na-accent-cool)', fontWeight: 600, marginTop: '2px' }}>
                         {((vocabSize * 128 * 4) / 1024).toFixed(1)} KB
                       </div>
                     </div>
                     <div style={{ padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Uniform Baseline Loss:</div>
+                      <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Uniform Baseline Loss:</div>
                       <div style={{ fontSize: '15px', color: 'var(--na-accent)', fontWeight: 600, marginTop: '2px' }}>
                         {Math.log(vocabSize).toFixed(3)} nats
                       </div>
@@ -826,12 +634,12 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                     <span style={{ fontSize: '13px', color: 'var(--na-muted)' }}>Train / Validation Split:</span>
-                    <span style={{ fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 700 }}>
+                    <span style={{ fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 500 }}>
                       {Math.round(splitRatio * 100)}% Train / {Math.round((1 - splitRatio) * 100)}% Val
                     </span>
                   </div>
                   <input
-                    type="range"
+                    className="na-slider-input" type="range"
                     min="0.7"
                     max="0.95"
                     step="0.05"
@@ -841,26 +649,26 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                   />
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                     <div style={{ padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Train Tokens (~60k corpus):</div>
+                      <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Train Tokens (~60k corpus):</div>
                       <div style={{ fontSize: '15px', color: 'var(--na-success)', fontWeight: 600, marginTop: '2px' }}>
                         {Math.round(60000 * splitRatio).toLocaleString()}
                       </div>
                     </div>
                     <div style={{ padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Validation Tokens:</div>
+                      <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Validation Tokens:</div>
                       <div style={{ fontSize: '15px', color: 'var(--na-accent-cool)', fontWeight: 600, marginTop: '2px' }}>
                         {Math.round(60000 * (1 - splitRatio)).toLocaleString()}
                       </div>
                     </div>
                   </div>
-                  <div style={{ marginTop: '10px', padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', border: '1px solid var(--na-line)', fontSize: '11px', color: 'var(--na-text-secondary)', lineHeight: 1.5 }}>
+                  <div style={{ marginTop: '10px', padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', border: '1px solid var(--na-line)', fontSize: '12px', color: 'var(--na-text-secondary)', lineHeight: 1.5 }}>
                     <strong style={{ color: 'var(--na-text)' }}>Your Measured Validation Runs:</strong>
                     {playerRuns.length === 0 && liveVerdicts.length === 0 ? (
                       <div style={{ marginTop: '4px', color: 'var(--na-muted)' }}>
                         No completed player runs yet. Finish a training run in the Workbench to populate your live train vs. General VAL table.
                       </div>
                     ) : (
-                      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '6px', fontFamily: 'var(--na-font-mono)', fontSize: '10px' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '6px', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
                         <thead>
                           <tr style={{ borderBottom: '1px solid var(--na-line)', color: 'var(--na-muted)', textAlign: 'left' }}>
                             <th style={{ padding: '4px 6px' }}>Run</th>
@@ -899,7 +707,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
 
               {/* Widget: Sealed Test Set (fed live by player Verdicts) */}
               {currentEntry.id === 'sealed_test_set' && (
-                <div data-testid="codex-sealed-test-widget" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
+                <div data-testid="codex-sealed-test-widget" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
                   <div style={{ color: 'var(--na-text-secondary)' }}>
                     Live Sealed Test Verdicts from your own completed runs (3 sealed plays; tokens never revealed; Elder-H excluded because it trained on all 40 works):
                   </div>
@@ -908,7 +716,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       No Verdicts requested yet. Complete a run in the Workbench and click <strong>Request the Verdict</strong> in the Evaluator node.
                     </div>
                   ) : (
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--na-font-mono)', fontSize: '12px' }}>
                       <thead>
                         <tr style={{ borderBottom: '1px solid var(--na-line)', color: 'var(--na-muted)', textAlign: 'left' }}>
                           <th style={{ padding: '6px 8px' }}>Run</th>
@@ -924,7 +732,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                             <td style={{ padding: '6px 8px', color: 'var(--na-accent)' }}>{v.runId.slice(0, 18)}</td>
                             <td style={{ padding: '6px 8px' }}>{v.step}</td>
                             <td style={{ padding: '6px 8px', color: 'var(--na-accent-cool)' }}>{v.valLoss.toFixed(4)}</td>
-                            <td style={{ padding: '6px 8px', color: 'var(--na-accent)', fontWeight: 700 }}>{v.testLoss.toFixed(4)}</td>
+                            <td style={{ padding: '6px 8px', color: 'var(--na-accent)', fontWeight: 500 }}>{v.testLoss.toFixed(4)}</td>
                             <td style={{ padding: '6px 8px', color: v.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-success)', fontWeight: 600 }}>
                               {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
                             </td>
@@ -938,7 +746,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
 
               {/* Widget: Train / Validation Leakage (fed live by player runs & Leak Quest) */}
               {currentEntry.id === 'train_val_leakage' && (
-                <div data-testid="codex-leakage-widget" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
+                <div data-testid="codex-leakage-widget" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
                   <div style={{ color: 'var(--na-text-secondary)' }}>
                     Live leakage diagnostic computed from your own clean vs. leaked runs:
                   </div>
@@ -947,15 +755,15 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       <div style={{ padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', border: '1px solid var(--na-line)', color: 'var(--na-text)' }}>
                         {formatLeakQuestSummary(liveLeakQuest)}
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontFamily: 'var(--na-font-mono)', fontSize: '12px' }}>
                         <div style={{ padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', border: '1px solid var(--na-line)' }}>
-                          <div style={{ color: 'var(--na-muted)', fontSize: '10px' }}>YOUR CLEAN BASELINE</div>
+                          <div style={{ color: 'var(--na-muted)', fontSize: '11px' }}>YOUR CLEAN BASELINE</div>
                           <div>VAL: <strong>{liveLeakQuest.cleanBaseline ? liveLeakQuest.cleanBaseline.valLoss.toFixed(4) : '--'}</strong></div>
                           <div>Sealed Test: <strong>{typeof liveLeakQuest.cleanBaseline?.testLoss === 'number' ? liveLeakQuest.cleanBaseline.testLoss.toFixed(4) : '--'}</strong></div>
                           <div>Leakage: <strong>{liveLeakQuest.cleanBaseline ? `${(liveLeakQuest.cleanBaseline.leakageScore * 100).toFixed(2)}%` : '--'}</strong></div>
                         </div>
                         <div style={{ padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: '6px', border: '1px solid var(--na-danger)' }}>
-                          <div style={{ color: 'var(--na-danger)', fontSize: '10px' }}>YOUR LEAKED RUN</div>
+                          <div style={{ color: 'var(--na-danger)', fontSize: '11px' }}>YOUR LEAKED RUN</div>
                           <div>VAL: <strong>{liveLeakQuest.leakedRun ? liveLeakQuest.leakedRun.valLoss.toFixed(4) : '--'}</strong></div>
                           <div>Sealed Test: <strong>{typeof liveLeakQuest.leakedRun?.testLoss === 'number' ? liveLeakQuest.leakedRun.testLoss.toFixed(4) : '--'}</strong></div>
                           <div>Leakage: <strong>{liveLeakQuest.leakedRun ? `${(liveLeakQuest.leakedRun.leakageScore * 100).toFixed(2)}%` : '--'}</strong></div>
@@ -974,7 +782,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {currentEntry.id === 'tuning_on_validation' && (() => {
                 const chronological = [...liveVerdicts].reverse();
                 return (
-                  <div data-testid="codex-tuning-on-val-widget" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12px' }}>
+                  <div data-testid="codex-tuning-on-val-widget" style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
                     <div style={{ color: 'var(--na-text-secondary)' }}>
                       Chronological General VAL vs. Sealed Test trajectory across your own Verdict-scored runs:
                     </div>
@@ -983,13 +791,13 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                         No Verdict-scored runs yet. Request Verdicts across multiple tuning iterations to track whether your Test − Val gap widens.
                       </div>
                     ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontFamily: 'var(--na-font-mono)', fontSize: '12px' }}>
                         {chronological.map((v, idx) => (
                           <div key={`${v.runId}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', backgroundColor: 'var(--na-raised)', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
                             <span style={{ color: 'var(--na-muted)' }}>#{idx + 1} {v.runId.slice(0, 14)}</span>
                             <span style={{ color: 'var(--na-accent-cool)' }}>Val {v.valLoss.toFixed(4)}</span>
                             <span style={{ color: 'var(--na-accent)' }}>Test {v.testLoss.toFixed(4)}</span>
-                            <span style={{ color: v.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-success)', fontWeight: 700 }}>
+                            <span style={{ color: v.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-success)', fontWeight: 500 }}>
                               Gap {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
                             </span>
                           </div>
@@ -1005,25 +813,25 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                 const scaled = getScaledProbs(1.0);
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                    <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                    <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                       Real Elder model vocabulary distribution for prompt <strong style={{ color: 'var(--na-accent)' }}>"To be, or not to "</strong>:
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
                       <div>
-                        <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Distribution Entropy: </span>
-                        <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '13px', color: 'var(--na-accent)', fontWeight: 700 }}>
+                        <span style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Distribution Entropy: </span>
+                        <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '13px', color: 'var(--na-accent)', fontWeight: 500 }}>
                           {scaled.entropy.toFixed(3)} bits
                         </span>
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>
                         Top token: <strong style={{ color: 'var(--na-accent-cool)' }}>"{scaled.items[0].token}"</strong> ({(scaled.items[0].prob * 100).toFixed(1)}%)
                       </div>
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       {scaled.items.slice(0, 8).map((item, idx) => (
-                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', fontFamily: 'var(--na-font-mono)' }}>
+                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', fontFamily: 'var(--na-font-mono)' }}>
                           <span style={{ width: '60px', color: idx === 0 ? 'var(--na-accent)' : 'var(--na-text)', fontWeight: idx === 0 ? 700 : 400 }}>
                             "{item.token}"
                           </span>
@@ -1033,7 +841,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                           <span style={{ width: '45px', textAlign: 'right', color: 'var(--na-muted)' }}>
                             {(item.prob * 100).toFixed(1)}%
                           </span>
-                          <span style={{ width: '45px', textAlign: 'right', color: 'var(--na-faint)', fontSize: '10px' }}>
+                          <span style={{ width: '45px', textAlign: 'right', color: 'var(--na-muted)', fontSize: '11px' }}>
                             z={item.logit.toFixed(2)}
                           </span>
                         </div>
@@ -1050,16 +858,16 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                      <span style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                         Modulate Softmax Temperature T for "To be, or not to ":
                       </span>
-                      <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '14px', color: 'var(--na-accent)', fontWeight: 700 }}>
+                      <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '14px', color: 'var(--na-accent)', fontWeight: 500 }}>
                         T = {codexTemp.toFixed(2)}
                       </span>
                     </div>
 
                     <input
-                      type="range"
+                      className="na-slider-input" type="range"
                       min="0.1"
                       max="2.0"
                       step="0.05"
@@ -1069,13 +877,13 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     />
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Regime: <strong style={{ color: 'var(--na-text)' }}>{qualitative}</strong></span>
-                      <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)' }}>Entropy: {scaled.entropy.toFixed(2)} bits</span>
+                      <span style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Regime: <strong style={{ color: 'var(--na-text)' }}>{qualitative}</strong></span>
+                      <span style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)' }}>Entropy: {scaled.entropy.toFixed(2)} bits</span>
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                       {scaled.items.slice(0, 6).map((item, idx) => (
-                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
+                        <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontFamily: 'var(--na-font-mono)' }}>
                           <span style={{ width: '50px', color: 'var(--na-text)' }}>"{item.token}"</span>
                           <div style={{ flex: 1, height: '6px', backgroundColor: 'var(--na-raised)', borderRadius: '3px', overflow: 'hidden' }}>
                             <div style={{ width: `${item.prob * 100}%`, height: '100%', backgroundColor: idx === 0 ? 'var(--na-accent)' : 'var(--na-accent-cool)' }} />
@@ -1093,18 +901,18 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                 const nucleus = getFilteredNucleus(codexTopK, codexTopP, 0.8);
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                    <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                    <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                       Interactive Nucleus & Rank Filtering for "To be, or not to ":
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--na-space-3)' }}>
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '4px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
                           <span style={{ color: 'var(--na-muted)' }}>Top-K:</span>
-                          <span style={{ color: 'var(--na-accent)', fontFamily: 'var(--na-font-mono)', fontWeight: 700 }}>{codexTopK}</span>
+                          <span style={{ color: 'var(--na-accent)', fontFamily: 'var(--na-font-mono)', fontWeight: 500 }}>{codexTopK}</span>
                         </div>
                         <input
-                          type="range"
+                          className="na-slider-input" type="range"
                           min="1"
                           max="12"
                           step="1"
@@ -1114,12 +922,12 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                         />
                       </div>
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '4px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
                           <span style={{ color: 'var(--na-muted)' }}>Top-P (Nucleus):</span>
-                          <span style={{ color: 'var(--na-accent-cool)', fontFamily: 'var(--na-font-mono)', fontWeight: 700 }}>{codexTopP.toFixed(2)}</span>
+                          <span style={{ color: 'var(--na-accent-cool)', fontFamily: 'var(--na-font-mono)', fontWeight: 500 }}>{codexTopP.toFixed(2)}</span>
                         </div>
                         <input
-                          type="range"
+                          className="na-slider-input" type="range"
                           min="0.1"
                           max="1.0"
                           step="0.05"
@@ -1130,9 +938,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', fontSize: '11px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', fontSize: '12px' }}>
                       <span style={{ color: 'var(--na-muted)' }}>Filtered Nucleus Mass:</span>
-                      <span style={{ color: 'var(--na-accent)', fontFamily: 'var(--na-font-mono)', fontWeight: 700 }}>{(nucleus.nucleusMass * 100).toFixed(1)}%</span>
+                      <span style={{ color: 'var(--na-accent)', fontFamily: 'var(--na-font-mono)', fontWeight: 500 }}>{(nucleus.nucleusMass * 100).toFixed(1)}%</span>
                     </div>
 
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -1146,7 +954,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                             borderRadius: 'var(--na-radius-sm)',
                             opacity: item.inNucleus ? 1 : 0.4,
                             textDecoration: item.inNucleus ? 'none' : 'line-through',
-                            fontSize: '11px',
+                            fontSize: '12px',
                             fontFamily: 'var(--na-font-mono)',
                             display: 'flex',
                             gap: '4px'
@@ -1163,7 +971,6 @@ export const CodexModal: React.FC<CodexModalProps> = ({
 
               {/* Widget: Min-P Truncation */}
               {currentEntry.id === 'min_p' && (() => {
-                const [demoMinP, setDemoMinP] = useState<number>(0.15);
                 const candidates = [
                   { token: ' be', prob: 0.38 },
                   { token: ' the', prob: 0.18 },
@@ -1181,16 +988,16 @@ export const CodexModal: React.FC<CodexModalProps> = ({
 
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                    <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                    <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                       Min-P Dynamic Cutoff: Threshold = max(p) &times; MinP = {(pMax * 100).toFixed(1)}% &times; {demoMinP.toFixed(2)} = <strong style={{ color: 'var(--na-accent)' }}>{(threshold * 100).toFixed(2)}%</strong>
                     </div>
                     <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '4px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
                         <span style={{ color: 'var(--na-muted)' }}>Min-P Threshold:</span>
-                        <span style={{ color: 'var(--na-accent)', fontFamily: 'var(--na-font-mono)', fontWeight: 700 }}>{demoMinP.toFixed(2)}</span>
+                        <span style={{ color: 'var(--na-accent)', fontFamily: 'var(--na-font-mono)', fontWeight: 500 }}>{demoMinP.toFixed(2)}</span>
                       </div>
                       <input
-                        type="range"
+                        className="na-slider-input" type="range"
                         min="0.01"
                         max="0.50"
                         step="0.01"
@@ -1199,9 +1006,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                         style={{ width: '100%', accentColor: 'var(--na-accent)' }}
                       />
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', fontSize: '11px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', fontSize: '12px' }}>
                       <span style={{ color: 'var(--na-muted)' }}>Retained Candidates ({kept.length}/{candidates.length}):</span>
-                      <span style={{ color: 'var(--na-accent-cool)', fontFamily: 'var(--na-font-mono)', fontWeight: 700 }}>{(keptMass * 100).toFixed(1)}% Mass</span>
+                      <span style={{ color: 'var(--na-accent-cool)', fontFamily: 'var(--na-font-mono)', fontWeight: 500 }}>{(keptMass * 100).toFixed(1)}% Mass</span>
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                       {candidates.map((c, idx) => {
@@ -1216,7 +1023,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                               borderRadius: 'var(--na-radius-sm)',
                               opacity: isKept ? 1 : 0.35,
                               textDecoration: isKept ? 'none' : 'line-through',
-                              fontSize: '11px',
+                              fontSize: '12px',
                               fontFamily: 'var(--na-font-mono)',
                               display: 'flex',
                               gap: '4px'
@@ -1236,7 +1043,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {currentEntry.id === 'sampling' && (() => {
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                    <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                    <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                       Simulate drawing a random token from the Elder distribution for "To be, or not to ":
                     </div>
 
@@ -1250,20 +1057,20 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                           borderRadius: 'var(--na-radius-sm)',
                           padding: '8px 16px',
                           fontFamily: 'var(--na-font-mono)',
-                          fontSize: '12px',
-                          fontWeight: 700,
+                          fontSize: '13px',
+                          fontWeight: 500,
                           cursor: 'pointer'
                         }}
                       >
-                        🎲 Roll Stochastic Sample
+                        Draw a token
                       </button>
-                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>
                         Drawn: <strong style={{ color: 'var(--na-accent)', fontSize: '14px', fontFamily: 'var(--na-font-mono)' }}>"{lastSampled.token}"</strong> ({(lastSampled.prob * 100).toFixed(1)}% chance)
                       </div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginBottom: '4px' }}>Recent Draws History:</div>
+                      <div style={{ fontSize: '12px', color: 'var(--na-muted)', marginBottom: '4px' }}>Recent Draws History:</div>
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         {sampledTokens.map((t, idx) => (
                           <span
@@ -1275,7 +1082,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                               padding: '2px 6px',
                               borderRadius: '3px',
                               fontFamily: 'var(--na-font-mono)',
-                              fontSize: '12px'
+                              fontSize: '13px'
                             }}
                           >
                             "{t}"
@@ -1290,33 +1097,33 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: Domain Adaptation & Fine-Tuning */}
               {currentEntry.id === 'fine_tuning' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Canonical R1j held-out cross-entropy drop on <em>Pride and Prejudice</em> (Ch. 53–61, <code>shakespeare-4play-v2</code>):
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--na-space-3)' }}>
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Untuned Base Elder-H</div>
-                      <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-danger)', fontWeight: 700, marginTop: '4px' }}>
-                        3.661 <span style={{ fontSize: '11px' }}>nats</span>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Untuned Base Elder-H</div>
+                      <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-danger)', fontWeight: 500, marginTop: '4px' }}>
+                        3.661 <span style={{ fontSize: '12px' }}>nats</span>
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px' }}>Shakespeare Gen VAL: 3.118</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '4px' }}>Shakespeare Gen VAL: 3.118</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent)' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-accent)', textTransform: 'uppercase' }}>Adapted (100 Steps, 25%)</div>
-                      <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 700, marginTop: '4px' }}>
-                        3.045 <span style={{ fontSize: '11px' }}>nats</span>
+                      <div style={{ fontSize: '11px', color: 'var(--na-accent)' }}>Adapted (100 Steps, 25%)</div>
+                      <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 500, marginTop: '4px' }}>
+                        3.045 <span style={{ fontSize: '12px' }}>nats</span>
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)', marginTop: '4px' }}>+0.616 nats adaptation gain</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-accent-cool)', marginTop: '4px' }}>+0.616 nats adaptation gain</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Shakespeare Gen Val</div>
-                      <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 700, marginTop: '4px' }}>
-                        3.210 <span style={{ fontSize: '11px' }}>nats</span>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Shakespeare Gen Val</div>
+                      <div style={{ fontSize: '20px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 500, marginTop: '4px' }}>
+                        3.210 <span style={{ fontSize: '12px' }}>nats</span>
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px' }}>Rise bounded to +0.092 (≤ 0.10)</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '4px' }}>Rise bounded to +0.092 (≤ 0.10)</div>
                     </div>
                   </div>
                 </div>
@@ -1325,7 +1132,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: Experience Replay */}
               {currentEntry.id === 'replay_buffer' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Impact of Canonical TRAIN replay at LR = 3e-4 (measured worker JSONL logs):
                   </div>
 
@@ -1337,12 +1144,12 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     ].map((row, idx) => (
                       <div key={idx} style={{ padding: '10px 12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div>
-                          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--na-text)' }}>{row.mix}</div>
-                          <div style={{ fontSize: '11px', color: row.color, marginTop: '2px' }}>{row.status}</div>
+                          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--na-text)' }}>{row.mix}</div>
+                          <div style={{ fontSize: '12px', color: row.color, marginTop: '2px' }}>{row.status}</div>
                         </div>
                         <div style={{ textAlign: 'right', fontFamily: 'var(--na-font-mono)' }}>
-                          <div style={{ fontSize: '13px', fontWeight: 700, color: row.color }}>{row.shakeVal} nats</div>
-                          <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Δ = {row.drift}</div>
+                          <div style={{ fontSize: '13px', fontWeight: 500, color: row.color }}>{row.shakeVal} nats</div>
+                          <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Δ = {row.drift}</div>
                         </div>
                       </div>
                     ))}
@@ -1353,7 +1160,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: Catastrophic Forgetting */}
               {currentEntry.id === 'catastrophic_forgetting' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Validation loss divergence over 1,000 steps without replay regularization (LR = 3e-4, 0% replay):
                   </div>
 
@@ -1364,11 +1171,11 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       { step: 300, austen: 2.815, shake: 3.625, drift: '+0.507' },
                       { step: 1000, austen: 2.692, shake: 3.987, drift: '+0.869' }
                     ].map((row, idx) => (
-                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 10px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
+                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 10px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', fontFamily: 'var(--na-font-mono)', fontSize: '12px' }}>
                         <span style={{ width: '70px', color: 'var(--na-muted)' }}>Step {row.step}</span>
                         <span style={{ width: '130px', color: 'var(--na-accent)' }}>Austen: {row.austen.toFixed(3)}</span>
                         <span style={{ width: '150px', color: 'var(--na-danger)' }}>Shakespeare: {row.shake.toFixed(3)}</span>
-                        <span style={{ color: 'var(--na-danger)', fontWeight: 700 }}>Rise: {row.drift}</span>
+                        <span style={{ color: 'var(--na-danger)', fontWeight: 500 }}>Rise: {row.drift}</span>
                       </div>
                     ))}
                   </div>
@@ -1378,22 +1185,22 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: Domain Shift & Vocabulary Mismatch */}
               {currentEntry.id === 'domain_shift' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Subword fragmentation on Austen vocabulary under Shakespeare-trained BPE (bpe1024-v2):
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--na-space-3)' }}>
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Words Split into ≥ 4 Tokens:</div>
-                      <div style={{ fontSize: '22px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 700, marginTop: '4px' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Words Split into ≥ 4 Tokens:</div>
+                      <div style={{ fontSize: '22px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 500, marginTop: '4px' }}>
                         17.47%
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>21,504 / 123,103 words</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '2px' }}>21,504 / 123,103 words</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Sample Fragmented Words:</div>
-                      <div style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', marginTop: '4px', lineHeight: 1.5 }}>
+                      <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Sample Fragmented Words:</div>
+                      <div style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', marginTop: '4px', lineHeight: 1.5 }}>
                         universally (6 toks)<br />
                         acknowledged (7 toks)<br />
                         neighbourhood (6 toks)
@@ -1406,7 +1213,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: N-Gram Language Model */}
               {currentEntry.id === 'ngram' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Empirical validation loss across orders 1..5 on BPE-1024 (KN vs Naive table):
                   </div>
 
@@ -1419,19 +1226,19 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       { order: '5-Gram', knLoss: '3.579', naiveLoss: '5.891', ppl: '35.8', mem: '179.4 MB' }
                     ].map((row, idx) => (
                       <div key={idx} style={{ backgroundColor: 'var(--na-raised)', padding: '10px 8px', borderRadius: 'var(--na-radius-sm)', border: `1px solid ${idx === 2 ? 'var(--na-accent)' : 'var(--na-line)'}`, textAlign: 'center' }}>
-                        <div style={{ fontSize: '11px', fontWeight: 600, color: idx === 2 ? 'var(--na-accent)' : 'var(--na-text)' }}>{row.order}</div>
-                        <div style={{ fontSize: '13px', fontFamily: 'var(--na-font-mono)', fontWeight: 700, color: 'var(--na-success)', marginTop: '4px' }}>
+                        <div style={{ fontSize: '12px', fontWeight: 600, color: idx === 2 ? 'var(--na-accent)' : 'var(--na-text)' }}>{row.order}</div>
+                        <div style={{ fontSize: '13px', fontFamily: 'var(--na-font-mono)', fontWeight: 500, color: 'var(--na-success)', marginTop: '4px' }}>
                           KN: {row.knLoss}
                         </div>
-                        <div style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: idx >= 3 ? 'var(--na-danger)' : 'var(--na-muted)', marginTop: '2px' }}>
+                        <div style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', color: idx >= 3 ? 'var(--na-danger)' : 'var(--na-muted)', marginTop: '2px' }}>
                           Add-k: {row.naiveLoss}
                         </div>
-                        <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>PPL: {row.ppl}</div>
-                        <div style={{ fontSize: '9px', color: 'var(--na-faint)', marginTop: '2px' }}>{row.mem}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '2px' }}>PPL: {row.ppl}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '2px' }}>{row.mem}</div>
                       </div>
                     ))}
                   </div>
-                  <div style={{ fontSize: '10px', color: 'var(--na-muted)', fontStyle: 'italic' }}>
+                  <div style={{ fontSize: '11px', color: 'var(--na-muted)', fontStyle: 'italic' }}>
                     Note: KN smooths missing contexts and plateaus (3.52 nats); naive tables explode upward past N=3 (5.891 nats) due to context sparsity.
                   </div>
                 </div>
@@ -1440,7 +1247,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: Context Window */}
               {currentEntry.id === 'context' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Context history vs combinatorial state space (|V| = 1,024):
                   </div>
 
@@ -1452,7 +1259,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       { model: '4-Gram (N=4)', ctx: '3 past tokens', space: '1.07 × 10⁹ contexts', coverage: '47.11% seen' },
                       { model: '5-Gram (N=5)', ctx: '4 past tokens', space: '1.10 × 10¹² contexts', coverage: '25.42% seen' }
                     ].map((row, idx) => (
-                      <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
+                      <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', fontSize: '12px', fontFamily: 'var(--na-font-mono)' }}>
                         <span style={{ color: 'var(--na-text)', fontWeight: 600 }}>{row.model}</span>
                         <span style={{ color: 'var(--na-muted)' }}>{row.ctx}</span>
                         <span style={{ color: 'var(--na-accent-cool)' }}>{row.coverage}</span>
@@ -1465,7 +1272,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: The Curse of Sparsity */}
               {currentEntry.id === 'sparsity' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Empirical fraction of validation n-grams observed during training (Full Corpus):
                   </div>
 
@@ -1478,7 +1285,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       { order: '5-Gram (N=5)', frac: 0.2542, text: '25.42% seen (74.58% unseen)' }
                     ].map((s, idx) => (
                       <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontFamily: 'var(--na-font-mono)' }}>
                           <span style={{ color: 'var(--na-text)' }}>{s.order}</span>
                           <span style={{ color: s.frac < 0.5 ? 'var(--na-danger)' : s.frac < 0.8 ? 'var(--na-warning)' : 'var(--na-accent)' }}>
                             {s.text}
@@ -1503,16 +1310,16 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: Smoothing & Backoff */}
               {currentEntry.id === 'smoothing_backoff' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Stupid Backoff cascade simulation on unseen context (penalty α = 0.4):
                   </div>
 
                   <div style={{ padding: '12px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontFamily: 'var(--na-font-mono)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontFamily: 'var(--na-font-mono)' }}>
                       <span style={{ color: 'var(--na-danger)' }}>✖ 3-Gram:</span>
                       <span style={{ color: 'var(--na-muted)' }}>Context ["shall", "never"] + Target ["yield"] unseen (Count = 0)</span>
                     </div>
-                    <div style={{ paddingLeft: '16px', borderLeft: '2px dashed var(--na-warning)', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
+                    <div style={{ paddingLeft: '16px', borderLeft: '2px dashed var(--na-warning)', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', fontFamily: 'var(--na-font-mono)' }}>
                       <div style={{ color: 'var(--na-warning)' }}>↳ Frayed! Applying backoff factor α = 0.4</div>
                       <div style={{ color: 'var(--na-text)' }}>✔ 2-Gram fallback: Context ["never"] + Target ["yield"] (Count = 12, P = 0.042)</div>
                       <div style={{ color: 'var(--na-accent)' }}>Effective Score = 0.4 × 0.042 = 0.0168</div>
@@ -1524,41 +1331,41 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: Perplexity */}
               {currentEntry.id === 'perplexity' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Validation Perplexity benchmark on Shakespeare (|V| = 1,024):
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 'var(--na-space-3)' }}>
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Uniform Random</div>
-                      <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-danger)', fontWeight: 700, marginTop: '2px' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Uniform Random</div>
+                      <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-danger)', fontWeight: 500, marginTop: '2px' }}>
                         PPL {PERPLEXITY_CANONICAL.uniform.toFixed(1)}
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.canonicalGates.uniform.tok.toFixed(3)} nats</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.canonicalGates.uniform.tok.toFixed(3)} nats</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>KN Trigram</div>
-                      <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-warning)', fontWeight: 700, marginTop: '2px' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>KN Trigram</div>
+                      <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-warning)', fontWeight: 500, marginTop: '2px' }}>
                         PPL {PERPLEXITY_CANONICAL.trigram.toFixed(1)}
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.canonicalGates.trigramCanonical.tok.toFixed(3)} nats</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.canonicalGates.trigramCanonical.tok.toFixed(3)} nats</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent-cool)' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>Scout (3k Steps)</div>
-                      <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 700, marginTop: '2px' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Scout (3k Steps)</div>
+                      <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 500, marginTop: '2px' }}>
                         PPL {PERPLEXITY_CANONICAL.scout3k.toFixed(1)}
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.canonicalGates.scout3k.tok.toFixed(3)} nats</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.canonicalGates.scout3k.tok.toFixed(3)} nats</div>
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent)' }}>
-                      <div style={{ fontSize: '10px', color: 'var(--na-accent)', textTransform: 'uppercase' }}>Elder-H (12k Steps, T=128)</div>
-                      <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 700, marginTop: '2px' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--na-accent)' }}>Elder-H (12k Steps, T=128)</div>
+                      <div style={{ fontSize: '18px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 500, marginTop: '2px' }}>
                         PPL {PERPLEXITY_CANONICAL.elderH.toFixed(2)}
                       </div>
-                      <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.elderH.fullContextStride128.valLossTok.toFixed(3)} nats</div>
+                      <div style={{ fontSize: '11px', color: 'var(--na-accent-cool)', marginTop: '2px' }}>Loss: {GENERATED_RESULTS.elderH.fullContextStride128.valLossTok.toFixed(3)} nats</div>
                     </div>
                   </div>
                 </div>
@@ -1567,14 +1374,14 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Widget: Why Neural Nets Generalize */}
               {currentEntry.id === 'why_neural_nets_generalize' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
                     Atomic Discrete Counts vs Continuous Semantic Embeddings:
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--na-space-3)' }}>
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-danger)' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-danger)', fontWeight: 600 }}>N-Gram Discrete Tables</div>
-                      <div style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', marginTop: '6px', lineHeight: 1.5 }}>
+                      <div style={{ fontSize: '12px', color: 'var(--na-danger)', fontWeight: 600 }}>N-Gram Discrete Tables</div>
+                      <div style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', marginTop: '6px', lineHeight: 1.5 }}>
                         ["the", "king"] → seen 482x<br />
                         ["the", "monarch"] → unseen (0x)<br />
                         Cosine overlap: <span style={{ color: 'var(--na-danger)' }}>0.000</span> (orthogonal)<br />
@@ -1583,8 +1390,8 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     </div>
 
                     <div style={{ backgroundColor: 'var(--na-raised)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent)' }}>
-                      <div style={{ fontSize: '11px', color: 'var(--na-accent)', fontWeight: 600 }}>Neural Continuous Space</div>
-                      <div style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', marginTop: '6px', lineHeight: 1.5 }}>
+                      <div style={{ fontSize: '12px', color: 'var(--na-accent)', fontWeight: 600 }}>Neural Continuous Space</div>
+                      <div style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', marginTop: '6px', lineHeight: 1.5 }}>
                         emb("king") · emb("monarch")<br />
                         Cosine similarity: <span style={{ color: 'var(--na-accent)' }}>0.864</span><br />
                         Shared weights in attention & MLP<br />
@@ -1594,10 +1401,8 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                   </div>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+        </section>
+      </main>
+    </>
   );
 };

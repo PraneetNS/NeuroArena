@@ -135,7 +135,7 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
                           key={r.runId || idx}
                           style={{
                             borderBottom: '1px solid var(--na-line)',
-                            backgroundColor: isSelected ? 'rgba(79, 179, 169, 0.12)' : idx % 2 === 0 ? 'transparent' : 'var(--na-raised)'
+                            backgroundColor: isSelected ? 'rgba(167, 139, 250, 0.12)' : idx % 2 === 0 ? 'transparent' : 'var(--na-raised)'
                           }}
                         >
                           <td style={{ padding: '8px 10px', textAlign: 'center' }}>
@@ -159,9 +159,9 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
                             {r.step} steps
                           </td>
                           <td style={{ padding: '8px 10px', fontFamily: 'var(--na-font-mono)' }}>
-                            <span style={{ color: '#E8A33D' }}>{r.finalTrainLoss?.toFixed(2) ?? '--'}</span>
+                            <span style={{ color: '#22D3EE' }}>{r.finalTrainLoss?.toFixed(2) ?? '--'}</span>
                             {' / '}
-                            <span style={{ color: '#4FB3A9' }}>{r.finalValLoss?.toFixed(2) ?? '--'}</span>
+                            <span style={{ color: '#A78BFA' }}>{r.finalValLoss?.toFixed(2) ?? '--'}</span>
                           </td>
                           <td style={{ padding: '8px 10px', fontFamily: 'var(--na-font-mono)', fontSize: '11px' }}>
                             {r.verdict ? (
@@ -261,7 +261,7 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 {/* Run A Card */}
-                <div style={{ backgroundColor: 'var(--na-ink)', border: '1px solid #4FB3A9', borderRadius: '6px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ backgroundColor: 'var(--na-ink)', border: '1px solid #A78BFA', borderRadius: '6px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Badge variant="accent-cool">Run A</Badge>
                     <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '11px', color: 'var(--na-accent)' }}>{runA.runId.slice(0, 16)}</span>
@@ -272,7 +272,7 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
                   </div>
                   <div style={{ fontSize: '12px', display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: 'var(--na-muted)' }}>Final Val Loss:</span>
-                    <span style={{ fontFamily: 'var(--na-font-mono)', color: '#4FB3A9', fontWeight: 600 }}>{runA.finalValLoss?.toFixed(3) ?? '--'}</span>
+                    <span style={{ fontFamily: 'var(--na-font-mono)', color: '#A78BFA', fontWeight: 600 }}>{runA.finalValLoss?.toFixed(3) ?? '--'}</span>
                   </div>
                   <div style={{ fontSize: '12px', display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: 'var(--na-muted)' }}>Perplexity:</span>
@@ -285,7 +285,7 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
                 </div>
 
                 {/* Run B Card */}
-                <div style={{ backgroundColor: 'var(--na-ink)', border: '1px solid #E8A33D', borderRadius: '6px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ backgroundColor: 'var(--na-ink)', border: '1px solid #22D3EE', borderRadius: '6px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Badge variant="accent">Run B</Badge>
                     <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '11px', color: 'var(--na-accent)' }}>{runB.runId.slice(0, 16)}</span>
@@ -296,7 +296,7 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
                   </div>
                   <div style={{ fontSize: '12px', display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: 'var(--na-muted)' }}>Final Val Loss:</span>
-                    <span style={{ fontFamily: 'var(--na-font-mono)', color: '#4FB3A9', fontWeight: 600 }}>{runB.finalValLoss?.toFixed(3) ?? '--'}</span>
+                    <span style={{ fontFamily: 'var(--na-font-mono)', color: '#A78BFA', fontWeight: 600 }}>{runB.finalValLoss?.toFixed(3) ?? '--'}</span>
                   </div>
                   <div style={{ fontSize: '12px', display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: 'var(--na-muted)' }}>Perplexity:</span>

@@ -6,7 +6,7 @@
 
 import { GPTConfig } from '../types.js';
 
-export type ModelPresetId = 'Pebble' | 'PebbleXL' | 'C' | 'Scout' | 'S' | 'M';
+export type ModelPresetId = 'Spark' | 'Pebble' | 'PebbleXL' | 'C' | 'Scout' | 'S' | 'M';
 export type BudgetTrainingBackend = 'webgpu' | 'cpu-wasm' | 'none';
 export type BudgetQualityTier = 'ultra-low' | 'low' | 'medium' | 'high';
 
@@ -22,14 +22,24 @@ export interface ModelPresetDef {
 
 /**
  * Exact parameter counts (tied embeddings):
+ * - Spark (32/2/2/128, T=64, V=1024): 32,768 + 2,048 + 2*12,704 + 64 = 60,288 params
  * - Pebble (48/3/3/192, T=64, V=1024): 49,152 + 3,072 + 3*28,272 + 96 = 137,136 params
  * - PebbleXL (64/4/4/256, T=64, V=1024): 65,536 + 4,096 + 4*49,984 + 128 = 269,696 params
  * - Preset C (64/2/2/256, T=64, V=1024): 65,536 + 4,096 + 2*49,984 + 128 = 169,728 params
  * - Scout (96/3/3/384, T=128, V=1024): 446,304 params
  * - Preset S (128/4/4/512, T=128, V=1024): 940,800 params
- * - Preset M (192/6/6/768, T=128, V=1024): 2,468,544 params
+ * - Preset M (192/6/6/768, T=128, V=1024): 2,890,752 params
  */
 export const MODEL_PRESETS: Record<ModelPresetId, ModelPresetDef> = {
+  Spark: {
+    id: 'Spark',
+    label: 'Spark (Smallest · 60k)',
+    params: 60_288,
+    config: { vocabSize: 1024, dModel: 32, nLayers: 2, nHeads: 2, dFF: 128, contextLen: 64 },
+    defaultBatchSize: 8,
+    defaultLR: 4e-3,
+    description: 'The smallest transformer here: 2 layers, 60k weights (T=64, B=8). Trains in seconds on any computer and shows most clearly what your data did.'
+  },
   Pebble: {
     id: 'Pebble',
     label: 'Pebble (CPU-Friendly · 137k)',
@@ -77,8 +87,8 @@ export const MODEL_PRESETS: Record<ModelPresetId, ModelPresetDef> = {
   },
   M: {
     id: 'M',
-    label: 'Preset M (Research · 2.47M)',
-    params: 2_468_544,
+    label: 'Preset M (Research · 2.89M)',
+    params: 2_890_752,
     config: { vocabSize: 1024, dModel: 192, nLayers: 6, nHeads: 6, dFF: 768, contextLen: 128 },
     defaultBatchSize: 16,
     defaultLR: 1e-3,
@@ -111,7 +121,7 @@ export interface TrainingBudget {
 const CPU_LOCK_REASONS: Partial<Record<ModelPresetId, string>> = {
   Scout: 'Requires WebGPU — too large (446k params) to finish in under 5 min on CPU.',
   S: 'Requires WebGPU — 941k params is designed for GPU compute shaders.',
-  M: 'Requires a discrete WebGPU GPU (2.47M params).'
+  M: 'Requires a discrete WebGPU GPU (2.89M params).'
 };
 
 const CPU_ULTRALOW_LOCK_REASONS: Partial<Record<ModelPresetId, string>> = {
@@ -125,7 +135,7 @@ export const TRAINING_BUDGET_TABLE: Record<BudgetTrainingBackend, Record<BudgetQ
     'ultra-low': {
       backend: 'webgpu',
       qualityTier: 'ultra-low',
-      allowedPresets: ['Pebble', 'C', 'Scout'],
+      allowedPresets: ['Spark', 'Pebble', 'C', 'Scout'],
       lockedPresets: {
         S: 'Locked on Ultra-Low tier to avoid GPU memory pressure.',
         M: 'Requires Medium or High tier with a discrete GPU.'
@@ -144,7 +154,7 @@ export const TRAINING_BUDGET_TABLE: Record<BudgetTrainingBackend, Record<BudgetQ
     low: {
       backend: 'webgpu',
       qualityTier: 'low',
-      allowedPresets: ['Pebble', 'C', 'Scout', 'S'],
+      allowedPresets: ['Spark', 'Pebble', 'C', 'Scout', 'S'],
       lockedPresets: {
         M: 'Requires Medium or High tier with a discrete GPU.'
       },
@@ -162,7 +172,7 @@ export const TRAINING_BUDGET_TABLE: Record<BudgetTrainingBackend, Record<BudgetQ
     medium: {
       backend: 'webgpu',
       qualityTier: 'medium',
-      allowedPresets: ['Pebble', 'C', 'Scout', 'S', 'M'],
+      allowedPresets: ['Spark', 'Pebble', 'C', 'Scout', 'S', 'M'],
       lockedPresets: {},
       defaultPreset: 'Scout',
       defaultSteps: 1500,
@@ -178,7 +188,7 @@ export const TRAINING_BUDGET_TABLE: Record<BudgetTrainingBackend, Record<BudgetQ
     high: {
       backend: 'webgpu',
       qualityTier: 'high',
-      allowedPresets: ['Pebble', 'C', 'Scout', 'S', 'M'],
+      allowedPresets: ['Spark', 'Pebble', 'C', 'Scout', 'S', 'M'],
       lockedPresets: {},
       defaultPreset: 'Scout',
       defaultSteps: 1500,
@@ -196,7 +206,7 @@ export const TRAINING_BUDGET_TABLE: Record<BudgetTrainingBackend, Record<BudgetQ
     'ultra-low': {
       backend: 'cpu-wasm',
       qualityTier: 'ultra-low',
-      allowedPresets: ['Pebble'],
+      allowedPresets: ['Spark', 'Pebble'],
       lockedPresets: CPU_ULTRALOW_LOCK_REASONS,
       defaultPreset: 'Pebble',
       defaultSteps: 3000,
@@ -214,7 +224,7 @@ export const TRAINING_BUDGET_TABLE: Record<BudgetTrainingBackend, Record<BudgetQ
     low: {
       backend: 'cpu-wasm',
       qualityTier: 'low',
-      allowedPresets: ['Pebble', 'C', 'PebbleXL'],
+      allowedPresets: ['Spark', 'Pebble', 'C', 'PebbleXL'],
       lockedPresets: CPU_LOCK_REASONS,
       defaultPreset: 'Pebble',
       defaultSteps: 3000,
@@ -235,7 +245,7 @@ export const TRAINING_BUDGET_TABLE: Record<BudgetTrainingBackend, Record<BudgetQ
     medium: {
       backend: 'cpu-wasm',
       qualityTier: 'medium',
-      allowedPresets: ['Pebble', 'C', 'PebbleXL'],
+      allowedPresets: ['Spark', 'Pebble', 'C', 'PebbleXL'],
       lockedPresets: CPU_LOCK_REASONS,
       defaultPreset: 'Pebble',
       defaultSteps: 3000,
@@ -256,7 +266,7 @@ export const TRAINING_BUDGET_TABLE: Record<BudgetTrainingBackend, Record<BudgetQ
     high: {
       backend: 'cpu-wasm',
       qualityTier: 'high',
-      allowedPresets: ['Pebble', 'C', 'PebbleXL'],
+      allowedPresets: ['Spark', 'Pebble', 'C', 'PebbleXL'],
       lockedPresets: CPU_LOCK_REASONS,
       defaultPreset: 'Pebble',
       defaultSteps: 3000,

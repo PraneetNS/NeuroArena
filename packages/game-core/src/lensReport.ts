@@ -62,7 +62,7 @@ export async function runLensReport() {
   }
 
   for (const s of shards) {
-    shardsByTag[s.tag].push(s);
+    shardsByTag[s.tag as QualityTag].push(s);
     shardsByRegion[s.regionId].push(s);
   }
 

@@ -61,6 +61,9 @@ export * from './lab/LabModal.js';
 // The Tokenizer Forge
 export * from './forge/forgeCore.js';
 
+// The Refinery
+export * from './refinery/refineryClient.js';
+
 // The Loom N-Gram Instrument (Region 1: The Fen)
 export * from './loom/LoomModal.js';
 

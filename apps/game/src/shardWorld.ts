@@ -13,6 +13,7 @@ import {
   scanShard,
   ScanResult,
   LensRule,
+  QualityTag,
   DEFAULT_LENS_RULES,
   evaluateLensRule,
   extractWord3Grams,
@@ -50,7 +51,6 @@ export interface ShardInteractionState {
 
 interface ActivePickup {
   mesh: THREE.Mesh;
-  startPos: THREE.Vector3;
   startTime: number;
   duration: number;
 }
@@ -67,14 +67,14 @@ const REGION_CONFIGS: Record<string, RegionVisualConfig> = {
   meadow_of_verse: {
     name: 'Meadow of Verse',
     color: 0x6BBF7A, // Clean / Success Green
-    colorHex: '#6BBF7A',
-    fontSpec: '600 20px Fraunces, serif',
+    colorHex: '#34D399',
+    fontSpec: '600 20px "Chakra Petch", sans-serif',
     phrases: ['Shall I compare thee', 'to a summer’s day?', 'rough winds do shake', 'the darling buds']
   },
   weathered_archive: {
     name: 'Weathered Archive',
     color: 0xE8A33D, // Accent Amber
-    colorHex: '#E8A33D',
+    colorHex: '#22D3EE',
     fontSpec: '600 19px "IBM Plex Sans", sans-serif',
     phrases: ['Folio 1623 §4', 'Archival codex roll', 'Restored parchment', 'Historical record']
   },
@@ -88,14 +88,14 @@ const REGION_CONFIGS: Record<string, RegionVisualConfig> = {
   billboard_flats: {
     name: 'Billboard Flats',
     color: 0xD9564A, // Contaminated / Danger Red
-    colorHex: '#D9564A',
+    colorHex: '#FB6A6A',
     fontSpec: '700 20px "IBM Plex Sans", sans-serif',
     phrases: ['ADVERTISEMENT', 'SPONSORED COLUMN', 'SUBSCRIBE TODAY', 'LEGAL NOTICE']
   },
   foreign_shore: {
     name: 'Foreign Shore',
     color: 0x4FB3A9, // Signal Teal
-    colorHex: '#4FB3A9',
+    colorHex: '#A78BFA',
     fontSpec: '600 19px "Segoe UI Symbol", monospace',
     phrases: ['∇W · L = softmax(z)', '∀x ∈ Ω: P(x) > 0', '᚛ᚉᚑᚅᚈ᚜ ᚨᚱᚲ', 'Ψ(r,t) = e^{i(k·r)}']
   },
@@ -464,7 +464,7 @@ export class ShardWorld {
     setRuntimeTrainCorpus(fullTrainText);
     const gen = new ShardGenerator(42);
     for (const shard of this.worldState.shards) {
-      const updated = gen.createShard(shard.tag, shard.regionId, shard.position);
+      const updated = gen.createShard(shard.tag as QualityTag, shard.regionId, shard.position);
       if (!this.vault.hasShard(shard.id) && updated.text !== shard.text) {
         shard.text = updated.text;
         shard.length = updated.length;
@@ -972,7 +972,7 @@ export class ShardWorld {
     }
 
     // 4. Update Active Pickups (flying and dissolving)
-    this.updatePickups(dt, time, playerPos);
+    this.updatePickups(dt);
 
     return {
       targetShard: this.currentTargetShard,
@@ -1054,7 +1054,7 @@ export class ShardWorld {
     if (!this.isShardHarvestable(shard)) return;
     this.vault.harvest(shard);
 
-    // 2. Spawn pickup mesh with orbiting text fragment glyphs that flies to the player
+    // 2. The page dissolves where it stood; its tokens do the flying (see gameFeel.ts)
     const config = REGION_CONFIGS[shard.regionId] || REGION_CONFIGS.meadow_of_verse;
     const geom = createPageGeometry();
     const mat = new THREE.MeshBasicMaterial({
@@ -1067,28 +1067,12 @@ export class ShardWorld {
     const pickupMesh = new THREE.Mesh(geom, mat);
     pickupMesh.position.set(shard.position.x, shard.position.y, shard.position.z);
 
-    // Attach flying glyph cards to pickup
-    const regionData = this.regionMeshes.get(shard.regionId);
-    if (regionData) {
-      const glyphMat = new THREE.MeshBasicMaterial({
-        map: regionData.glyphTex,
-        transparent: true,
-        opacity: 0.95,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
-      const glyphPickup = new THREE.Mesh(regionData.clusterGeo, glyphMat);
-      glyphPickup.scale.set(0.75, 0.75, 0.75);
-      pickupMesh.add(glyphPickup);
-    }
-
     this.scene.add(pickupMesh);
 
     this.pickups.push({
       mesh: pickupMesh,
-      startPos: new THREE.Vector3(shard.position.x, shard.position.y, shard.position.z),
       startTime: performance.now(),
-      duration: 500 // 500 ms pickup animation
+      duration: 220
     });
 
     if (this.onHarvestCallback) {
@@ -1096,18 +1080,13 @@ export class ShardWorld {
     }
   }
 
-  private updatePickups(dt: number, _time: number, playerPos: THREE.Vector3): void {
+  private updatePickups(dt: number): void {
     const now = performance.now();
-    const target = new THREE.Vector3(playerPos.x, playerPos.y + 1.2, playerPos.z);
-
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const p = this.pickups[i];
       const elapsed = now - p.startTime;
       const t = Math.min(1.0, elapsed / p.duration);
 
-      // Ease-in quad curve towards player
-      const easeT = t * t;
-      p.mesh.position.lerpVectors(p.startPos, target, easeT);
       p.mesh.rotation.y += dt * 8.0;
       p.mesh.rotation.x += dt * 6.0;
 
@@ -1125,7 +1104,7 @@ export class ShardWorld {
         this.scene.remove(p.mesh);
         p.mesh.traverse((child) => {
           if (child instanceof THREE.Mesh) {
-            if (child === p.mesh) child.geometry.dispose(); // the glyph cluster geometry is shared
+            child.geometry.dispose();
             if (Array.isArray(child.material)) {
               child.material.forEach((m) => m.dispose());
             } else if (child.material) {

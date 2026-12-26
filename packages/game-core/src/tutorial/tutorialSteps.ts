@@ -50,6 +50,7 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
   { id: 'fen_observatory_unlocked', section: 'loom', title: 'Look inside', completeOn: 'observatory_entered', celebrate: true },
   { id: 'mine_arrival', section: 'mines', title: 'The Data Mines', target: 'mine', completeOn: 'mine_visited' },
   { id: 'mine_crystal', section: 'mines', title: 'Text as crystals', target: 'mine', completeOn: 'crystal_mined' },
+  { id: 'refine_crystals', section: 'mines', title: 'The Refinery', target: 'refinery', completeOn: 'refinery_run' },
   { id: 'forge_tokenizer', section: 'mines', title: 'The Tokenizer Forge', target: 'forge', completeOn: 'tokenizer_forged' },
   { id: 'reactor_practice', section: 'mines', title: 'Looking back', target: 'reactor', completeOn: 'reactor_practiced' },
   { id: 'ghost_hunt', section: 'mines', title: 'Hallucination ghosts', target: 'ghost', completeOn: ['ghost_banished', 'mines_clear'] },

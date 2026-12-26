@@ -7,6 +7,7 @@ import {
   Fn, cameraPosition, dot, float, max, mix, normalize, positionWorld, sin, smoothstep, texture, uniform, vec3, vec4
 } from 'three/tsl';
 import { getDetailNoise } from '../render/detailNoise.js';
+import { blueprintGrid } from '../terrain/terrainMaterial.js';
 import { DEPTH_MAP_RANGE } from '../terrain/terrainWorker.js';
 import { WATER_LEVEL } from '../terrain/noise.js';
 import { TimeOfDayState, writeGroundLight } from './timeOfDay.js';
@@ -57,7 +58,10 @@ export class WaterSystem {
 
       const surface = mix(body, sky, fresnel).add(this.uKeyColor.mul(glitter));
       const alpha = mix(float(0.55), float(0.95), smoothstep(float(0), float(1.8), depth)).max(fresnel);
-      return vec4(mix(surface, this.uLight.mul(0.92), foam), alpha);
+      // Blueprint: dark water with glowing ripples along the shore.
+      const { on } = blueprintGrid;
+      const crest = mix(this.uLight.mul(0.92), vec3(0.016, 0.65, 0.86), on);
+      return vec4(mix(surface.mul(mix(float(1), float(0.25), on)), crest, foam), alpha);
     })();
 
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE * 2, WORLD_SIZE * 2).rotateX(-Math.PI / 2), material);

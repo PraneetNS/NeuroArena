@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["@cloudflare/workers-types", "node"], "lib": ["ES2022"], "typeRoots": ["./node_modules", "./node_modules/@types", "../server/node_modules/@types"] },
+  "include": ["src/**/*"]
+}

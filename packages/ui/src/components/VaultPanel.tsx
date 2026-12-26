@@ -1,8 +1,10 @@
-import React, { useState, useMemo, useRef } from 'react';
-import { MINES, VaultState, WORLD_CORPUS_VERSION } from '@na/game-core';
-import { Badge } from './Badge.js';
+/** The Vault: every page you carry as a slot you can keep or discard, and a reader for the one you picked. */
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { MINES, VaultEntry, VaultState, WORLD_CORPUS_VERSION } from '@na/game-core';
+import { getBpeTokenizer, tokenColor } from '@na/ml-core';
 import { Button } from './Button.js';
-import { Panel } from './Panel.js';
+import { CloseButton, ModalFrame } from './ModalFrame.js';
+import { Segments } from './Segments.js';
 
 export interface VaultPanelProps {
   isOpen: boolean;
@@ -19,27 +21,73 @@ export interface VaultPanelProps {
   isDev?: boolean;
 }
 
-const REGION_COLORS: Record<string, string> = {
-  meadow_of_verse: '#10b981',
-  weathered_archive: '#f59e0b',
-  echo_hollow: '#a855f7',
-  billboard_flats: '#f43f5e',
-  foreign_shore: '#06b6d4',
-  the_fen: '#6bbf7a',
-  ...Object.fromEntries(MINES.map((m) => [m.regionId, m.hex])),
-  unknown: '#64748b'
+const REGIONS: Record<string, [name: string, color: string]> = {
+  meadow_of_verse: ['Meadow of Verse', '#34D399'],
+  weathered_archive: ['Weathered Archive', '#FBBF24'],
+  echo_hollow: ['Echo Hollow', '#A78BFA'],
+  billboard_flats: ['Billboard Flats', '#FB6A6A'],
+  foreign_shore: ['Foreign Shore', '#38BDF8'],
+  the_fen: ['The Fen', '#A3E635'],
+  ...Object.fromEntries(MINES.map((mine) => [mine.regionId, [mine.name, mine.hex] as [string, string]]))
+};
+const regionOf = (id: string): [name: string, color: string] => REGIONS[id] ?? ['Unknown', '#8E9AAF'];
+
+const SLOT_HEIGHT = 142;
+const SLOT_MIN_WIDTH = 236;
+const GAP = 10;
+
+interface SlotsProps { pages: VaultEntry[]; chosen: string | undefined; onChoose: (id: string) => void; onToggle: (id: string) => void }
+
+/** Draws only the slots in view: a full Vault holds hundreds of pages. */
+const Slots: React.FC<SlotsProps> = ({ pages, chosen, onChoose, onToggle }) => {
+  const box = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ top: 0, height: 400, columns: 3 });
+  // Slots pop in when the Vault opens, not every time one scrolls into view.
+  const [fresh, setFresh] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setFresh(false), 700); return () => clearTimeout(t); }, []);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const measure = (): void => setView((v) => ({ ...v, height: el.clientHeight, columns: Math.max(1, Math.floor((el.clientWidth - 12 + GAP) / (SLOT_MIN_WIDTH + GAP))) }));
+    measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(el);
+    return () => resized.disconnect();
+  }, []);
+
+  const row = SLOT_HEIGHT + GAP;
+  const first = Math.max(0, Math.floor(view.top / row) - 1) * view.columns;
+  const last = first + (Math.ceil(view.height / row) + 3) * view.columns;
+  return (
+    <div ref={box} className="na-vault-slots" onScroll={(e) => { const top = e.currentTarget.scrollTop; setView((v) => ({ ...v, top })); }}>
+      <ul style={{ height: Math.ceil(pages.length / view.columns) * row, paddingTop: (first / view.columns) * row, gridTemplateColumns: `repeat(${view.columns}, minmax(0, 1fr))`, gridAutoRows: SLOT_HEIGHT }}>
+        {pages.slice(first, last).map((page, i) => {
+          const [name, color] = regionOf(page.regionId);
+          const kept = page.status === 'keep';
+          return (
+            <li key={page.shardId} data-kept={kept} data-chosen={page.shardId === chosen} data-fresh={fresh} style={{ '--region': color, animationDelay: fresh ? `${Math.min(i, 14) * 22}ms` : undefined } as React.CSSProperties}>
+              <button className="na-vault-open" onClick={() => onChoose(page.shardId)} aria-label={`Read ${page.shardId}`}>
+                <span><i />{name}</span>
+                <p>{page.text.replace(/\s+/g, ' ').slice(0, 170)}</p>
+              </button>
+              <footer>
+                <small>{page.refinedBy ? 'dropped by a filter' : page.rawText ? 'refined' : `${page.text.length.toLocaleString('en-US')} letters`}</small>
+                <button className="na-chip" onClick={() => onToggle(page.shardId)}>{kept ? 'Discard' : 'Keep'}</button>
+              </footer>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 };
 
-const REGION_NAMES: Record<string, string> = {
-  meadow_of_verse: 'Meadow of Verse',
-  weathered_archive: 'Weathered Archive',
-  echo_hollow: 'Echo Hollow',
-  billboard_flats: 'Billboard Flats',
-  foreign_shore: 'Foreign Shore',
-  shakespeare_forest: 'Shakespearean Forest',
-  python_swamp: 'Python Swamp',
-  wiki_ruins: 'Wiki Ruins',
-  unknown: 'Unknown Sector'
+/** The page as the model will read it: one colour per token, the same everywhere in the game. */
+const AsTokens: React.FC<{ text: string }> = ({ text }) => {
+  const pieces = useMemo(() => {
+    const bpe = getBpeTokenizer();
+    return Array.from(bpe.encode(text), (id) => ({ id, text: bpe.decode([id]) }));
+  }, [text]);
+  return <>{pieces.map((t, i) => <span key={i} title={`token ${t.id}`} style={{ background: tokenColor(t.id, 60, 0.26), boxShadow: `inset 0 -1.5px 0 ${tokenColor(t.id, 66, 0.9)}` }}>{t.text}</span>)}</>;
 };
 
 export const VaultPanel: React.FC<VaultPanelProps> = ({
@@ -58,6 +106,8 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'keep' | 'discard'>('all');
+  const [chosen, setChosen] = useState<string | undefined>();
+  const [asTokens, setAsTokens] = useState(false);
   const [regionFilter, setRegionFilter] = useState<string>('all');
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -112,390 +162,82 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
     }
   };
 
-  if (!isOpen) return null;
+  const page = filteredEntries.find((e) => e.shardId === chosen) ?? filteredEntries[0];
+  const capacity = stats.maxCapacity || 150;
+  const full = stats.count / capacity;
+  const mix = Object.entries(stats.sourceMix).sort((a, b) => b[1] - a[1]);
 
   return (
-    <div
-      className="na-modal-backdrop"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'var(--na-overlay)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 99999,
-        padding: 'var(--na-space-4)'
-      }}
-    >
-      <div className="na-modal na-modal--xl na-vault-modal" style={{ maxWidth: '1100px', maxHeight: '90vh' }}>
-        <Panel variant="raised">
-          {/* Header */}
-          <div className="na-panel__header" style={{ borderBottom: '1px solid var(--na-line)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-3)' }}>
-              <h2 id="vault-panel-title" className="na-panel__title" style={{ fontSize: 'var(--na-text-lg)', margin: 0 }}>
-                The Vault
-              </h2>
-              <Badge variant="neutral">
-                {stats.count} pages
-              </Badge>
-              <Badge variant={stats.keptCount > 0 ? 'accent' : 'neutral'}>
-                {stats.keptCount} will be trained on
-              </Badge>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-2)' }}>
-              <Button size="sm" variant="ghost" onClick={handleExportJson} title="Export vault as JSON file">
-                ⤓ Export JSON
-              </Button>
-              {onImportJson && (
-                <>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept=".json"
-                    style={{ display: 'none' }}
-                    onChange={handleFileChange}
-                  />
-                  <Button size="sm" variant="ghost" onClick={() => fileInputRef.current?.click()} title="Import vault from JSON file">
-                    ⤒ Import JSON
-                  </Button>
-                </>
-              )}
-              {isDev && onFillDebug && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => onFillDebug(25)}
-                  title="Debug: Fill with 25 random shards"
-                >
-                  ⚡ Fill Random 25
-                </Button>
-              )}
-              <Button size="sm" variant="ghost" onClick={onClose} aria-label="Close Vault">
-                Close [V]
-              </Button>
-            </div>
+    <ModalFrame isOpen={isOpen} onClose={onClose} panel="vault" label="The Vault" className="na-vault-modal">
+      <header className="na-panel-head">
+        <div>
+          <h2>The Vault</h2>
+          <p>Whatever you keep here is what your next model learns.</p>
+        </div>
+        <span className="na-push" />
+        {isDev && onFillDebug && <Button size="sm" variant="ghost" onClick={() => onFillDebug(25)} title="Development only">Fill 25</Button>}
+        {isDev && onRevealTags && <Button size="sm" variant="ghost" onClick={onRevealTags} title="Development only">Reveal tags</Button>}
+        <Button size="sm" variant="ghost" onClick={handleExportJson} title="Save every page as a file">Export</Button>
+        {onImportJson && (
+          <>
+            <input type="file" ref={fileInputRef} accept=".json" hidden onChange={handleFileChange} />
+            <Button size="sm" variant="ghost" onClick={() => fileInputRef.current?.click()} title="Load pages from a file">Import</Button>
+          </>
+        )}
+        <CloseButton onClick={onClose} label="Close Vault" />
+      </header>
+
+      {(importError || worldVersionNotice) && <p role="alert" className="na-vault-alert">{importError || worldVersionNotice}</p>}
+
+      <section className="na-vault-summary" aria-label="Your pages in numbers">
+        <div className="na-vault-capacity">
+          <div><b>{stats.count}</b> <span>of {capacity.toLocaleString('en-US')} pages</span></div>
+          <i data-full={full > 0.9}><em style={{ transform: `scaleX(${Math.min(1, full)})` }} /></i>
+          <small title={stats.nextTierUnlock}>{stats.nextTierUnlock ? `${stats.tierTitle}. ${stats.nextTierUnlock}` : stats.tierTitle}</small>
+        </div>
+        <dl>
+          <div><dt>Tokens to learn from</dt><dd data-tone="token">{stats.tokens.toLocaleString('en-US')}</dd></div>
+          <div title="How much of the text is not repeated somewhere else in your Vault"><dt>Unrepeated text</dt><dd data-tone={stats.keptCount > 0 && stats.uniqueRatio < 0.6 ? 'bad' : undefined}>{(stats.uniqueRatio * 100).toFixed(0)}%</dd></div>
+          <div title="Two Vaults with the same pages have the same fingerprint"><dt>Fingerprint</dt><dd>{stats.fingerprint ? stats.fingerprint.slice(0, 8) : 'none'}</dd></div>
+        </dl>
+        {mix.length > 0 && (
+          <div className="na-vault-mix">
+            <div>{mix.map(([id, part]) => <i key={id} style={{ flexGrow: part, background: regionOf(id)[1] }} title={`${regionOf(id)[0]}: ${(part * 100).toFixed(0)}%`} />)}</div>
+            <p>{mix.map(([id, part]) => <span key={id}><i style={{ background: regionOf(id)[1] }} />{regionOf(id)[0]} {(part * 100).toFixed(0)}%</span>)}</p>
           </div>
+        )}
+      </section>
 
-          {/* Top Running Stats Section */}
-          <div style={{ padding: 'var(--na-space-4)', backgroundColor: 'var(--na-ink)', borderBottom: '1px solid var(--na-line)' }}>
-            {(importError || worldVersionNotice) && (
-              <p role="alert">{importError || worldVersionNotice}</p>
-            )}
-            {/* Vault Storage Capacity Bar */}
-            <div
-              style={{
-                marginBottom: 'var(--na-space-3)',
-                padding: 'var(--na-space-3)',
-                background: 'rgba(15, 23, 42, 0.65)',
-                border: '1px solid var(--na-line)',
-                borderRadius: 'var(--na-radius-base)'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: 'var(--na-text-xs)', fontWeight: 600, color: 'var(--na-muted)', letterSpacing: '0.5px' }}>
-                    VAULT CAPACITY
-                  </span>
-                  <Badge variant={stats.tier === 3 ? 'accent' : 'neutral'}>
-                    Tier {stats.tier || 1}: {stats.tierTitle || 'Novice Ledger'}
-                  </Badge>
-                </div>
-                <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', color: 'var(--na-text)' }}>
-                  <span style={{ fontWeight: 600, color: (stats.count / (stats.maxCapacity || 150)) > 0.9 ? '#ef4444' : 'var(--na-accent)' }}>
-                    {stats.count}
-                  </span>
-                  {' '}/ {stats.maxCapacity || 150} Pages ({Math.min(100, Math.round((stats.count / (stats.maxCapacity || 150)) * 100))}%)
-                </div>
-              </div>
-              <div
-                style={{
-                  height: '8px',
-                  width: '100%',
-                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                  borderRadius: '4px',
-                  overflow: 'hidden'
-                }}
-              >
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${Math.min(100, (stats.count / (stats.maxCapacity || 150)) * 100)}%`,
-                    backgroundColor:
-                      (stats.count / (stats.maxCapacity || 150)) > 0.9
-                        ? '#ef4444'
-                        : (stats.count / (stats.maxCapacity || 150)) > 0.75
-                        ? '#f59e0b'
-                        : '#00f3ff',
-                    transition: 'width 0.3s ease'
-                  }}
-                />
-              </div>
-              {stats.nextTierUnlock && (
-                <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '6px' }}>
-                  🔒 {stats.nextTierUnlock}
-                </div>
-              )}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 'var(--na-space-3)', marginBottom: 'var(--na-space-3)' }}>
-              <div className="na-stat-card" style={{ padding: 'var(--na-space-2) var(--na-space-3)', background: 'var(--na-surface)', borderRadius: 'var(--na-radius-base)' }}>
-                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>ACTIVE TOKENS</div>
-                <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-lg)', color: 'var(--na-accent)', fontWeight: 600 }}>
-                  ~{stats.tokens.toLocaleString()}
-                </div>
-              </div>
-              <div className="na-stat-card" style={{ padding: 'var(--na-space-2) var(--na-space-3)', background: 'var(--na-surface)', borderRadius: 'var(--na-radius-base)' }}>
-                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>UNIQUE 3-GRAM RATIO</div>
-                <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-lg)', color: stats.uniqueRatio < 0.6 ? 'var(--na-critical)' : 'var(--na-text)' }}>
-                  {(stats.uniqueRatio * 100).toFixed(1)}%
-                </div>
-              </div>
-              <div className="na-stat-card" style={{ padding: 'var(--na-space-2) var(--na-space-3)', background: 'var(--na-surface)', borderRadius: 'var(--na-radius-base)' }}>
-                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>KEPT / DISCARDED</div>
-                <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-lg)', color: 'var(--na-text)' }}>
-                  <span style={{ color: 'var(--na-accent)' }}>{stats.keptCount}</span> / <span style={{ color: 'var(--na-muted)' }}>{stats.discardedCount}</span>
-                </div>
-              </div>
-              <div className="na-stat-card" style={{ padding: 'var(--na-space-2) var(--na-space-3)', background: 'var(--na-surface)', borderRadius: 'var(--na-radius-base)' }}>
-                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>ACTIVE REGIONS</div>
-                <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-lg)', color: 'var(--na-text)' }}>
-                  {Object.keys(stats.sourceMix).length} / 5
-                </div>
-              </div>
-              <div className="na-stat-card" style={{ padding: 'var(--na-space-2) var(--na-space-3)', background: 'var(--na-surface)', borderRadius: 'var(--na-radius-base)' }}>
-                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>DATASET FINGERPRINT</div>
-                <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: '0.85rem', color: '#38bdf8', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {stats.fingerprint ? stats.fingerprint.slice(0, 12) : '000000000000'}
-                </div>
-              </div>
-            </div>
-
-            {/* Source Mix Bar */}
-            <div style={{ marginTop: 'var(--na-space-2)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '4px' }}>
-                <span>Source Composition Mix</span>
-                <span>{stats.keptCount} active shards</span>
-              </div>
-              <div
-                style={{
-                  height: '10px',
-                  width: '100%',
-                  display: 'flex',
-                  borderRadius: 'var(--na-radius-sm)',
-                  overflow: 'hidden',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid var(--na-line)'
-                }}
-              >
-                {Object.entries(stats.sourceMix).map(([src, fraction]) => (
-                  <div
-                    key={src}
-                    style={{
-                      width: `${fraction * 100}%`,
-                      backgroundColor: REGION_COLORS[src] || '#64748b',
-                      height: '100%'
-                    }}
-                    title={`${REGION_NAMES[src] || src}: ${(fraction * 100).toFixed(1)}%`}
-                  />
-                ))}
-              </div>
-              {/* Legend */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--na-space-3)', marginTop: '6px' }}>
-                {Object.entries(stats.sourceMix).map(([src, fraction]) => (
-                  <div key={src} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', color: 'var(--na-muted)' }}>
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: REGION_COLORS[src] || '#64748b' }} />
-                    <span>{REGION_NAMES[src] || src}: {(fraction * 100).toFixed(0)}%</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Filters & Actions Bar */}
-          <div style={{ padding: 'var(--na-space-3) var(--na-space-4)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--na-space-3)', borderBottom: '1px solid var(--na-line)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-2)', flex: 1 }}>
-              <input
-                type="text"
-                placeholder="Search text or shard ID..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                style={{
-                  background: 'var(--na-ink)',
-                  border: '1px solid var(--na-line)',
-                  borderRadius: 'var(--na-radius-base)',
-                  padding: '6px 12px',
-                  color: 'var(--na-text)',
-                  fontFamily: 'var(--na-font-ui)',
-                  fontSize: 'var(--na-text-sm)',
-                  width: '260px'
-                }}
-              />
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as any)}
-                style={{
-                  background: 'var(--na-ink)',
-                  border: '1px solid var(--na-line)',
-                  borderRadius: 'var(--na-radius-base)',
-                  padding: '6px 10px',
-                  color: 'var(--na-text)',
-                  fontFamily: 'var(--na-font-ui)',
-                  fontSize: 'var(--na-text-sm)'
-                }}
-              >
-                <option value="all">Kept and discarded</option>
-                <option value="keep">Kept</option>
-                <option value="discard">Discarded</option>
-              </select>
-              <select
-                value={regionFilter}
-                onChange={(e) => setRegionFilter(e.target.value)}
-                style={{
-                  background: 'var(--na-ink)',
-                  border: '1px solid var(--na-line)',
-                  borderRadius: 'var(--na-radius-base)',
-                  padding: '6px 10px',
-                  color: 'var(--na-text)',
-                  fontFamily: 'var(--na-font-ui)',
-                  fontSize: 'var(--na-text-sm)'
-                }}
-              >
-                <option value="all">All regions</option>
-                <option value="meadow_of_verse">Meadow of Verse</option>
-                <option value="weathered_archive">Weathered Archive</option>
-                <option value="echo_hollow">Echo Hollow</option>
-                <option value="billboard_flats">Billboard Flats</option>
-                <option value="foreign_shore">Foreign Shore</option>
-                <option value="shakespeare_forest">Shakespearean Forest</option>
-                <option value="python_swamp">Python Swamp</option>
-                <option value="wiki_ruins">Wiki Ruins</option>
-                <option value="the_fen">The Fen</option>
-              </select>
-            </div>
-
-            <div style={{ display: 'flex', gap: 'var(--na-space-2)' }}>
-              {onKeepAll && <Button size="sm" variant="ghost" onClick={onKeepAll}>Keep All</Button>}
-              {onDiscardAll && <Button size="sm" variant="ghost" onClick={onDiscardAll}>Discard All</Button>}
-              {isDev && onRevealTags && (
-                <Button size="sm" variant="secondary" onClick={onRevealTags} title="Dev Only: Reveal hidden quality tags for debugging / review">
-                  🔍 Reveal Ground Truth (Dev)
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Main Shard List */}
-          <div style={{ height: '480px', overflowY: 'auto', padding: 'var(--na-space-4)' }}>
-            {filteredEntries.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: 'var(--na-space-8)', color: 'var(--na-muted)' }}>
-                {entries.length === 0
-                  ? 'Your vault is empty. Walk up to a glowing page and hold E to collect it.'
-                  : 'No pages match this search.'}
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
-                {filteredEntries.map((shard) => {
-                  const isKept = shard.status === 'keep';
-                  const regColor = REGION_COLORS[shard.regionId] || '#64748b';
-
-                  return (
-                    <div
-                      key={shard.shardId}
-                      style={{
-                        background: 'var(--na-surface)',
-                        border: `1px solid ${isKept ? 'var(--na-line)' : 'rgba(239, 68, 68, 0.25)'}`,
-                        borderRadius: 'var(--na-radius-base)',
-                        padding: 'var(--na-space-3) var(--na-space-4)',
-                        opacity: isKept ? 1.0 : 0.65,
-                        transition: 'all 0.15s ease'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--na-space-2)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-2)' }}>
-                          <span style={{ fontFamily: 'var(--na-font-mono)', fontWeight: 600, fontSize: 'var(--na-text-sm)', color: 'var(--na-text)' }}>
-                            {shard.shardId}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: '0.72rem',
-                              padding: '2px 8px',
-                              borderRadius: '4px',
-                              backgroundColor: `${regColor}20`,
-                              color: regColor,
-                              border: `1px solid ${regColor}50`,
-                              fontWeight: 500
-                            }}
-                          >
-                            {REGION_NAMES[shard.regionId] || shard.regionId}
-                          </span>
-                          <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
-                            {shard.text.length} chars
-                          </span>
-                          {shard.isRevealed && shard.tag && (
-                            <span
-                              style={{
-                                fontSize: '0.72rem',
-                                padding: '2px 8px',
-                                borderRadius: '4px',
-                                backgroundColor: 'rgba(239, 68, 68, 0.15)',
-                                color: '#f87171',
-                                border: '1px solid rgba(239, 68, 68, 0.3)',
-                                fontFamily: 'var(--na-font-mono)',
-                                fontWeight: 700
-                              }}
-                            >
-                              TAG: {shard.tag.toUpperCase()}
-                            </span>
-                          )}
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-2)' }}>
-                          <Button
-                            size="sm"
-                            variant={isKept ? 'secondary' : 'primary'}
-                            onClick={() => onToggleStatus(shard.shardId)}
-                          >
-                            {isKept ? 'Discard' : 'Keep'}
-                          </Button>
-                          {onRemoveEntry && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => onRemoveEntry(shard.shardId)}
-                              aria-label={`Remove ${shard.shardId}`}
-                            >
-                              ✕
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-
-                      <div
-                        style={{
-                          fontSize: 'var(--na-text-sm)',
-                          color: 'var(--na-text)',
-                          lineHeight: '1.5',
-                          fontFamily: 'var(--na-font-mono)',
-                          background: 'var(--na-ink)',
-                          padding: 'var(--na-space-3)',
-                          borderRadius: 'var(--na-radius-sm)',
-                          maxHeight: '96px',
-                          overflowY: 'auto',
-                          whiteSpace: 'pre-wrap',
-                          wordBreak: 'break-word'
-                        }}
-                      >
-                        {shard.text}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </Panel>
+      <div className="na-vault-tools">
+        <Segments
+          label="Which pages" value={statusFilter} onPick={setStatusFilter}
+          options={[['all', <>All<small>{stats.count}</small></>], ['keep', <>Kept<small>{stats.keptCount}</small></>], ['discard', <>Discarded<small>{stats.discardedCount}</small></>]]}
+        />
+        <input className="na-lab-input" type="search" placeholder="Search the text" aria-label="Search the text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+        <select className="na-lab-input" aria-label="Region" value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)}>
+          <option value="all">All regions</option>
+          {Object.entries(REGIONS).map(([id, [name]]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+        <span className="na-push" />
+        {onKeepAll && <Button size="sm" variant="ghost" onClick={onKeepAll}>Keep all</Button>}
+        {onDiscardAll && <Button size="sm" variant="ghost" onClick={onDiscardAll}>Discard all</Button>}
       </div>
-    </div>
+
+      {page ? (
+        <div className="na-vault-body">
+          <Slots pages={filteredEntries} chosen={page.shardId} onChoose={setChosen} onToggle={onToggleStatus} />
+          <article className="na-vault-reader" aria-label={`Page ${page.shardId}`}>
+            <header>
+              <div><b>{page.shardId}</b><span style={{ color: regionOf(page.regionId)[1] }}>{regionOf(page.regionId)[0]}{page.isRevealed && page.tag ? `, ${page.tag}` : ''}</span></div>
+              <button className="na-chip" aria-pressed={asTokens} onClick={() => setAsTokens(!asTokens)}>As tokens</button>
+              {onRemoveEntry && <button className="na-chip" onClick={() => onRemoveEntry(page.shardId)} aria-label={`Remove ${page.shardId}`} title="Drop this page for good">Remove</button>}
+            </header>
+            <div key={page.shardId} tabIndex={0}>{asTokens ? <AsTokens text={page.text} /> : page.text}</div>
+          </article>
+        </div>
+      ) : (
+        <p className="na-vault-empty">{entries.length === 0 ? 'Your Vault is empty. Walk up to a glowing page and hold E to collect it.' : 'No pages match this search.'}</p>
+      )}
+    </ModalFrame>
   );
 };

@@ -1,12 +1,12 @@
 /**
- * NeuroArena Design Tokens: A Scholarly Explorer's Instrument
+ * NeuroArena Design Tokens: The Neon Blueprint
  * Single source of truth in code, defining colors, typography, spacing,
  * elevation, radii, motion, and z-index layers.
  */
 
 export const typography = {
   fonts: {
-    display: "'Fraunces', Georgia, serif",
+    display: "'Chakra Petch', 'IBM Plex Sans', system-ui, sans-serif",
     ui: "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
     mono: "'IBM Plex Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace"
   },
@@ -25,40 +25,40 @@ export const typography = {
 
 export const paletteDark = {
   // Foundational surfaces
-  ink: '#0E1116',
-  surface: '#151A21',
-  raised: '#1D242D',
-  overlay: 'rgba(14, 17, 22, 0.82)',
-  line: '#2A333F',
-  lineStrong: '#3A4657',
+  ink: '#070A0F',
+  surface: '#0D1117',
+  raised: '#161B22',
+  overlay: 'rgba(7, 10, 15, 0.82)',
+  line: '#232B36',
+  lineStrong: '#36414F',
 
   // Typography
-  text: '#E8E4DA',
-  textSecondary: '#C5C1B6',
-  muted: '#9AA3AE',
+  text: '#E6EDF3',
+  textSecondary: '#C0CAD5',
+  muted: '#93A1B0',
   faint: '#656E7B',
 
   // Accent & Semantics
-  accent: '#E8A33D', // Lantern amber
-  accentHover: '#F5B453',
-  accentMuted: 'rgba(232, 163, 61, 0.15)',
-  accentCool: '#4FB3A9', // Signal teal
-  accentCoolHover: '#62C5BB',
-  accentCoolMuted: 'rgba(79, 179, 169, 0.15)',
+  accent: '#22D3EE', // Token cyan
+  accentHover: '#67E8F9',
+  accentMuted: 'rgba(34, 211, 238, 0.15)',
+  accentCool: '#A78BFA', // Weight purple
+  accentCoolHover: '#C4B5FD',
+  accentCoolMuted: 'rgba(167, 139, 250, 0.15)',
 
-  success: '#6BBF7A',
-  successMuted: 'rgba(107, 191, 122, 0.15)',
-  warning: '#E0B04A',
-  warningMuted: 'rgba(224, 176, 74, 0.15)',
-  danger: '#D9564A',
-  dangerMuted: 'rgba(217, 86, 74, 0.15)',
+  success: '#34D399',
+  successMuted: 'rgba(52, 211, 153, 0.15)',
+  warning: '#FBBF24',
+  warningMuted: 'rgba(251, 191, 36, 0.15)',
+  danger: '#FB6A6A',
+  dangerMuted: 'rgba(251, 106, 106, 0.15)',
 
   // Data Quality token set
   quality: {
-    clean: '#6BBF7A',
-    noisy: '#E0B04A',
+    clean: '#34D399',
+    noisy: '#FBBF24',
     duplicate: '#8E9AAF',
-    contaminated: '#D9564A',
+    contaminated: '#FB6A6A',
     unknown: '#6B7785'
   }
 };

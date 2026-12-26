@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { SlideMarker } from './Segments.js';
 
 export interface TabItem {
   id: string;
@@ -48,6 +49,7 @@ export const Tabs: React.FC<TabsProps> = ({
   return (
     <div className={className}>
       <div role="tablist" className="na-tabs-list">
+        <SlideMarker at={activeId} />
         {tabs.map((tab, idx) => {
           const isActive = tab.id === activeId;
           return (

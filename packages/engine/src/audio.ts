@@ -648,6 +648,95 @@ export class SoundEngine {
     this.burst('highpass', 5000, 9000, 0, final ? 0.9 : 0.4, 0.04);
   }
 
+  // --- Tokens landing, training and milestones ---
+
+  private lastTokenLand = -1;
+  private hum: { oscs: OscillatorNode[]; filter: BiquadFilterNode; gain: GainNode; tunedAt: number } | null = null;
+
+  /** Major pentatonic: any two notes sound well together, so a burst can never clash. */
+  private pentatonic(step: number): number {
+    return Math.pow(2, Math.floor(step / 5) + [0, 2, 4, 7, 9][step % 5] / 12);
+  }
+
+  /** A token dropping into the backpack. The pitch climbs two octaves through the burst. */
+  public playTokenLand(index: number, total: number): void {
+    if (this.isMutedState) return;
+    const now = performance.now();
+    if (now - this.lastTokenLand < 45) return; // a big sweep would otherwise buzz
+    this.lastTokenLand = now;
+    const step = Math.round(Math.max(0, Math.min(1, index / Math.max(1, total - 1))) * 10) || 0;
+    const pitch = 392 * this.pentatonic(step);
+    this.tone(pitch, pitch, 'sine', 0, 0.14, 0.055);
+    this.tone(pitch * 2, pitch * 2, 'sine', 0, 0.05, 0.014);
+  }
+
+  /** A low hum while a model trains; higher and brighter as `progress01` rises. Safe to call every step. */
+  public setTrainingHum(active: boolean, progress01 = 0): void {
+    if (!active) {
+      const hum = this.hum;
+      if (!hum || !this.ctx) return;
+      this.hum = null;
+      const now = this.ctx.currentTime;
+      // Fade from wherever it is now, and stop only once it is far below hearing.
+      hum.gain.gain.setTargetAtTime(0, now, 0.25);
+      for (const osc of hum.oscs) osc.stop(now + 2.5);
+      hum.oscs[0].onended = () => hum.gain.disconnect();
+      return;
+    }
+    const ctx = this.getContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    const p = Math.max(0, Math.min(1, progress01)) || 0;
+    const pitch = 65.4 * Math.pow(2, p * 0.75);
+    const brightness = 170 + 520 * p * p;
+    if (!this.hum) {
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(brightness, now);
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.setTargetAtTime(0.045, now, 0.5);
+      // The fifth and the slightly sharp unison keep it alive without a noticeable beat.
+      const oscs = [1, 1.004, 1.5].map((ratio, i) => {
+        const osc = ctx.createOscillator();
+        osc.type = i === 2 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(pitch * ratio, now);
+        osc.connect(filter);
+        osc.start(now);
+        return osc;
+      });
+      filter.connect(gain);
+      gain.connect(this.sfxGain);
+      this.hum = { oscs, filter, gain, tunedAt: now };
+      return;
+    }
+    if (now - this.hum.tunedAt < 0.1) return;
+    this.hum.tunedAt = now;
+    this.hum.oscs.forEach((osc, i) => osc.frequency.setTargetAtTime(pitch * [1, 1.004, 1.5][i], now, 0.4));
+    this.hum.filter.frequency.setTargetAtTime(brightness, now, 0.4);
+  }
+
+  /** A chime for getting better: the higher `level01` (accuracy), the higher it rings. */
+  public playMilestone(level01: number): void {
+    if (this.isMutedState) return;
+    const base = Math.round((Math.max(0, Math.min(1, level01)) || 0) * 7);
+    [0, 2, 4].forEach((up, i) => {
+      const pitch = 392 * this.pentatonic(base + up);
+      this.tone(pitch, pitch, 'sine', i * 0.09, 0.9, 0.07);
+      this.tone(pitch * 2, pitch * 2, 'sine', i * 0.09, 0.35, 0.015);
+    });
+  }
+
+  /** A small shower of sparks: an evaluation passed. */
+  public playSpark(): void {
+    if (this.isMutedState) return;
+    this.burst('bandpass', 5200, 2600, 0, 0.3, 0.035);
+    for (let i = 0; i < 5; i++) {
+      const pitch = 784 * this.pentatonic(Math.floor(Math.random() * 6));
+      this.tone(pitch, pitch, 'sine', i * 0.045 + Math.random() * 0.03, 0.28, 0.03);
+    }
+  }
+
   // --- Legacy and convenience aliases ---
 
   public playShardCollect(): void {

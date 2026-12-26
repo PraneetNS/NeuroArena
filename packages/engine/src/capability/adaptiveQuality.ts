@@ -17,7 +17,7 @@ export type AdaptiveQualityMode = 'auto' | QualityTier;
 export interface AdaptiveQualityConfig {
   windowSize: number;          // rolling frame-time window size (default 90)
   downgradeFactor: number;     // step down if p50 > targetFrameMs * downgradeFactor (default 1.25)
-  upgradeFactor: number;       // step up if p50 < targetFrameMs * upgradeFactor (default 0.72)
+  upgradeFactor: number;       // clear headroom: p50 < targetFrameMs * upgradeFactor (default 0.72)
   sustainedDowngradeSec: number; // seconds before stepping down (default 3.0)
   sustainedUpgradeSec: number;   // seconds before stepping up (default 6.0)
   cooldownSec: number;           // minimum seconds between tier changes (default 4.0)
@@ -38,6 +38,17 @@ export interface AdaptiveQualityState {
 export const RESOLUTION_STEPS = [1, 0.8, 0.64, 0.5] as const;
 
 const STORAGE_MODE_KEY = 'na_quality_override_v1';
+/** Where Auto settled last time on this computer: the next visit starts there. */
+const SETTLED_KEY = 'na_quality_settled_v1';
+
+function loadSettled(): QualityTier | null {
+  try {
+    const saved = localStorage.getItem(SETTLED_KEY) as QualityTier;
+    return QUALITY_TIER_ORDER.includes(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
 
 export class AdaptiveQuality {
   private mode: AdaptiveQualityMode = 'auto';
@@ -52,12 +63,14 @@ export class AdaptiveQuality {
   private goodSec = 0;
   private cooldownSec = 0;
   private flapMultiplier = 1.0;
+  private failedUpgrades = 0;
   private lastTransitionDir: 'up' | 'down' | null = null;
   private lastReason = 'Startup profile';
   private transitions = 0;
-  private cpuCap: QualityTier = 'high';
-  private cpuSamples = 0;
-  private cpuTotalMs = 0;
+  private ceiling: QualityTier | null = null;
+  private startCap: QualityTier = 'high';
+  private startSamples = 0;
+  private startTotalMs = 0;
   private lastMedianAt = 0;
   private resolutionStep = 0;
 
@@ -86,7 +99,9 @@ export class AdaptiveQuality {
     } else {
       const saved = this.loadSavedMode();
       this.mode = saved;
-      this.currentTier = saved === 'auto' ? (stepQualityTierDown(recommendedTier) ?? recommendedTier) : saved;
+      const settled = saved === 'auto' ? loadSettled() : null;
+      if (settled) this.startSamples = 60; // known from measured frames; the slow first second says nothing new
+      this.currentTier = saved === 'auto' ? settled ?? stepQualityTierDown(recommendedTier) ?? recommendedTier : saved;
       this.lastReason = saved === 'auto' ? `Auto (${recommendedTier})` : `User override (${saved})`;
     }
   }
@@ -120,6 +135,11 @@ export class AdaptiveQuality {
     } catch {}
   }
 
+  /** The highest level Auto may climb to. Without it, the recommendation is the limit. */
+  public setCeiling(tier: QualityTier): void {
+    this.ceiling = tier;
+  }
+
   public setRecommendation(tier: QualityTier): void {
     this.recommendedTier = tier;
   }
@@ -132,15 +152,19 @@ export class AdaptiveQuality {
     return true;
   }
 
+  /**
+   * The first 60 frames pick where Auto starts. They include one-off shader compiling, so this is no lasting
+   * ceiling: later, measured frame times alone decide whether to climb.
+   */
   public recordMainThreadCost(ms: number): void {
-    if (this.cpuSamples >= 60) return;
-    this.cpuSamples++;
-    this.cpuTotalMs += ms;
-    if (this.cpuSamples === 60) {
-      const average = this.cpuTotalMs / 60;
-      this.cpuCap = average > 25 ? 'ultra-low' : average > 12 ? 'low' : 'high';
-      if (this.mode === 'auto' && QUALITY_TIER_ORDER.indexOf(this.currentTier) > QUALITY_TIER_ORDER.indexOf(this.cpuCap)) {
-        this.applyTransition(this.cpuCap, 'down', 'startup main-thread frame cost');
+    if (this.startSamples >= 60) return;
+    this.startSamples++;
+    this.startTotalMs += ms;
+    if (this.startSamples === 60) {
+      const average = this.startTotalMs / 60;
+      this.startCap = average > 25 ? 'ultra-low' : average > 12 ? 'low' : 'high';
+      if (this.mode === 'auto' && QUALITY_TIER_ORDER.indexOf(this.currentTier) > QUALITY_TIER_ORDER.indexOf(this.startCap)) {
+        this.applyTransition(this.startCap, 'down', 'startup main-thread frame cost');
       }
     }
   }
@@ -160,10 +184,11 @@ export class AdaptiveQuality {
     this.goodSec = 0;
     this.cooldownSec = 0;
     this.flapMultiplier = 1.0;
+    this.failedUpgrades = 0;
     if (this.resolutionStep > 0) this.applyResolutionStep(0);
 
     const provisional = stepQualityTierDown(this.recommendedTier) ?? this.recommendedTier;
-    const autoTarget = QUALITY_TIER_ORDER[Math.min(QUALITY_TIER_ORDER.indexOf(provisional), QUALITY_TIER_ORDER.indexOf(this.cpuCap))];
+    const autoTarget = QUALITY_TIER_ORDER[Math.min(QUALITY_TIER_ORDER.indexOf(provisional), QUALITY_TIER_ORDER.indexOf(this.startCap))];
     const target = mode === 'auto' ? autoTarget : mode;
     if (target !== this.currentTier) {
       this.currentTier = target;
@@ -202,7 +227,10 @@ export class AdaptiveQuality {
     const spec = QUALITY_TIER_TABLE[this.currentTier];
     const targetMs = 1000 / spec.targetFps;
     const downThreshold = targetMs * this.config.downgradeFactor;
-    const upThreshold = targetMs * this.config.upgradeFactor;
+    // Going up is judged by what the next tier must deliver: 40 fps is plenty for ultra-low but not for low.
+    const next = this.resolutionStep > 0 ? null : stepQualityTierUp(this.currentTier);
+    const upTargetMs = next ? 1000 / QUALITY_TIER_TABLE[next].targetFps : targetMs;
+    const upThreshold = upTargetMs * this.config.upgradeFactor;
 
     if (this.rollingP50Ms > downThreshold) {
       this.badSec += dtSec;
@@ -210,20 +238,23 @@ export class AdaptiveQuality {
       if (this.badSec >= this.config.sustainedDowngradeSec) {
         const lower = stepQualityTierDown(this.currentTier);
         if (lower) {
+          if (this.lastTransitionDir === 'up') this.failedUpgrades++;
           this.applyTransition(lower, 'down', `p50 ${this.rollingP50Ms.toFixed(1)}ms > ${downThreshold.toFixed(1)}ms`);
         } else if (this.resolutionStep < RESOLUTION_STEPS.length - 1) {
           this.applyResolutionStep(this.resolutionStep + 1);
         }
         this.badSec = 0;
       }
-    } else if (this.rollingP50Ms < upThreshold) {
-      this.goodSec += dtSec;
+    } else if (this.rollingP50Ms < upTargetMs * 1.05) {
+      // A 60 Hz screen never shows frames faster than the target, so holding it exactly also counts,
+      // but only as half the evidence, and each upgrade that turned out too slow makes it count less.
+      this.goodSec += this.rollingP50Ms < upThreshold ? dtSec : dtSec / (2 * 4 ** this.failedUpgrades);
       this.badSec = 0;
       if (this.goodSec >= this.config.sustainedUpgradeSec) {
         const higher = stepQualityTierUp(this.currentTier);
         if (this.resolutionStep > 0) this.applyResolutionStep(this.resolutionStep - 1);
-        else if (higher && QUALITY_TIER_ORDER.indexOf(higher) <= Math.min(QUALITY_TIER_ORDER.indexOf(this.recommendedTier), QUALITY_TIER_ORDER.indexOf(this.cpuCap))) {
-          this.applyTransition(higher, 'up', `p50 ${this.rollingP50Ms.toFixed(1)}ms < ${upThreshold.toFixed(1)}ms`);
+        else if (higher && QUALITY_TIER_ORDER.indexOf(higher) <= QUALITY_TIER_ORDER.indexOf(this.ceiling ?? this.recommendedTier)) {
+          this.applyTransition(higher, 'up', `p50 ${this.rollingP50Ms.toFixed(1)}ms holds ${upTargetMs.toFixed(1)}ms`);
         }
         this.goodSec = 0;
       }
@@ -253,6 +284,7 @@ export class AdaptiveQuality {
     this.currentTier = nextTier;
     this.frameTimes = [];
     this.transitions++;
+    try { localStorage.setItem(SETTLED_KEY, nextTier); } catch { /* private window */ }
     this.cooldownSec = this.config.cooldownSec * this.flapMultiplier;
     this.lastReason = `Auto ${prev} → ${nextTier} (${detail})`;
     this.onApplyTier(nextTier, this.lastReason);

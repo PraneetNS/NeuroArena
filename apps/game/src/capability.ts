@@ -587,7 +587,7 @@ export class CapabilityReportModal {
           </div>
 
           <!-- Active In-Game GPU Status Callout -->
-          <div style="background: rgba(79, 179, 169, 0.08); border: 1px solid var(--accent-cool, #4FB3A9); border-radius: 4px; padding: 0.7rem 0.9rem; margin-bottom: 1rem; font-family: var(--font-mono); font-size: 0.78rem;">
+          <div style="background: rgba(167, 139, 250, 0.08); border: 1px solid var(--accent-cool, #A78BFA); border-radius: 4px; padding: 0.7rem 0.9rem; margin-bottom: 1rem; font-family: var(--font-mono); font-size: 0.78rem;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <div>
                 <span style="color: var(--text-dim); text-transform: uppercase; font-size: 0.68rem; letter-spacing: 0.05em;">ACTUALLY USED BY GAME:</span>
@@ -609,7 +609,7 @@ export class CapabilityReportModal {
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; font-family: var(--font-mono);">
             
             <!-- High-Performance Adapter Column -->
-            <div style="background: rgba(21, 26, 33, 0.85); border: 1px solid ${isHighActive ? 'var(--accent-cool, #4FB3A9)' : '#2A333F'}; border-radius: 5px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.55rem;">
+            <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid ${isHighActive ? 'var(--accent-cool, #A78BFA)' : '#232B36'}; border-radius: 5px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.55rem;">
               <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 0.4rem;">
                 <span style="font-weight: 700; font-size: 0.8rem; color: var(--accent-amber);">
                   HIGH-PERFORMANCE ADAPTER
@@ -641,7 +641,7 @@ export class CapabilityReportModal {
             </div>
 
             <!-- Low-Power Adapter Column -->
-            <div style="background: rgba(21, 26, 33, 0.85); border: 1px solid ${isLowActive ? 'var(--accent-cool, #4FB3A9)' : '#2A333F'}; border-radius: 5px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.55rem;">
+            <div style="background: rgba(13, 17, 23, 0.85); border: 1px solid ${isLowActive ? 'var(--accent-cool, #A78BFA)' : '#232B36'}; border-radius: 5px; padding: 0.85rem; display: flex; flex-direction: column; gap: 0.55rem;">
               <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 0.4rem;">
                 <span style="font-weight: 700; font-size: 0.8rem; color: var(--accent-cyan);">
                   LOW-POWER ADAPTER
@@ -700,7 +700,7 @@ export class CapabilityReportModal {
                   <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
                     <td style="padding: 5px 8px; color: #fff;">${lim.label} <span style="color: var(--text-dim); font-size: 0.7rem;">(${lim.key})</span></td>
                     <td style="padding: 5px 8px; color: var(--text-muted);">${formatLimit(lim.defaultVal, lim.unit)}</td>
-                    <td style="padding: 5px 8px; color: ${isBoosted ? 'var(--accent-cyan)' : '#E8E4DA'}; font-weight: 600;">${formatLimit(lim.grantedVal, lim.unit)}</td>
+                    <td style="padding: 5px 8px; color: ${isBoosted ? 'var(--accent-cyan)' : '#E6EDF3'}; font-weight: 600;">${formatLimit(lim.grantedVal, lim.unit)}</td>
                     <td style="padding: 5px 8px; text-align: right; color: ${isBoosted ? 'var(--accent-green)' : 'var(--text-dim)'};">${ratio}x</td>
                   </tr>
                 `;

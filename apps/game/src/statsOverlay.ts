@@ -116,149 +116,149 @@ export class TerrainStatsOverlay {
     const currentPref = getPreferredGpuSetting();
 
     this.root.innerHTML = `
-      <div style="background: rgba(14, 17, 22, 0.92); backdrop-filter: blur(14px); border: 1px solid var(--na-line, #2A333F); border-radius: 6px; padding: 0.85rem; box-shadow: 0 8px 32px rgba(0,0,0,0.65); display: flex; flex-direction: column; gap: 0.6rem; color: #E8E4DA;">
+      <div style="background: rgba(7, 10, 15, 0.92); backdrop-filter: blur(14px); border: 1px solid var(--na-line, #232B36); border-radius: 6px; padding: 0.85rem; box-shadow: 0 8px 32px rgba(0,0,0,0.65); display: flex; flex-direction: column; gap: 0.6rem; color: #E6EDF3;">
         
         <!-- Header with Active GPU Name -->
         <div style="display: flex; flex-direction: column; gap: 0.25rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 0.4rem;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <div style="font-weight: 700; font-size: 0.8rem; color: var(--na-accent, #E8A33D); letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.4rem;">
-              <span style="width: 7px; height: 7px; border-radius: 50%; background: var(--na-accent, #E8A33D); box-shadow: 0 0 6px var(--na-accent, #E8A33D); display: inline-block;"></span>
-              ENGINE DIAGNOSTICS <span id="stat-backend" style="font-size: 0.65rem; color: var(--na-accent-cool, #4FB3A9); padding: 1px 4px; background: rgba(79, 179, 169, 0.15); border-radius: 3px;">WebGPU</span>
+            <div style="font-weight: 700; font-size: 0.8rem; color: var(--na-accent, #22D3EE); letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.4rem;">
+              <span style="width: 7px; height: 7px; border-radius: 50%; background: var(--na-accent, #22D3EE); box-shadow: 0 0 6px var(--na-accent, #22D3EE); display: inline-block;"></span>
+              ENGINE DIAGNOSTICS <span id="stat-backend" style="font-size: 0.65rem; color: var(--na-accent-cool, #A78BFA); padding: 1px 4px; background: rgba(167, 139, 250, 0.15); border-radius: 3px;">WebGPU</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
               <span id="stat-time" style="font-size: 0.72rem; color: #cbd5e1;">18:12</span>
-              <span id="stat-fps" style="font-size: 0.95rem; font-weight: 700; color: #6BBF7A;">60 FPS</span>
+              <span id="stat-fps" style="font-size: 0.95rem; font-weight: 700; color: #34D399;">60 FPS</span>
             </div>
           </div>
           <!-- Active GPU Name Display -->
           <div style="font-size: 0.66rem; display: flex; align-items: center; gap: 0.35rem; overflow: hidden;">
-            <span style="color: #9AA3AE; font-size: 0.58rem; text-transform: uppercase;">ACTIVE GPU:</span>
-            <span id="stat-gpu-name" style="color: #4FB3A9; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="Active GPU Device">Detecting GPU...</span>
+            <span style="color: #93A1B0; font-size: 0.58rem; text-transform: uppercase;">ACTIVE GPU:</span>
+            <span id="stat-gpu-name" style="color: #A78BFA; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="Active GPU Device">Detecting GPU...</span>
           </div>
-          <div id="stat-overrides" style="display: none; font-size: 0.6rem; color: #E8A33D; background: rgba(232, 163, 61, 0.14); border: 1px solid rgba(232, 163, 61, 0.35); padding: 2px 6px; border-radius: 3px; font-family: monospace;"></div>
+          <div id="stat-overrides" style="display: none; font-size: 0.6rem; color: #22D3EE; background: rgba(34, 211, 238, 0.14); border: 1px solid rgba(34, 211, 238, 0.35); padding: 2px 6px; border-radius: 3px; font-family: monospace;"></div>
         </div>
 
         <!-- Preferred GPU Option (Persisted in localStorage) -->
         <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-          <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #9AA3AE; text-transform: uppercase;">
+          <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #93A1B0; text-transform: uppercase;">
             <span>Preferred GPU</span>
-            <span style="color: #4FB3A9; font-size: 0.6rem;">Persisted (localStorage)</span>
+            <span style="color: #A78BFA; font-size: 0.6rem;">Persisted (localStorage)</span>
           </div>
           <div style="display: flex; gap: 0.35rem;">
-            <button id="gpu-btn-auto" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">Auto</button>
-            <button id="gpu-btn-high" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">High Perf</button>
-            <button id="gpu-btn-low" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">Low Power</button>
+            <button id="gpu-btn-auto" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #232B36; background: #161B22; color: #93A1B0; cursor: pointer;">Auto</button>
+            <button id="gpu-btn-high" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #232B36; background: #161B22; color: #93A1B0; cursor: pointer;">High Perf</button>
+            <button id="gpu-btn-low" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #232B36; background: #161B22; color: #93A1B0; cursor: pointer;">Low Power</button>
           </div>
-          <div id="gpu-reload-prompt" style="display: none; font-size: 0.62rem; color: #E8A33D; background: rgba(232, 163, 61, 0.12); border: 1px solid rgba(232, 163, 61, 0.3); padding: 3px 6px; border-radius: 3px; align-items: center; justify-content: space-between; margin-top: 2px;">
+          <div id="gpu-reload-prompt" style="display: none; font-size: 0.62rem; color: #22D3EE; background: rgba(34, 211, 238, 0.12); border: 1px solid rgba(34, 211, 238, 0.3); padding: 3px 6px; border-radius: 3px; align-items: center; justify-content: space-between; margin-top: 2px;">
             <span>GPU preference saved. Reload to apply.</span>
-            <button id="gpu-reload-btn" style="background: #E8A33D; color: #0E1116; border: none; border-radius: 2px; font-size: 0.6rem; font-weight: 700; padding: 1px 6px; cursor: pointer;">Reload</button>
+            <button id="gpu-reload-btn" style="background: #22D3EE; color: #070A0F; border: none; border-radius: 2px; font-size: 0.6rem; font-weight: 700; padding: 1px 6px; cursor: pointer;">Reload</button>
           </div>
         </div>
 
         <!-- Renderer Backend Switch (Auto / WebGPU / WebGL) -->
         <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-          <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #9AA3AE; text-transform: uppercase;">
+          <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #93A1B0; text-transform: uppercase;">
             <span>3D Renderer Backend</span>
-            <span style="color: #4FB3A9; font-size: 0.6rem;">Persisted (localStorage)</span>
+            <span style="color: #A78BFA; font-size: 0.6rem;">Persisted (localStorage)</span>
           </div>
           <div style="display: flex; gap: 0.35rem;">
-            <button id="backend-btn-auto" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">Auto</button>
-            <button id="backend-btn-webgpu" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">WebGPU</button>
-            <button id="backend-btn-webgl" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">WebGL</button>
+            <button id="backend-btn-auto" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #232B36; background: #161B22; color: #93A1B0; cursor: pointer;">Auto</button>
+            <button id="backend-btn-webgpu" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #232B36; background: #161B22; color: #93A1B0; cursor: pointer;">WebGPU</button>
+            <button id="backend-btn-webgl" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #232B36; background: #161B22; color: #93A1B0; cursor: pointer;">WebGL</button>
           </div>
         </div>
 
         <!-- Quality Tiers -->
         <div style="display: flex; flex-direction: column; gap: 0.25rem;">
-          <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #9AA3AE; text-transform: uppercase;">
+          <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #93A1B0; text-transform: uppercase;">
             <span>Quality Governor</span>
-            <span id="stat-budget-label" style="color: #4FB3A9;">Auto (DPR & Effects)</span>
+            <span id="stat-budget-label" style="color: #A78BFA;">Auto (DPR & Effects)</span>
           </div>
           <div style="display: flex; gap: 0.35rem;">
-            <button id="tier-auto" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #4FB3A9; background: rgba(79, 179, 169, 0.2); color: #4FB3A9; font-weight: 600; cursor: pointer;">Auto</button>
-            <button id="tier-low" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">Low</button>
-            <button id="tier-med" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">Med</button>
-            <button id="tier-high" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #2A333F; background: #1D242D; color: #9AA3AE; cursor: pointer;">High</button>
+            <button id="tier-auto" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #A78BFA; background: rgba(167, 139, 250, 0.2); color: #A78BFA; font-weight: 600; cursor: pointer;">Auto</button>
+            <button id="tier-low" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #232B36; background: #161B22; color: #93A1B0; cursor: pointer;">Low</button>
+            <button id="tier-med" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #232B36; background: #161B22; color: #93A1B0; cursor: pointer;">Med</button>
+            <button id="tier-high" class="tier-btn" style="flex: 1; padding: 0.28rem; font-size: 0.68rem; font-family: inherit; border-radius: 4px; border: 1px solid #232B36; background: #161B22; color: #93A1B0; cursor: pointer;">High</button>
           </div>
-          <div id="stat-governor" style="font-size: 0.62rem; color: #4FB3A9; background: rgba(79, 179, 169, 0.1); border: 1px solid rgba(79, 179, 169, 0.25); padding: 2px 6px; border-radius: 3px; font-family: monospace;">
+          <div id="stat-governor" style="font-size: 0.62rem; color: #A78BFA; background: rgba(167, 139, 250, 0.1); border: 1px solid rgba(167, 139, 250, 0.25); padding: 2px 6px; border-radius: 3px; font-family: monospace;">
             Auto: Monitoring Frame Times
           </div>
         </div>
 
         <!-- Overall Budget Grid -->
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; background: #151A21; padding: 0.5rem; border-radius: 4px; border: 1px solid #2A333F; font-size: 0.7rem;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; background: #0D1117; padding: 0.5rem; border-radius: 4px; border: 1px solid #232B36; font-size: 0.7rem;">
           <div>
-            <div style="color: #9AA3AE; font-size: 0.62rem;">TOTAL DRAW CALLS</div>
-            <div id="stat-drawcalls" style="color: #E8E4DA; font-weight: 700;">-- / 800</div>
+            <div style="color: #93A1B0; font-size: 0.62rem;">TOTAL DRAW CALLS</div>
+            <div id="stat-drawcalls" style="color: #E6EDF3; font-weight: 700;">-- / 800</div>
           </div>
           <div>
-            <div style="color: #9AA3AE; font-size: 0.62rem;">TOTAL TRIANGLES</div>
-            <div id="stat-tris" style="color: #E8E4DA; font-weight: 700;">-- / 2.0M</div>
+            <div style="color: #93A1B0; font-size: 0.62rem;">TOTAL TRIANGLES</div>
+            <div id="stat-tris" style="color: #E6EDF3; font-weight: 700;">-- / 2.0M</div>
           </div>
           <div>
-            <div style="color: #9AA3AE; font-size: 0.62rem;">CHUNKS (RAM / VISIBLE)</div>
-            <div id="stat-chunks" style="color: #4FB3A9; font-weight: 700;">--</div>
+            <div style="color: #93A1B0; font-size: 0.62rem;">CHUNKS (RAM / VISIBLE)</div>
+            <div id="stat-chunks" style="color: #A78BFA; font-weight: 700;">--</div>
           </div>
           <div>
-            <div style="color: #9AA3AE; font-size: 0.62rem;">EST. GPU MEMORY</div>
-            <div id="stat-mem" style="color: #E8A33D; font-weight: 700;">-- MB / 1GB</div>
+            <div style="color: #93A1B0; font-size: 0.62rem;">EST. GPU MEMORY</div>
+            <div id="stat-mem" style="color: #22D3EE; font-weight: 700;">-- MB / 1GB</div>
           </div>
         </div>
 
         <!-- Per-Frame Cost Breakdown Table -->
-        <div style="background: #151A21; padding: 0.45rem; border-radius: 4px; border: 1px solid #2A333F; font-size: 0.65rem;">
-          <div style="color: #9AA3AE; font-weight: 600; margin-bottom: 0.25rem; text-transform: uppercase;">Per-Frame Render Breakdown</div>
+        <div style="background: #0D1117; padding: 0.45rem; border-radius: 4px; border: 1px solid #232B36; font-size: 0.65rem;">
+          <div style="color: #93A1B0; font-weight: 600; margin-bottom: 0.25rem; text-transform: uppercase;">Per-Frame Render Breakdown</div>
           <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.06); padding: 2px 0;">
-            <span style="color: #9AA3AE;">Terrain Surface (Separate Meshes)</span>
-            <span id="feat-terrain" style="color: #E8E4DA;">--</span>
+            <span style="color: #93A1B0;">Terrain Surface (Separate Meshes)</span>
+            <span id="feat-terrain" style="color: #E6EDF3;">--</span>
           </div>
           <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.06); padding: 2px 0;">
-            <span style="color: #9AA3AE;">Terrain Skirts (12m extruded)</span>
-            <span style="color: #4FB3A9;">0 DC (baked in chunk geom)</span>
+            <span style="color: #93A1B0;">Terrain Skirts (12m extruded)</span>
+            <span style="color: #A78BFA;">0 DC (baked in chunk geom)</span>
           </div>
           <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.06); padding: 2px 0;">
-            <span style="color: #9AA3AE;">Sky & Atmosphere Dome</span>
-            <span style="color: #E8A33D;">1.5k tris (1 DC)</span>
+            <span style="color: #93A1B0;">Sky & Atmosphere Dome</span>
+            <span style="color: #22D3EE;">1.5k tris (1 DC)</span>
           </div>
           <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.06); padding: 2px 0;">
-            <span style="color: #9AA3AE;">GPU Grass Blades (Instanced)</span>
-            <span id="feat-grass" style="color: #6BBF7A;">--</span>
+            <span style="color: #93A1B0;">GPU Grass Blades (Instanced)</span>
+            <span id="feat-grass" style="color: #34D399;">--</span>
           </div>
           <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.06); padding: 2px 0;">
-            <span style="color: #9AA3AE;">Foliage & Boulders (Instanced)</span>
-            <span id="feat-foliage" style="color: #E8A33D;">--</span>
+            <span style="color: #93A1B0;">Foliage & Boulders (Instanced)</span>
+            <span id="feat-foliage" style="color: #22D3EE;">--</span>
           </div>
           <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.06); padding: 2px 0;">
-            <span style="color: #9AA3AE;">Water Plane (Reflective)</span>
-            <span id="feat-water" style="color: #4FB3A9;">--</span>
+            <span style="color: #93A1B0;">Water Plane (Reflective)</span>
+            <span id="feat-water" style="color: #A78BFA;">--</span>
           </div>
           <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed rgba(255,255,255,0.06); padding: 2px 0;">
-            <span style="color: #9AA3AE;">Instanced Shards (Culling)</span>
-            <span id="feat-shards" style="color: #4FB3A9;">-- vis</span>
+            <span style="color: #93A1B0;">Instanced Shards (Culling)</span>
+            <span id="feat-shards" style="color: #A78BFA;">-- vis</span>
           </div>
           <div style="display: flex; justify-content: space-between; padding: 2px 0;">
-            <span style="color: #9AA3AE;">Post-Processing & Other</span>
+            <span style="color: #93A1B0;">Post-Processing & Other</span>
             <span id="feat-post" style="color: #C084FC;">--</span>
           </div>
         </div>
 
         <!-- Camera Mode & Debug Controls -->
         <div style="display: flex; gap: 0.35rem;">
-          <button id="toggle-freefly-btn" style="flex: 3; padding: 0.35rem; font-size: 0.7rem; font-weight: 600; font-family: inherit; border-radius: 4px; border: 1px solid #3A4657; background: #1D242D; color: #E8E4DA; cursor: pointer; text-align: center;">
+          <button id="toggle-freefly-btn" style="flex: 3; padding: 0.35rem; font-size: 0.7rem; font-weight: 600; font-family: inherit; border-radius: 4px; border: 1px solid #36414F; background: #161B22; color: #E6EDF3; cursor: pointer; text-align: center;">
             [F] 3rd-Person Orbit
           </button>
-          <button id="btn-benchmark" style="flex: 3; padding: 0.35rem; font-size: 0.7rem; font-weight: 600; font-family: inherit; border-radius: 4px; border: 1px solid #4FB3A9; background: rgba(79, 179, 169, 0.18); color: #4FB3A9; cursor: pointer; text-align: center;">
+          <button id="btn-benchmark" style="flex: 3; padding: 0.35rem; font-size: 0.7rem; font-weight: 600; font-family: inherit; border-radius: 4px; border: 1px solid #A78BFA; background: rgba(167, 139, 250, 0.18); color: #A78BFA; cursor: pointer; text-align: center;">
             [B] Benchmark
           </button>
-          <button id="open-debug-btn" style="flex: 2; padding: 0.35rem; font-size: 0.7rem; font-weight: 600; font-family: inherit; border-radius: 4px; border: 1px solid var(--na-accent, #E8A33D); background: rgba(232, 163, 61, 0.15); color: var(--na-accent, #E8A33D); cursor: pointer;">
+          <button id="open-debug-btn" style="flex: 2; padding: 0.35rem; font-size: 0.7rem; font-weight: 600; font-family: inherit; border-radius: 4px; border: 1px solid var(--na-accent, #22D3EE); background: rgba(34, 211, 238, 0.15); color: var(--na-accent, #22D3EE); cursor: pointer;">
             [G] Debug
           </button>
         </div>
 
         <!-- Telemetry -->
-        <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #9AA3AE; border-top: 1px solid #2A333F; padding-top: 0.35rem;">
-          <div>POS: <span id="stat-pos" style="color: #E8E4DA; font-weight: 600;">(0, 0, 0)</span></div>
-          <div>ALT: <span id="stat-ground" style="color: #6BBF7A; font-weight: 600;">-- m</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #93A1B0; border-top: 1px solid #232B36; padding-top: 0.35rem;">
+          <div>POS: <span id="stat-pos" style="color: #E6EDF3; font-weight: 600;">(0, 0, 0)</span></div>
+          <div>ALT: <span id="stat-ground" style="color: #34D399; font-weight: 600;">-- m</span></div>
         </div>
       </div>
     `;
@@ -287,10 +287,10 @@ export class TerrainStatsOverlay {
     this.btnMed = this.root.querySelector('#tier-med')!;
     this.btnHigh = this.root.querySelector('#tier-high')!;
 
-    this.btnAuto.onclick = () => this.selectTier('auto');
-    this.btnLow.onclick = () => this.selectTier('low');
-    this.btnMed.onclick = () => this.selectTier('medium');
-    this.btnHigh.onclick = () => this.selectTier('high');
+    this.btnAuto.onclick = () => this.pickTier('auto');
+    this.btnLow.onclick = () => this.pickTier('low');
+    this.btnMed.onclick = () => this.pickTier('medium');
+    this.btnHigh.onclick = () => this.pickTier('high');
 
     // Benchmark Button
     const benchBtn = this.root.querySelector('#btn-benchmark') as HTMLButtonElement;
@@ -312,9 +312,9 @@ export class TerrainStatsOverlay {
       ].forEach(({ btn, id }) => {
         if (!btn) return;
         const isOn = id === active;
-        btn.style.borderColor = isOn ? '#4FB3A9' : '#2A333F';
-        btn.style.background = isOn ? 'rgba(79, 179, 169, 0.2)' : '#1D242D';
-        btn.style.color = isOn ? '#4FB3A9' : '#9AA3AE';
+        btn.style.borderColor = isOn ? '#A78BFA' : '#232B36';
+        btn.style.background = isOn ? 'rgba(167, 139, 250, 0.2)' : '#161B22';
+        btn.style.color = isOn ? '#A78BFA' : '#93A1B0';
         btn.style.fontWeight = isOn ? '600' : '400';
       });
     };
@@ -376,14 +376,14 @@ export class TerrainStatsOverlay {
 
     for (const item of list) {
       if (item.p === pref) {
-        item.btn.style.border = '1px solid #4FB3A9';
-        item.btn.style.background = 'rgba(79, 179, 169, 0.2)';
-        item.btn.style.color = '#4FB3A9';
+        item.btn.style.border = '1px solid #A78BFA';
+        item.btn.style.background = 'rgba(167, 139, 250, 0.2)';
+        item.btn.style.color = '#A78BFA';
         item.btn.style.fontWeight = '700';
       } else {
-        item.btn.style.border = '1px solid #2A333F';
-        item.btn.style.background = '#1D242D';
-        item.btn.style.color = '#9AA3AE';
+        item.btn.style.border = '1px solid #232B36';
+        item.btn.style.background = '#161B22';
+        item.btn.style.color = '#93A1B0';
         item.btn.style.fontWeight = '400';
       }
     }
@@ -397,6 +397,13 @@ export class TerrainStatsOverlay {
     return this.root.style.display !== 'none';
   }
 
+  /** A click on one of the buttons. */
+  private pickTier(tier: QualityTier | 'auto'): void {
+    this.selectTier(tier);
+    this.onQualityChange(tier);
+  }
+
+  /** Only shows which level is chosen. Reporting it back as a choice would restart Auto at every step it takes. */
   public selectTier(tier: QualityTier | 'auto'): void {
     const buttons = [
       { btn: this.btnAuto, t: 'auto' },
@@ -407,14 +414,14 @@ export class TerrainStatsOverlay {
 
     for (const b of buttons) {
       if (b.t === tier) {
-        b.btn.style.border = '1px solid #4FB3A9';
-        b.btn.style.background = 'rgba(79, 179, 169, 0.25)';
-        b.btn.style.color = '#4FB3A9';
+        b.btn.style.border = '1px solid #A78BFA';
+        b.btn.style.background = 'rgba(167, 139, 250, 0.25)';
+        b.btn.style.color = '#A78BFA';
         b.btn.style.fontWeight = '600';
       } else {
-        b.btn.style.border = '1px solid #2A333F';
-        b.btn.style.background = '#1D242D';
-        b.btn.style.color = '#9AA3AE';
+        b.btn.style.border = '1px solid #232B36';
+        b.btn.style.background = '#161B22';
+        b.btn.style.color = '#93A1B0';
         b.btn.style.fontWeight = '400';
       }
     }
@@ -427,8 +434,6 @@ export class TerrainStatsOverlay {
       else if (tier === 'high') budgetLabel.textContent = 'Budget: 500 DC | 900k Tris | DPR 1.0';
       else budgetLabel.textContent = 'Auto (Governor: DPR & Effects)';
     }
-
-    this.onQualityChange(tier);
   }
 
   public update(stats: OverlayStatsData): void {
@@ -452,11 +457,11 @@ export class TerrainStatsOverlay {
       this.lastFpsVal = stats.fps;
       this.fpsValEl.textContent = `${stats.fps} FPS`;
       if (stats.fps >= 55) {
-        this.fpsValEl.style.color = '#6BBF7A';
+        this.fpsValEl.style.color = '#34D399';
       } else if (stats.fps >= 30) {
-        this.fpsValEl.style.color = '#E0B04A';
+        this.fpsValEl.style.color = '#FBBF24';
       } else {
-        this.fpsValEl.style.color = '#D9564A';
+        this.fpsValEl.style.color = '#FB6A6A';
       }
     }
 
@@ -500,12 +505,12 @@ export class TerrainStatsOverlay {
     if (stats.drawCalls !== this.lastDcVal) {
       this.lastDcVal = stats.drawCalls;
       this.drawCallsValEl.textContent = `${stats.drawCalls} / ${tierBudget.dc}`;
-      this.drawCallsValEl.style.color = stats.drawCalls <= tierBudget.dc ? '#E8E4DA' : '#D9564A';
+      this.drawCallsValEl.style.color = stats.drawCalls <= tierBudget.dc ? '#E6EDF3' : '#FB6A6A';
     }
     if (trisK !== this.lastTrisK) {
       this.lastTrisK = trisK;
       this.trisValEl.textContent = `${trisK}k / ${(tierBudget.tris / 1000).toFixed(0)}k`;
-      this.trisValEl.style.color = stats.totalTriangles <= tierBudget.tris ? '#E8E4DA' : '#D9564A';
+      this.trisValEl.style.color = stats.totalTriangles <= tierBudget.tris ? '#E6EDF3' : '#FB6A6A';
     }
 
     const visible = stats.visibleChunks || stats.terrainDrawCalls;
@@ -534,14 +539,14 @@ export class TerrainStatsOverlay {
 
     if (stats.isFreeFly) {
       this.camModeBtn.textContent = '✈ [F] FREE-FLY Camera';
-      this.camModeBtn.style.background = 'rgba(79, 179, 169, 0.25)';
-      this.camModeBtn.style.color = '#4FB3A9';
-      this.camModeBtn.style.borderColor = '#4FB3A9';
+      this.camModeBtn.style.background = 'rgba(167, 139, 250, 0.25)';
+      this.camModeBtn.style.color = '#A78BFA';
+      this.camModeBtn.style.borderColor = '#A78BFA';
     } else {
       this.camModeBtn.textContent = '👤 [F] 3rd-Person Orbit';
-      this.camModeBtn.style.background = '#1D242D';
-      this.camModeBtn.style.color = '#E8E4DA';
-      this.camModeBtn.style.borderColor = '#3A4657';
+      this.camModeBtn.style.background = '#161B22';
+      this.camModeBtn.style.color = '#E6EDF3';
+      this.camModeBtn.style.borderColor = '#36414F';
     }
   }
 }

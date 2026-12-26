@@ -2,6 +2,8 @@
 
 > Single source of truth for visual direction, biome palettes, ML semantic color language, shading bands, and character budgets. Code mirror: [`packages/engine/src/art/palettes.ts`](../packages/engine/src/art/palettes.ts).
 
+> **Since December 2026 the default look is Neon Blueprint** (`blueprint` in [`artStyles.ts`](../packages/engine/src/art/artStyles.ts)): dark slate `#0D1117`, flat shading, a glowing world grid and outlines. In the world and the interface, cyan `#22D3EE` is tokens and actions, purple `#A78BFA` weights, emerald `#34D399` low loss. The rules below still shape models and biomes, and the Diorama style shows them unfiltered.
+
 ---
 
 ## 1. Style Pillars

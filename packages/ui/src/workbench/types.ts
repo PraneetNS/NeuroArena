@@ -85,7 +85,7 @@ export interface TokenizerNodeData {
 }
 
 export interface ModelNodeData {
-  preset: 'Pebble' | 'PebbleXL' | 'Scout' | 'S' | 'M' | 'C' | 'Custom';
+  preset: 'Spark' | 'Pebble' | 'PebbleXL' | 'Scout' | 'S' | 'M' | 'C' | 'Custom';
   dModel: number;
   nLayers: number;
   nHeads: number;
@@ -168,7 +168,7 @@ export interface EvaluatorNodeData {
 
 export interface GraphValidationError {
   nodeId?: string;
-  type: 'vocab_mismatch' | 'empty_dataset' | 'context_length' | 'zero_lr' | 'stale_upstream' | 'disconnected_port';
+  type: 'vocab_mismatch' | 'empty_dataset' | 'context_length' | 'head_split' | 'zero_lr' | 'stale_upstream' | 'disconnected_port';
   title: string;
   message: string;
   suggestedFix?: string;

@@ -9,10 +9,13 @@ import {
   attentionAt, junkPages, labGoals, loadLabProgress, nearestWords, nextExperiment, nextLogits, saveLabProgress,
   softmax, topTokens, trainOnMix, wordToken, worstExcerpt
 } from './labCore.js';
+import { CloseButton, ModalFrame } from '../components/ModalFrame.js';
+import { SlideMarker } from '../components/Segments.js';
+import { tokenStyle } from '../components/tokenStyle.js';
 import { Battle, BattleProps } from './Battle.js';
 import { GuessGame, Takeaway, percent } from './GuessGame.js';
 
-export type LabTab = StationId | 'models' | 'battle';
+export type LabTab = StationId | 'landscape' | 'models' | 'battle';
 
 export interface LabModalProps {
   isOpen: boolean;
@@ -28,6 +31,8 @@ export interface LabModalProps {
   models: LabModelInfo[];
   /** Model battles against a friend's file or the game's own model. */
   battle: BattleProps;
+  /** An extra station after "Learn from mistakes": the loss as a landscape to roll down. It counts towards no goal. */
+  landscapeStation?: React.ReactNode;
   onStationDone?: (id: StationId, all: boolean) => void;
   onGo?: (where: 'workbench' | 'oracle' | 'observatory' | 'world') => void;
 }
@@ -126,7 +131,7 @@ const Junk: React.FC<{ kit: Kit }> = ({ kit }) => {
       <div className="na-lab-row">{JUNK_KINDS.map((k) => <button key={k.id} className="na-chip" aria-pressed={kind === k.id} title={k.looks} onClick={() => setKind(k.id)}>{k.label}</button>)}</div>
       <blockquote className="na-lab-page na-lab-page--small">{sample}…</blockquote>
       <div className="na-lab-row">
-        <label>Junk in the mix <input type="range" min={0} max={0.75} step={0.25} value={share} onChange={(e) => setShare(Number(e.target.value))} /> <b>{Math.round(share * 100)}%</b></label>
+        <label>Junk in the mix <input className="na-slider-input" type="range" min={0} max={0.75} step={0.25} value={share} onChange={(e) => setShare(Number(e.target.value))} /> <b>{Math.round(share * 100)}%</b></label>
         <button className="na-button na-button--primary na-button--md" onClick={run}>Train and test</button>
       </div>
       {sorted.map((r) => (
@@ -154,7 +159,7 @@ const Tokens: React.FC<{ kit: Kit }> = ({ kit }) => {
     <>
       <p>A network reads numbers. The tokenizer cuts text into {kit.bpe.vocabSize.toLocaleString('en-US')} known pieces and hands over their numbers. Type anything.</p>
       <input className="na-lab-input" value={text} maxLength={120} aria-label="Text to cut into tokens" onChange={(e) => setText(e.target.value)} />
-      <div className="na-lab-tokens">{ids.map((id, i) => <span key={i} data-hue={i % 4}>{show(kit.bpe.decode([id]))}<small>{id}</small></span>)}</div>
+      <div className="na-lab-tokens">{ids.map((id, i) => <span key={i} style={tokenStyle(id)}>{show(kit.bpe.decode([id]))}<small>{id}</small></span>)}</div>
       <p><b>Challenge:</b> write at least {TOKEN_CHALLENGE.letters} characters using {TOKEN_CHALLENGE.tokens} tokens or fewer. You have {text.trim().length} characters in {ids.length} tokens.</p>
       {won
         ? <Takeaway>Common words get a token of their own, rare ones break into crumbs. That is why a model finds everyday phrases easy and unusual names hard.</Takeaway>
@@ -332,7 +337,7 @@ const Speak: React.FC<{ kit: Kit }> = ({ kit }) => {
       <p>The network never writes a sentence. It gives every token a chance, one is drawn, and it starts again. Temperature decides how adventurous the draw is. Try writing with a cold model, then a hot one.</p>
       <blockquote className="na-lab-page">{kit.bpe.decode(ids)}<mark>&nbsp;</mark></blockquote>
       <div className="na-lab-row">
-        <label>Temperature <input type="range" min={0.2} max={1.8} step={0.1} value={temperature} onChange={(e) => setTemperature(Number(e.target.value))} /> <b>{temperature.toFixed(1)}</b></label>
+        <label>Temperature <input className="na-slider-input" type="range" min={0.2} max={1.8} step={0.1} value={temperature} onChange={(e) => setTemperature(Number(e.target.value))} /> <b>{temperature.toFixed(1)}</b></label>
         <button className="na-button na-button--primary na-button--md" onClick={() => say(1)}>Draw one token</button>
         <button className="na-button na-button--secondary na-button--md" onClick={() => say(12)}>Draw twelve</button>
         <button className="na-lumen-link" onClick={() => setIds(Array.from(kit.bpe.encode(start)))}>Start over</button>
@@ -385,7 +390,7 @@ const VIEW: Record<StationId, { title: string; Station: React.FC<{ kit: Kit }> }
 };
 
 export const LabModal: React.FC<LabModalProps> = (props) => {
-  const { isOpen, onClose, initialTab, tokenizer, unseen, loadModel, worldPages, models, battle, onStationDone, onGo } = props;
+  const { isOpen, onClose, initialTab, tokenizer, unseen, loadModel, worldPages, models, battle, landscapeStation, onStationDone, onGo } = props;
   const [done, setDone] = useState<StationId[]>(loadLabProgress);
   const [tab, setTab] = useState<LabTab>('pages');
   const [loaded, setLoaded] = useState<Awaited<ReturnType<LabModalProps['loadModel']>> | null>(null);
@@ -409,7 +414,6 @@ export const LabModal: React.FC<LabModalProps> = (props) => {
     return () => { current = false; };
   }, [isOpen, tab]);
 
-  if (!isOpen) return null;
   const finish = (id: StationId) => (): void => {
     const saved = loadLabProgress();
     if (saved.includes(id)) return;
@@ -419,51 +423,56 @@ export const LabModal: React.FC<LabModalProps> = (props) => {
     onStationDone?.(id, next.length === STATIONS.length);
   };
   const ready = tokenizer && unseen && loaded;
-  const following: LabTab | null = tab === 'models' || tab === 'battle' ? null : tab === 'speak' ? 'models' : STATIONS[STATIONS.indexOf(tab) + 1];
-  const Station = tab === 'models' || tab === 'battle' ? null : VIEW[tab].Station;
-  const title = tab === 'models' ? 'Your models and goals' : tab === 'battle' ? 'Battle a friend\'s model' : VIEW[tab].title;
+  const station = tab === 'models' || tab === 'battle' || tab === 'landscape' ? null : tab;
+  const Station = station && VIEW[station].Station;
+  const titleOf = (t: LabTab): string => (t === 'models' ? 'Your models and goals' : t === 'battle' ? 'Battle a friend\'s model' : t === 'landscape' ? 'Roll downhill' : VIEW[t].title);
+  const order: LabTab[] = [...STATIONS.flatMap((id): LabTab[] => (id === 'learn' && landscapeStation ? [id, 'landscape'] : [id])), 'models'];
+  const following = tab === 'landscape' || (station && done.includes(station)) ? order[order.indexOf(tab) + 1] : null;
+  const title = titleOf(tab);
 
   return (
-    <div className="na-modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        className="na-modal na-lab" role="dialog" aria-modal="true" aria-label="The Lab"
-        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
-      >
-        <nav aria-label="Stations">
-          <h2>The Lab</h2>
-          <p>How a language model is built, one step at a time.</p>
-          <ol>
-            {STATIONS.map((id) => (
-              <li key={id}><button aria-current={tab === id} data-done={done.includes(id)} onClick={() => setTab(id)}>{VIEW[id].title}</button></li>
-            ))}
-          </ol>
-          <button aria-current={tab === 'models'} onClick={() => setTab('models')}>Your models and goals</button>
-          <button aria-current={tab === 'battle'} onClick={() => setTab('battle')}>Battle a friend's model</button>
-        </nav>
-        <main className="na-lab-body">
-          <header>
-            <h3>{title}</h3>
-            <button className="na-button na-button--ghost na-button--sm" onClick={onClose}>Close</button>
-          </header>
-          {Station && error && !ready && <p role="alert">{error}</p>}
-          {Station && !ready && !error && <p role="status">Setting up the station…</p>}
-          {Station && ready && (
-            <Station
-              key={`${tab}-${loaded.name}`}
-              kit={{
-                bpe: tokenizer, unseen, model: loaded.model, modelName: loaded.name, mine: loaded.mine, worldPages, onGo,
-                goodPages: worldPages.filter((p) => p.tag === 'clean').map((p) => p.text),
-                finish: finish(tab as StationId)
-              }}
-            />
-          )}
-          {tab === 'battle' && <Battle {...battle} />}
-          {tab === 'models' && <Models models={models} done={done} onGo={onGo} />}
-          {following && done.includes(tab as StationId) && (
-            <footer><button className="na-button na-button--primary na-button--md" onClick={() => setTab(following)}>Next: {following === 'models' ? 'your models and goals' : VIEW[following].title.toLowerCase()}</button></footer>
-          )}
-        </main>
-      </div>
-    </div>
+    <ModalFrame isOpen={isOpen} onClose={onClose} panel="lab" label="The Lab">
+      <nav aria-label="Stations">
+        <SlideMarker at={tab} />
+        <h2>The Lab</h2>
+        <p>How a language model is built, one step at a time.</p>
+        <ol>
+          {order.slice(0, -1).map((id) => (
+            <li key={id}><button aria-current={tab === id} data-done={(done as LabTab[]).includes(id)} onClick={() => setTab(id)}>{titleOf(id)}</button></li>
+          ))}
+        </ol>
+        <button aria-current={tab === 'models'} onClick={() => setTab('models')}>Your models and goals</button>
+        <button aria-current={tab === 'battle'} onClick={() => setTab('battle')}>Battle a friend's model</button>
+      </nav>
+      <main className="na-lab-body" key={tab}>
+        <header>
+          <h3>{title}</h3>
+          <CloseButton onClick={onClose} />
+        </header>
+        {Station && error && !ready && <p role="alert">{error}</p>}
+        {Station && !ready && !error && <p role="status">Setting up the station…</p>}
+        {Station && ready && (
+          <Station
+            key={`${tab}-${loaded.name}`}
+            kit={{
+              bpe: tokenizer, unseen, model: loaded.model, modelName: loaded.name, mine: loaded.mine, worldPages, onGo,
+              goodPages: worldPages.filter((p) => p.tag === 'clean').map((p) => p.text),
+              finish: finish(station!)
+            }}
+          />
+        )}
+        {tab === 'landscape' && landscapeStation && (
+          <>
+            <p>Training is rolling downhill. Every setting of the weights is a place on this land, and its height is the loss. Each step moves a little way down, and a small valley can trap you before you reach the lowest one.</p>
+            {landscapeStation}
+          </>
+        )}
+        {tab === 'battle' && <Battle {...battle} />}
+        {tab === 'models' && <Models models={models} done={done} onGo={onGo} />}
+        {following && (
+          <footer><button className="na-button na-button--primary na-button--md" onClick={() => setTab(following)}>Next: {titleOf(following).toLowerCase()}</button></footer>
+        )}
+      </main>
+    </ModalFrame>
   );
 };

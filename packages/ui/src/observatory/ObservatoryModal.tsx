@@ -171,335 +171,48 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'var(--na-overlay)',
-        backdropFilter: 'blur(16px)',
-        zIndex: 'var(--na-z-modal)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 'var(--na-space-4)'
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        style={{
-          width: 'min(1440px, 98vw)',
-          height: 'min(920px, 94vh)',
-          backgroundColor: 'var(--na-ink)',
-          border: '1px solid var(--na-line-strong)',
-          borderRadius: 'var(--na-radius-lg)',
-          boxShadow: '0 24px 64px var(--na-overlay)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden'
-        }}
-      >
-        {/* Top Observatory Navigation Bar */}
-        <div
-          style={{
-            padding: 'var(--na-space-3) var(--na-space-6)',
-            backgroundColor: 'var(--na-surface)',
-            borderBottom: '1px solid var(--na-line)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}
-        >
-          {/* Title & Brand */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-4)' }}>
-            <div>
-              <div
-                style={{
-                  fontFamily: 'var(--na-font-display)',
-                  fontSize: 'var(--na-text-lg)',
-                  color: 'var(--na-text)',
-                  fontWeight: 600
-                }}
-              >
-                The Neural Observatory
-              </div>
-              <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>
-                Mechanistic Interpretability & Representation Geometry
-              </div>
-            </div>
-
-            {/* Model Selector Pill */}
-            <div
-              style={{
-                display: 'flex',
-                backgroundColor: 'var(--na-raised)',
-                padding: '2px',
-                borderRadius: 'var(--na-radius-sm)',
-                border: '1px solid var(--na-line)'
-              }}
-            >
-              <button
-                onClick={() => setSelectedModelType('elder')}
-                style={{
-                  padding: '4px 10px',
-                  fontSize: 'var(--na-text-xs)',
-                  fontFamily: 'var(--na-font-mono)',
-                  borderRadius: 'var(--na-radius-sm)',
-                  backgroundColor: selectedModelType === 'elder' ? 'var(--na-accent)' : 'transparent',
-                  color: selectedModelType === 'elder' ? 'var(--na-ink)' : 'var(--na-text)',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontWeight: selectedModelType === 'elder' ? 600 : 400
-                }}
-              >
-                The Elder (Preset S · 12k Steps)
-              </button>
-
-              <button
-                onClick={handleLoadElderPebble}
-                title="Optional lazy download (~287 KB INT8). A tiny elder (270k params) that is still learning — honest small-model attention patterns."
-                style={{
-                  padding: '4px 10px',
-                  fontSize: 'var(--na-text-xs)',
-                  fontFamily: 'var(--na-font-mono)',
-                  borderRadius: 'var(--na-radius-sm)',
-                  backgroundColor: selectedModelType === 'pebble' ? 'var(--na-accent-cool)' : 'transparent',
-                  color: selectedModelType === 'pebble' ? 'var(--na-ink)' : 'var(--na-text)',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontWeight: selectedModelType === 'pebble' ? 600 : 400
-                }}
-              >
-                {pebbleData ? 'Elder Pebble (a tiny elder)' : isLoadingPebble ? 'Loading (~287 KB)...' : 'Use Elder Pebble (~287 KB)'}
-              </button>
-
-              {customModel && (
-                <button
-                  onClick={() => setSelectedModelType('custom')}
-                  style={{
-                    padding: '4px 10px',
-                    fontSize: 'var(--na-text-xs)',
-                    fontFamily: 'var(--na-font-mono)',
-                    borderRadius: 'var(--na-radius-sm)',
-                    backgroundColor: selectedModelType === 'custom' ? 'var(--na-accent-cool)' : 'transparent',
-                    color: selectedModelType === 'custom' ? 'var(--na-ink)' : 'var(--na-text)',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontWeight: selectedModelType === 'custom' ? 600 : 400
-                  }}
-                >
-                  {customModelName}
-                </button>
-              )}
-            </div>
+    <div className="na-obs-veil" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      {/* The game hides this screen instead of removing it, so a style animation, which restarts when it is shown again, springs it in. */}
+      <div className="na-obs" role="dialog" aria-modal="true" aria-label="The Neural Observatory">
+        <header className="na-obs-head">
+          <div>
+            <h2>The Neural Observatory</h2>
+            <p>Look inside a language model while it reads</p>
           </div>
-
-          {/* Tab Navigation Buttons */}
-          <div style={{ display: 'flex', gap: 'var(--na-space-2)' }}>
+          <nav className="na-seg" aria-label="Model">
+            <button type="button" aria-pressed={selectedModelType === 'elder'} onClick={() => setSelectedModelType('elder')}>The Elder</button>
             <button
-              onClick={() => setActiveTab('attention')}
-              style={{
-                padding: '6px 14px',
-                fontSize: 'var(--na-text-xs)',
-                borderRadius: 'var(--na-radius-sm)',
-                backgroundColor: activeTab === 'attention' ? 'var(--na-raised)' : 'transparent',
-                color: activeTab === 'attention' ? 'var(--na-accent)' : 'var(--na-muted)',
-                border: `1px solid ${activeTab === 'attention' ? 'var(--na-accent)' : 'var(--na-line)'}`,
-                cursor: 'pointer',
-                fontWeight: activeTab === 'attention' ? 600 : 400
-              }}
-            >
-              1. Attention Arcs
-            </button>
+              type="button" aria-pressed={selectedModelType === 'pebble'} onClick={handleLoadElderPebble}
+              title="A tiny elder with 270k weights that is still learning. Downloads 287 KB the first time."
+            >{isLoadingPebble ? 'Loading…' : pebbleData ? 'Elder Pebble' : 'Elder Pebble (287 KB)'}</button>
+            {customModel && <button type="button" aria-pressed={selectedModelType === 'custom'} onClick={() => setSelectedModelType('custom')}>{customModelName}</button>}
+          </nav>
+          <button type="button" className="na-oracle-close" onClick={onClose} title="Close [Esc]" aria-label="Close">✕</button>
+        </header>
 
-            <button
-              onClick={() => setActiveTab('logit_lens')}
-              style={{
-                padding: '6px 14px',
-                fontSize: 'var(--na-text-xs)',
-                borderRadius: 'var(--na-radius-sm)',
-                backgroundColor: activeTab === 'logit_lens' ? 'var(--na-raised)' : 'transparent',
-                color: activeTab === 'logit_lens' ? 'var(--na-accent-cool)' : 'var(--na-muted)',
-                border: `1px solid ${activeTab === 'logit_lens' ? 'var(--na-accent-cool)' : 'var(--na-line)'}`,
-                cursor: 'pointer',
-                fontWeight: activeTab === 'logit_lens' ? 600 : 400
-              }}
-            >
-              2. Logit Lens
-            </button>
+        <nav className="na-obs-tabs" aria-label="Instrument">
+          {([['attention', 'Attention Arcs'], ['logit_lens', 'Logit Lens'], ['embeddings', 'Embedding Explorer'], ['positions', 'Position View'], ['scope_limits', 'Scope & Limits']] as const).map(([tab, label]) => (
+            <button key={tab} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>{label}</button>
+          ))}
+        </nav>
 
-            <button
-              onClick={() => setActiveTab('embeddings')}
-              style={{
-                padding: '6px 14px',
-                fontSize: 'var(--na-text-xs)',
-                borderRadius: 'var(--na-radius-sm)',
-                backgroundColor: activeTab === 'embeddings' ? 'var(--na-raised)' : 'transparent',
-                color: activeTab === 'embeddings' ? 'var(--na-warning)' : 'var(--na-muted)',
-                border: `1px solid ${activeTab === 'embeddings' ? 'var(--na-warning)' : 'var(--na-line)'}`,
-                cursor: 'pointer',
-                fontWeight: activeTab === 'embeddings' ? 600 : 400
-              }}
-            >
-              3. Embedding Explorer (3D PCA)
-            </button>
-
-            <button
-              onClick={() => setActiveTab('positions')}
-              style={{
-                padding: '6px 14px',
-                fontSize: 'var(--na-text-xs)',
-                borderRadius: 'var(--na-radius-sm)',
-                backgroundColor: activeTab === 'positions' ? 'var(--na-raised)' : 'transparent',
-                color: activeTab === 'positions' ? 'var(--na-text)' : 'var(--na-muted)',
-                border: `1px solid ${activeTab === 'positions' ? 'var(--na-text)' : 'var(--na-line)'}`,
-                cursor: 'pointer',
-                fontWeight: activeTab === 'positions' ? 600 : 400
-              }}
-            >
-              4. Position View
-            </button>
-
-            <button
-              onClick={() => setActiveTab('scope_limits')}
-              style={{
-                padding: '6px 14px',
-                fontSize: 'var(--na-text-xs)',
-                borderRadius: 'var(--na-radius-sm)',
-                backgroundColor: activeTab === 'scope_limits' ? 'var(--na-raised)' : 'transparent',
-                color: activeTab === 'scope_limits' ? 'var(--na-danger)' : 'var(--na-muted)',
-                border: `1px solid ${activeTab === 'scope_limits' ? 'var(--na-danger)' : 'var(--na-line)'}`,
-                cursor: 'pointer',
-                fontWeight: activeTab === 'scope_limits' ? 600 : 400
-              }}
-            >
-              5. Scope & Limits
-            </button>
-          </div>
-
-          {/* Close Button */}
-          <button
-            onClick={onClose}
-            style={{
-              padding: '6px 12px',
-              fontSize: 'var(--na-text-sm)',
-              color: 'var(--na-muted)',
-              backgroundColor: 'var(--na-raised)',
-              border: '1px solid var(--na-line)',
-              borderRadius: 'var(--na-radius-sm)',
-              cursor: 'pointer'
-            }}
-          >
-            ✕ Close
-          </button>
-        </div>
-
-        {/* Prompt Input Sub-Bar (for Attention & Logit Lens) */}
         {(activeTab === 'attention' || activeTab === 'logit_lens') && (
-          <div
-            style={{
-              padding: 'var(--na-space-2) var(--na-space-6)',
-              backgroundColor: 'var(--na-raised)',
-              borderBottom: '1px solid var(--na-line)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 'var(--na-space-4)'
-            }}
-          >
-            <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', whiteSpace: 'nowrap' }}>
-              Sequence Prompt:
-            </span>
-            <input
-              type="text"
-              value={promptText}
-              onChange={(e) => setPromptText(e.target.value)}
-              style={{
-                flex: 1,
-                padding: '4px 10px',
-                fontSize: 'var(--na-text-xs)',
-                fontFamily: 'var(--na-font-mono)',
-                backgroundColor: 'var(--na-surface)',
-                border: '1px solid var(--na-line)',
-                borderRadius: 'var(--na-radius-sm)',
-                color: 'var(--na-text)'
-              }}
-            />
-            <div style={{ display: 'flex', gap: 'var(--na-space-1)' }}>
-              {DEFAULT_PROMPTS.map((p, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setPromptText(p)}
-                  style={{
-                    padding: '2px 8px',
-                    fontSize: '10px',
-                    color: 'var(--na-muted)',
-                    backgroundColor: 'var(--na-surface)',
-                    border: '1px solid var(--na-line)',
-                    borderRadius: 'var(--na-radius-sm)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Prompt {idx + 1}
-                </button>
-              ))}
-            </div>
-
-            {/* Metrics Snapshot */}
+          <div className="na-obs-prompt">
+            <input type="text" aria-label="Text for the model to read" value={promptText} onChange={(e) => setPromptText(e.target.value)} />
+            {DEFAULT_PROMPTS.map((p, idx) => <button key={idx} type="button" aria-pressed={p === promptText} title={p} onClick={() => setPromptText(p)}>Prompt {idx + 1}</button>)}
             {inspection && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--na-space-3)',
-                  borderLeft: '1px solid var(--na-line)',
-                  paddingLeft: 'var(--na-space-4)',
-                  fontSize: '11px',
-                  fontFamily: 'var(--na-font-mono)'
-                }}
-              >
-                <div>
-                  <span style={{ color: 'var(--na-muted)' }}>Tokens: </span>
-                  <span style={{ color: 'var(--na-text)', fontWeight: 600 }}>{inspection.T}</span>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--na-muted)' }}>Surprisal: </span>
-                  <span style={{ color: 'var(--na-accent-cool)', fontWeight: 600 }}>
-                    {inspection.meanLoss.toFixed(3)}
-                  </span>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--na-muted)' }}>Perplexity: </span>
-                  <span style={{ color: 'var(--na-accent)', fontWeight: 600 }}>
-                    {Math.exp(inspection.meanLoss).toFixed(2)}
-                  </span>
-                </div>
-              </div>
+              <dl>
+                <div><dt>Tokens</dt><dd>{inspection.T}</dd></div>
+                <div title="Average loss on this text, in nats per token. Lower is better."><dt>Loss</dt><dd>{inspection.meanLoss.toFixed(3)}</dd></div>
+                <div title="As unsure as a choice between this many equally likely tokens"><dt>Perplexity</dt><dd>{Math.exp(inspection.meanLoss).toFixed(2)}</dd></div>
+              </dl>
             )}
           </div>
         )}
 
-        {/* Main Instrument Display Area */}
-        <div style={{ flex: 1, padding: 'var(--na-space-4)', overflow: 'hidden' }}>
-          {isLoadingElder && (
-            <div
-              style={{
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--na-muted)'
-              }}
-            >
-              Loading Elder Model Checkpoint...
-            </div>
-          )}
-
-          {elderError && (
-            <div style={{ color: 'var(--na-danger)', padding: 'var(--na-space-4)' }}>
-              Error loading reference model: {elderError}
-            </div>
-          )}
+        <div className="na-obs-main">
+          {isLoadingElder && <p className="na-obs-wait">Loading the Elder…</p>}
+          {elderError && <p role="alert" className="na-oracle-note" data-bad>{elderError}</p>}
 
           {!isLoadingElder && inspection && activeTab === 'attention' && (
             <AttentionInstrument

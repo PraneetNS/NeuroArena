@@ -34,7 +34,11 @@ import {
   ArenaEvent,
   SentenceGate
 } from '@na/engine';
-import { ByteBPE, PlayerModel, TextGenerator, createPlayerGenerator, decodePlayerModel, deletePlayerModel, getPlayerId, GpuContext, encodePlayerModel, listPlayerModels, savePlayerModel, toTinyGPT, loadShippedBrowserAssets, fetchValidatedAsset, SHIPPED_TOKENIZER_ID, CORPUS_PROVENANCE, NGramEngine, NGRAM_CANONICAL_GATES, assertSameTokenizerForGate, resolveTrainerOverride, selectEffectiveTrainerBackend, getTrainingBudget, setTrainerOverride } from '@na/ml-core';
+import { tierCeiling } from '@na/engine';
+import { ByteBPE, PlayerModel, TextGenerator, createPlayerGenerator, decodePlayerModel, deletePlayerModel, getPlayerId, GpuContext, encodePlayerModel, listPlayerModels, savePlayerModel, toTinyGPT, loadShippedBrowserAssets, fetchValidatedAsset, SHIPPED_TOKENIZER_ID, CORPUS_PROVENANCE, NGramEngine, NGRAM_CANONICAL_GATES, assertSameTokenizerForGate, resolveTrainerOverride, selectEffectiveTrainerBackend, getTrainingBudget, setTrainerOverride, markWebGpuUnusable, loadElderCheckpoint, loadElderPebbleCheckpoint, Xoshiro128StarStar } from '@na/ml-core';
+import type { LoraBase } from '@na/ml-core';
+import { makeGuessRound } from '@na/ui/lab/labCore.js';
+import type { ElderWeights } from './companions.js';
 import type { LabTab } from '@na/ui/lab/LabModal.js';
 import type { RealRuntime } from '@na/ui/workbench/RealRuntime.js';
 
@@ -59,11 +63,21 @@ import {
 } from './capability.js';
 import { TerrainStatsOverlay } from './statsOverlay.js';
 import { EnvironmentDebugPanel } from './environmentDebugPanel.js';
-import { VaultManager, Shard, TutorialDirector, TutorialStepId, CodexConceptId, KEYMAP, DEFAULT_LENS_RULES, MINES, MineId, ANVIL_COSTS, ANVIL_LIMITS, FORGE_SIZES, loadForgedTokenizer, saveForgedTokenizer, mineTexts, packSpeed, strikeCost, saveMinesProgress, upgradeAnvil, MineDef, REACTOR_SITE, ReactorPuzzle, drawPuzzles, INGOTS, perplexityOf, LeakQuestManager, tutorialEvents, setRuntimeTrainCorpus, setRuntimeAuxiliaryCorpora } from '@na/game-core';
+import { VaultManager, Shard, TutorialDirector, TutorialStepId, CodexConceptId, KEYMAP, DEFAULT_LENS_RULES, MINES, MineId, ANVIL_COSTS, ANVIL_LIMITS, FORGE_SIZES, loadForgedTokenizer, saveForgedTokenizer, mineTexts, packSpeed, strikeCost, saveMinesProgress, upgradeAnvil, MineDef, REACTOR_SITE, ReactorPuzzle, drawPuzzles, INGOTS, REFINERY_SITE, assayCrystals, loadPipeline, savePipeline, perplexityOf, LeakQuestManager, tutorialEvents, setRuntimeTrainCorpus, setRuntimeAuxiliaryCorpora } from '@na/game-core';
 import { ShardWorld, ShardInteractionState, STARTER_CACHE } from './shardWorld.js';
 import { Minimap } from './minimap.js';
 import { DataMines, MAX_STAMINA } from './dataMines.js';
-import { Haunting, measureHauntings } from './ghosts.js';
+import { ONLINE_URL, OnlineError, loadAccount, saveOnline } from './online/onlineClient.js';
+import type { AttentionSource } from '@na/ui/beams/useAttention.js';
+import { LiveMascot } from '@na/ui/mascot/index.js';
+import { Companions } from './companions.js';
+import { BIT } from './mind/mind.js';
+import type { Persona } from './mind/mind.js';
+import { LiveClient } from './live/liveClient.js';
+import { OtherPlayers } from './live/otherPlayers.js';
+import { SharedWorld } from './live/SharedWorld.js';
+import { GameFeel } from './gameFeel.js';
+import { ExamBits, Haunting, UNSEEN_PLAYS, examine, hauntingsFrom } from './ghosts.js';
 import { ShardHUD } from './shardHUD.js';
 
 function lazyScreen<P extends object>(load: () => Promise<{ default: React.ComponentType<P> }>): React.FC<P> {
@@ -87,6 +101,21 @@ const loadXRay = () => import('@na/ui/xray/XRayGoggles.js').then(module => ({ de
 const XRayGoggles = lazyScreen(loadXRay);
 const loadForgeModal = () => import('@na/ui/forge/ForgeModal.js').then(module => ({ default: module.ForgeModal }));
 const ForgeModal = lazyScreen(loadForgeModal);
+const loadRefineryModal = () => import('@na/ui/refinery/RefineryModal.js').then(module => ({ default: module.RefineryModal }));
+const RefineryModal = lazyScreen(loadRefineryModal);
+const lazyLandscape = <K extends 'LandscapeLab' | 'LandscapeLive' | 'MyLandscape'>(name: K) =>
+  lazyScreen(() => import('@na/ui/landscape/index.js').then(module => ({ default: module[name] as any }))) as typeof import('@na/ui/landscape/index.js')[K];
+const LandscapeLab = lazyLandscape('LandscapeLab');
+const LandscapeLive = lazyLandscape('LandscapeLive');
+const MyLandscape = lazyLandscape('MyLandscape');
+const loadChatPanel = () => import('./mind/ChatPanel.js').then(module => ({ default: module.ChatPanel }));
+const ChatPanel = lazyScreen(loadChatPanel);
+const loadTeachPanel = () => import('./mind/TeachPanel.js').then(module => ({ default: module.TeachPanel }));
+const TeachPanel = lazyScreen(loadTeachPanel);
+const loadLiveDuel = () => import('./live/LiveDuel.js').then(module => ({ default: module.LiveDuel }));
+const LiveDuel = lazyScreen(loadLiveDuel);
+const loadRankingsModal = () => import('./online/RankingsModal.js').then(module => ({ default: module.RankingsModal }));
+const RankingsModal = lazyScreen(loadRankingsModal);
 const loadLabModal = () => import('@na/ui/lab/LabModal.js').then(module => ({ default: module.LabModal }));
 const LabModal = lazyScreen(loadLabModal);
 
@@ -214,6 +243,13 @@ export class NeuroArenaGame {
   private isLabOpen = false;
   private forgeRoot: ReactDOM.Root | null = null;
   private isForgeOpen = false;
+  private refineryRoot: ReactDOM.Root | null = null;
+  private isRefineryOpen = false;
+  private rankingsRoot: ReactDOM.Root | null = null;
+  private isRankingsOpen = false;
+  private pipeline = loadPipeline();
+  /** The first faulty crystal of a visit is pointed out; after that, reading them is the player's job. */
+  private faultPointedOut = false;
   /** The tokenizer used for mining and training: the player's forged one, or the standard one. */
   private forged = loadForgedTokenizer();
   private forgedBpe: ByteBPE | null = null;
@@ -390,6 +426,7 @@ export class NeuroArenaGame {
         } else if (tier !== 'auto') {
           this.activeTier = tier;
           this.world.setQualityTier(tier);
+          this.feel?.setQuality(tier);
           this.characters?.setQualityTier(tier);
         }
         this.renderLumenSubtitles();
@@ -415,17 +452,39 @@ export class NeuroArenaGame {
     this.uiContainer.appendChild(this.shardHudContainer);
     this.shardHudRoot = ReactDOM.createRoot(this.shardHudContainer);
 
+    this.feel = new GameFeel(this.world.scene, this.audio);
+    this.robotContainer.className = 'na-world-robot';
+    this.uiContainer.appendChild(this.robotContainer);
+    ReactDOM.createRoot(this.robotContainer).render(React.createElement(LiveMascot, { store: this.feel.mascot, size: 84, bubble: 'right' }));
     this.shardWorld = new ShardWorld(
       this.world.scene,
       this.vaultManager,
       (x, z) => getTerrainHeight(x, z),
-      (_shard: Shard) => {
+      (shard: Shard) => {
         this.audio.playShardCollect();
+        this.companions.did('collect');
+        this.pagesSinceTraining++;
+        this.feel.collect(shard.position, shard.text, this.activeTokenizer);
         this.characters.companion.emit({ type: 'shard_harvested' });
         const { keptCount, tokens } = this.vaultManager.getState().stats;
         this.director.handleEvent(tutorialEvents.harvested(keptCount, tokens));
       }
     );
+    this.companions = new Companions({
+      state: () => this.playerState(),
+      pages: () => this.vaultManager.getState().entries.filter((e) => e.status === 'keep').map((e) => e.text),
+      elder: (base) => this.elderWeights(base),
+      unseenPlays: () => this.shippedValTokens!.slice(175_000, 181_000),
+      usesProcessor: () => this.isCompatibilityMode(),
+      suggest: (line) => {
+        if (this.isPanelOpen() || this.isCampActive || document.hidden) return false;
+        this.feel.mascot.push({ type: 'curious', line });
+        return true;
+      },
+      adaptersChanged: () => { if (this.isOracleOpen) this.renderOracle(); }
+    });
+    this.otherPlayers = new OtherPlayers(this.world.scene, this.live, (x, z) => getTerrainHeight(x, z));
+    if (ONLINE_URL && this.live.wanted) this.live.turnOn();
     this.shardWorld.onSweepComplete = (sweep) => this.director.handleEvent(tutorialEvents.swept(sweep.collected, sweep.tokens));
 
     // 5. Initialize Lumen Companion & Tutorial Director
@@ -433,6 +492,9 @@ export class NeuroArenaGame {
     this.world.scene.add(this.lumen.group);
 
     this.director = new TutorialDirector();
+    const calm = () => this.feel.setCalm(this.director.getAccessibilitySettings().reducedMotion);
+    calm();
+    this.director.subscribe(calm);
     this.lumenSubtitlesContainer = document.createElement('div');
     this.lumenSubtitlesContainer.id = 'app-lumen-subtitles-container';
     this.uiContainer.appendChild(this.lumenSubtitlesContainer);
@@ -449,9 +511,10 @@ export class NeuroArenaGame {
     });
     this.minimap = new Minimap(this.hud.root, this.shardWorld.worldState.regions, [
       ...MINES.map((m) => ({ x: m.x, z: m.z, label: m.name, color: m.hex })),
-      { x: -180, z: -120, label: 'The Loom', color: '#6bbf7a' },
-      { x: 12, z: 18, label: 'Oracle Stone', color: '#4fb3a9' },
+      { x: -180, z: -120, label: 'The Loom', color: '#34D399' },
+      { x: 12, z: 18, label: 'Oracle Stone', color: '#A78BFA' },
       { x: 16, z: -4, label: 'Tokenizer Forge', color: '#ff8a3c' },
+      { ...REFINERY_SITE, label: 'Refinery', color: '#7ee0c0' },
       { x: 30, z: 30, label: 'Sentence Door', color: '#64ffc8' },
       { x: REACTOR_SITE.x, z: REACTOR_SITE.z, label: 'Attention Reactor', color: '#b58cff' },
       { x: 0, z: 0, label: 'The Forge', color: '#a78bfa' }
@@ -529,6 +592,7 @@ export class NeuroArenaGame {
       };
       (window as any).__setQualityTier = (tier: QualityTier) => {
         this.world.setQualityTier(tier);
+        this.feel?.setQuality(tier);
         this.characters?.setQualityTier(tier);
       };
     }
@@ -559,6 +623,8 @@ export class NeuroArenaGame {
       const profile = await detectDeviceProfile({ skipBenchmark: true, powerPreference: resolvePowerPreference(getPreferredGpuSetting()) });
       this.deviceProfile = profile;
       (window as any).__deviceProfile = profile;
+      // Some browsers announce WebGPU without a usable graphics card behind it.
+      if (profile.trainingBackend === 'cpu-wasm' && resolveTrainerOverride() !== 'cpu') markWebGpuUnusable();
 
       if (profile.prefersReducedMotion) {
         this.director.setAccessibilitySettings({ reducedMotion: true });
@@ -574,10 +640,12 @@ export class NeuroArenaGame {
       this.adaptiveQuality = new AdaptiveQuality(profile.recommendedTier, (nextTier) => {
         this.activeTier = nextTier;
         this.world.setQualityTier(nextTier);
+        this.feel?.setQuality(nextTier);
         this.characters?.setQualityTier(nextTier);
         this.statsOverlay?.selectTier(this.adaptiveQuality?.getMode() ?? nextTier);
         this.renderLumenSubtitles();
       }, undefined, (scale) => this.world.setResolutionScale(scale));
+      this.adaptiveQuality.setCeiling(tierCeiling(profile));
       this.activeTier = this.adaptiveQuality.getCurrentTier();
       console.info(formatDeviceProfileOneLine(profile, this.activeTier));
 
@@ -613,7 +681,7 @@ export class NeuroArenaGame {
       requestAnimationFrame(waitForGround);
     });
     // Load optional screens and retain the existing diagnostics namespace in idle slices.
-    const prefetch = [loadWorkbench, loadObservatoryModal, loadCodexModal, loadOracleModal, loadLoomModal, loadLabModal, loadForgeModal,
+    const prefetch = [loadWorkbench, loadObservatoryModal, loadCodexModal, loadOracleModal, loadLoomModal, loadLabModal, loadForgeModal, loadRefineryModal,
       () => (window as any).__loadMLCore()];
     const schedulePrefetch = () => {
       const load = prefetch.shift();
@@ -672,6 +740,7 @@ export class NeuroArenaGame {
       new WorldTerminal('forge', 'the Forge', 'Build and train models', new THREE.Vector3(0, 0, 0), 0xa78bfa),
       new WorldTerminal('vault', 'the Vault', 'Read and sort your pages', new THREE.Vector3(-14, 0, 12), 0x22d3ee),
       new WorldTerminal('anvil', 'the Tokenizer Forge', 'Melt pages into pieces', new THREE.Vector3(16, 0, -4), 0xff8a3c),
+      new WorldTerminal('refinery', 'the Refinery', 'Filter noise, copies and poison', new THREE.Vector3(REFINERY_SITE.x, 0, REFINERY_SITE.z), 0x7ee0c0),
       new WorldTerminal('reactor', 'the Attention Reactor', 'Practise wiring attention', new THREE.Vector3(REACTOR_SITE.x, 0, REACTOR_SITE.z), 0xb58cff)
     );
     for (const terminal of this.terminals) this.world.scene.add(terminal.group);
@@ -687,7 +756,7 @@ export class NeuroArenaGame {
   private isPanelOpen(): boolean {
     return (
       this.capabilityModal.isOpen || this.isVaultOpen || this.isCodexOpen || this.isObservatoryOpen || this.isOracleOpen ||
-      this.isLoomOpen || this.isLabOpen || this.isForgeOpen || this.isXrayOpen || this.isWorkbenchOpen || this.isBenchmarkOpen || this.isCharacterDevOpen || this.hud.isHelpOpen
+      this.isLoomOpen || this.isLabOpen || this.isForgeOpen || this.isRefineryOpen || this.chatWith !== null || this.isLiveDuelOpen || this.isRankingsOpen || this.isXrayOpen || this.isWorkbenchOpen || this.isBenchmarkOpen || this.isCharacterDevOpen || this.hud.isHelpOpen
     );
   }
 
@@ -698,6 +767,7 @@ export class NeuroArenaGame {
 
   private setupKeybindings(): void {
     window.addEventListener('blur', () => this.releaseMovementKeys());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) void this.saveOnlineQuietly(); });
     window.addEventListener('keydown', (e) => {
       if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
 
@@ -717,6 +787,9 @@ export class NeuroArenaGame {
         [KEYMAP.observatory.code]: () => (this.isObservatoryOpen ? this.closeObservatory() : this.openObservatory()),
         [KEYMAP.loom.code]: () => this.toggleLoom(),
         [KEYMAP.lab.code]: () => this.toggleLab(),
+        [KEYMAP.refinery.code]: () => this.toggleRefinery(),
+        [KEYMAP.rankings.code]: () => this.toggleRankings(),
+        [KEYMAP.chat.code]: () => (this.chatWith ? this.closeChat() : this.openChat(BIT)),
         [KEYMAP.xray.code]: () => (this.isXrayOpen ? this.closeXray() : this.openXray()),
         KeyH: () => {
           // Help lives inside the HUD, which is hidden behind panels and in the Camp.
@@ -847,7 +920,9 @@ export class NeuroArenaGame {
       const line = this.npcLine.get(npc.archetype) ?? 0;
       this.npcLine.set(npc.archetype, (line + 1) % npc.lines.length);
       this.audio.playTerminalInteract();
-      this.hud.say(npc.descriptor.name, npc.lines[line]);
+      // With a voice of their own they answer; without one they say what they always say.
+      if (this.companions.mind.wanted) this.openChat({ id: npc.archetype, name: npc.descriptor.name, opening: npc.lines[line], character: `You are ${npc.descriptor.name}, a wise figure in the game NeuroArena. You like to say: "${npc.lines[0]}"` });
+      else this.hud.say(npc.descriptor.name, npc.lines[line]);
       return;
     }
 
@@ -861,10 +936,19 @@ export class NeuroArenaGame {
         this.hud.say(hit.mine.name, 'Your Vault is full. Discard some pages at the Vault, then come back.');
       } else if (hit.broke) {
         this.audio.playCrystalStrike(true);
+        this.feel.nudge(0.3);
+        this.companions.did('mine');
+        this.pagesSinceTraining++;
+        const mined = this.vaultManager.getState().entries.at(-1);
+        if (mined) this.feel.collect({ x: this.player.position.x, y: this.player.position.y + 1, z: this.player.position.z }, mined.text, this.activeTokenizer);
         this.director.handleEvent(tutorialEvents.crystalMined());
         this.characters.companion.emit({ type: 'shard_harvested' });
         const { keptCount, tokens } = this.vaultManager.getState().stats;
         this.director.handleEvent(tutorialEvents.harvested(keptCount, tokens));
+        if (hit.faulty && !this.faultPointedOut) {
+          this.faultPointedOut = true;
+          this.hud.say(hit.mine.name, `Something is wrong with this one. Read it at the Refinery (${KEYMAP.refinery.keyLabel}) before a model learns it.`);
+        }
         if (hit.emptied) this.hud.say(hit.mine.name, 'This mine is empty. You have everything it had to give.');
       } else {
         this.audio.playCrystalStrike(false);
@@ -880,6 +964,7 @@ export class NeuroArenaGame {
       this.audio.playTerminalInteract();
       if (this.activeNearbyTerminal.type === 'forge') this.openWorkbench();
       else if (this.activeNearbyTerminal.type === 'anvil') this.toggleForge(true);
+      else if (this.activeNearbyTerminal.type === 'refinery') this.toggleRefinery(true);
       else if (this.activeNearbyTerminal.type === 'reactor') this.startFight(null);
       else this.toggleVault(true);
     }
@@ -1054,7 +1139,7 @@ export class NeuroArenaGame {
     this.director.handleEvent(tutorialEvents.trainingStarted());
 
     const modelNode = graph?.nodes?.find((n: any) => n.kind === 'model');
-    if (modelNode?.data?.preset === 'Pebble') this.director.handleEvent(tutorialEvents.sprintStarted());
+    if (modelNode?.data?.preset === 'Pebble' || modelNode?.data?.preset === 'Spark') this.director.handleEvent(tutorialEvents.sprintStarted());
     const nLayers = modelNode?.data?.nLayers ?? 3;
 
     if (this.campScene) {
@@ -1110,6 +1195,9 @@ export class NeuroArenaGame {
     this.latestSample = null;
     this.isTrainingCompleted = false;
 
+    this.feel.trainingStarted();
+    this.companions.did('train');
+    this.pagesSinceTraining = 0;
     let bestValSeen = Infinity;
     let firstLoss = 0;
     const runtimeTokenizerId: string = (runtime as any).tokenizerId || SHIPPED_TOKENIZER_ID;
@@ -1155,6 +1243,7 @@ export class NeuroArenaGame {
     this.campUnsubscribe = runtime.subscribe({
       onStep: (stats) => {
         this.latestStepStats = stats;
+        this.feel.trainingStep(stats, 2048);
         this.campScene?.onTrainingStep(stats);
         if (firstLoss === 0) firstLoss = stats.trainLoss;
         if (stats.trainLoss > 0 && stats.trainLoss < firstLoss - 0.4) this.director.handleEvent(tutorialEvents.lossImproved(stats.step));
@@ -1182,7 +1271,9 @@ export class NeuroArenaGame {
         this.campScene?.onDiagnosticsFindings(findings);
       },
       onStateChange: (state, error) => {
+        if (state === 'paused') this.feel.trainingPaused();
         if (state === 'error') {
+          this.feel.trainingEnded(true);
           this.setFocusTraining(false);
           this.trainingPausedForFrames = false;
           this.updateTrainingControls();
@@ -1194,6 +1285,10 @@ export class NeuroArenaGame {
         }
         if (state === 'completed') {
           this.isTrainingCompleted = true;
+          this.feel.trainingEnded(false);
+          const trained = runtime.playerModel;
+          if (trained) this.companions.mind.remember(`The player trained the model ${trained.name} on ${trained.pages} pages. Its loss on unseen plays was ${trained.bestValLoss.toFixed(2)}.`);
+          if (trained?.bigramLoss && trained.bestValLoss < trained.bigramLoss) this.feel.passed('Beats counting!');
           this.setFocusTraining(false);
           this.trainingPausedForFrames = false;
           this.updateTrainingControls();
@@ -1203,6 +1298,7 @@ export class NeuroArenaGame {
           this.characters.companion.emit({ type: 'checkpoint_saved' });
           this.director.handleEvent(tutorialEvents.modelTrained(bestValSeen, liveBigramLoss, runtime.playerModel?.trainTokens ?? 0));
           void this.hearFirstWords();
+          setTimeout(() => void this.saveOnlineQuietly(), 5000); // once the model is stored
         }
       }
     });
@@ -1226,6 +1322,8 @@ export class NeuroArenaGame {
 
     this.isCampActive = false;
     this.shardHudContainer.hidden = false;
+    // Walking out with a finished model: one ring of light runs out over the world.
+    if (this.isTrainingCompleted) setTimeout(() => this.world.pulseGrid(), 900);
     if (this.campScene) {
       this.campScene.audio.stop();
     }
@@ -1264,7 +1362,10 @@ export class NeuroArenaGame {
         valLoss: this.latestStepStats?.valLoss,
         etaSeconds: this.latestStepStats?.etaSeconds,
         tokensPerSec: this.latestStepStats?.tokensPerSec,
-        onOverheat: (on: boolean) => this.activeRuntime?.setOverheated(on),
+        onOverheat: (on: boolean) => {
+          this.activeRuntime?.setOverheated(on);
+          this.feel.rig(on);
+        },
         onRigSound: (kind: 'spark' | 'vent' | 'overheat' | 'cooled') => {
           if (kind === 'spark' || kind === 'vent') this.director.handleEvent(tutorialEvents.rigTended());
           if (kind === 'spark') this.audio.playCrystalStrike(false);
@@ -1272,9 +1373,12 @@ export class NeuroArenaGame {
           else if (kind === 'overheat') this.audio.playErrorHum();
           else this.audio.playCodexDiscovery();
         },
+        mascot: React.createElement(LiveMascot, { store: this.feel.mascot, size: 110, bubble: 'right' }),
+        landscape: React.createElement(LandscapeLive, { points: this.feel.losses, maxSteps: this.latestStepStats?.maxSteps ?? 1, done: this.isTrainingCompleted }),
         finalSample: this.latestSample || undefined,
         findings: this.campScene.mentorsNotes?.getFindings() || [],
         isCompleted: this.isTrainingCompleted,
+        notice: this.activeRuntime?.fallbackReason ? 'Training moved to the processor: the graphics card could not be used, so a small model is training with WebAssembly instead.' : undefined,
         result: this.isTrainingCompleted && mine ? {
           name: mine.name, params: mine.params, pages: mine.pages, tokens: mine.trainTokens, bestValLoss: mine.bestValLoss,
           bestStep: mine.bestStep, steps: mine.steps, bigramLoss: mine.bigramLoss, finalValLoss: this.latestStepStats?.valLoss ?? mine.bestValLoss
@@ -1312,6 +1416,7 @@ export class NeuroArenaGame {
         onClose: () => this.toggleDebugPanel(false),
         onQualityChange: (tier: QualityTier) => {
           this.world.setQualityTier(tier);
+          this.feel?.setQuality(tier);
           this.characters?.setQualityTier(tier);
           this.statsOverlay.selectTier(tier);
         },
@@ -1345,6 +1450,10 @@ export class NeuroArenaGame {
     }
     if (this.isLabOpen) this.toggleLab(false);
     if (this.isForgeOpen) this.toggleForge(false);
+    if (this.isRefineryOpen) this.toggleRefinery(false);
+    if (this.isRankingsOpen) this.toggleRankings(false);
+    if (this.chatWith) this.closeChat();
+    if (this.isLiveDuelOpen) this.toggleLiveDuel(false);
     if (this.isXrayOpen) this.closeXray();
   }
 
@@ -1356,6 +1465,7 @@ export class NeuroArenaGame {
     }
     if (qualityTier) {
       this.world.setQualityTier(qualityTier);
+      this.feel?.setQuality(qualityTier);
       this.characters?.setQualityTier(qualityTier);
     }
     this.closeAllModals();
@@ -1476,8 +1586,8 @@ export class NeuroArenaGame {
     return this.playerModels.filter((m) => !m.imported);
   }
 
-  private saveModelFile(id: string): void {
-    const model = this.playerModels.find((m) => m.id === id);
+  private async saveModelFile(id: string): Promise<void> {
+    const model = this.playerModels.find((m) => m.id === id) ?? await this.companions.speaker(id);
     if (!model) return;
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([encodePlayerModel(model) as Uint8Array<ArrayBuffer>]));
@@ -1505,8 +1615,8 @@ export class NeuroArenaGame {
     return text;
   }
 
-  private getSpeakingGenerator(modelId = this.oracleModelId): Promise<TextGenerator> {
-    const mine = this.playerModels.find((m) => m.id === modelId);
+  private async getSpeakingGenerator(modelId = this.oracleModelId): Promise<TextGenerator> {
+    const mine = this.playerModels.find((m) => m.id === modelId) ?? (modelId ? await this.companions.speaker(modelId) : null);
     if (!mine) return this.getElderGenerator();
     let generator = this.playerGenerators.get(mine.id);
     if (!generator) {
@@ -1539,6 +1649,15 @@ export class NeuroArenaGame {
     return this.speechGpu;
   }
 
+  /** What the Oracle's beams are computed from: the weights of the model that speaks. */
+  private elderSource: AttentionSource | null = null;
+  private loadAttentionSource = async (id: string): Promise<AttentionSource | null> => {
+    const mine = this.playerModels.find((m) => m.id === id) ?? await this.companions.speaker(id);
+    if (mine) return { config: mine.config, weights: mine.weights, tokenizer: ByteBPE.fromJSON(mine.tokenizerJson) };
+    await this.getElderGenerator();
+    return this.elderSource;
+  };
+
   /** The shipped Elder: full size on WebGPU, the 287 KB Elder Pebble on the CPU. */
   private async getElderGenerator(): Promise<TextGenerator> {
     if (this.elder) return this.elder;
@@ -1549,9 +1668,11 @@ export class NeuroArenaGame {
     if (this.isCompatibilityMode()) {
       const { manifest, weights } = await ml.loadElderPebbleCheckpoint();
       this.elder = new ml.CpuOracleGenerator(manifest.config, weights, tokenizer);
+      this.elderSource = { config: manifest.config, weights, tokenizer };
     } else {
       const [context, { manifest, weights }] = await Promise.all([this.getSpeechGpu(), ml.loadElderCheckpoint('/assets/elder_preset_s.bin')]);
       this.elder = new ml.GpuKvModel(context, manifest.config, weights, tokenizer);
+      this.elderSource = { config: manifest.config, weights, tokenizer };
     }
     return this.elder;
   }
@@ -1583,12 +1704,13 @@ export class NeuroArenaGame {
   }
 
   private renderOracle(): void {
-    const speakingElder = !this.playerModels.some((m) => m.id === this.oracleModelId);
+    const speakingElder = !this.playerModels.some((m) => m.id === this.oracleModelId) && !this.companions.adapters.some((a) => a.id === this.oracleModelId);
     this.oracleRoot.render(
       React.createElement(OracleModal, {
         isOpen: this.isOracleOpen,
         models: [
           ...this.playerModels.map((m) => ({ id: m.id, name: m.imported ? `${m.name} (friend)` : m.name, detail: this.describeModel(m), mine: true })),
+          ...this.companions.adapters.map((a) => ({ id: a.id, name: a.name, detail: `The Elder with an adapter from ${a.pages} pages: loss on such pages ${a.before.toFixed(2)} → ${a.after.toFixed(2)}`, mine: true })),
           { id: ELDER_ID, name: 'The Elder', detail: this.isCompatibilityMode() ? '270k weights, made by the game (287 KB download)' : '941k weights, trained on 40 plays, made by the game', mine: false }
         ],
         activeModelId: speakingElder ? ELDER_ID : this.oracleModelId,
@@ -1599,9 +1721,10 @@ export class NeuroArenaGame {
         onRenameModel: (id: string, name: string) => {
           const model = this.playerModels.find((m) => m.id === id);
           if (model) this.renameModel(model, name);
+          else void this.companions.rename(id, name);
         },
         onExportModel: (id: string) => {
-          this.saveModelFile(id);
+          void this.saveModelFile(id);
         },
         onImportModel: async (file: File) => {
           this.oracleModelId = await this.loadModelFile(file);
@@ -1609,16 +1732,31 @@ export class NeuroArenaGame {
         },
         onDeleteModel: (id: string) => {
           this.forgetGenerator(id);
+          if (this.companions.adapters.some((a) => a.id === id)) return this.forgetLesson(id);
           void deletePlayerModel(id).catch((err) => console.warn('Could not delete the model:', err));
           this.adoptModels(this.playerModels.filter((m) => m.id !== id), this.oracleModelId === id);
         },
         onClose: () => this.toggleOracle(false),
         onOpenCodex: (entryId?: string) => this.toggleCodex(true, entryId as CodexConceptId),
-        onPrompted: () => this.director.handleEvent(tutorialEvents.modelPrompted()),
+        onPrompted: () => {
+          this.companions.did('talk');
+          this.director.handleEvent(tutorialEvents.modelPrompted());
+        },
         onForkBranch: () => {
           this.audio.playOracleBranchFork();
           this.director.getTelemetry().recordOracleBranchFork();
         },
+        teach: this.isOracleOpen ? React.createElement(TeachPanel, {
+          pages: this.vaultManager.getState().stats.keptCount,
+          adapters: this.companions.adapters,
+          onTeach: (report, signal) => this.companions.teach(report, signal),
+          onSpeak: (id: string) => {
+            this.oracleModelId = id;
+            this.renderOracle();
+          },
+          onDelete: (id: string) => this.forgetLesson(id)
+        }) : undefined,
+        loadAttentionSource: this.loadAttentionSource,
         onGenerateLive: async (promptText, options, onToken, signal) => {
           const model = await this.getSpeakingGenerator();
           for await (const tokenStep of model.generate(promptText, { ...options, signal })) {
@@ -1688,16 +1826,37 @@ export class NeuroArenaGame {
       this.hauntedBy = null;
       return;
     }
-    const plays = this.shippedBpe.decode(this.shippedValTokens.subarray(40_000, 40_400));
-    try {
-      this.hauntings = measureHauntings(model, plays, this.mines.progress.banished);
+    if (this.hauntedBy !== model.id) this.hauntings = []; // the last model's ghosts are not this one's
+    void this.examBits(model).then((bits) => {
+      if (this.ownModels[0]?.id !== model.id) return; // a newer model took over meanwhile
+      this.hauntings = hauntingsFrom(bits, model.id, this.mines.progress.banished);
       this.hauntedBy = model.id;
       if (!this.hauntings.some((h) => h.haunted)) this.director.handleEvent(tutorialEvents.minesClear());
-    } catch (err) {
+    }).catch((err) => {
       console.warn('Could not measure the model for ghosts:', err);
       this.hauntings = [];
+    }).finally(() => this.strikeCosts.clear());
+  }
+
+  /** Held-out text that no page of the world contains. */
+  private unseenPlays(): string {
+    return this.shippedBpe!.decode(this.shippedValTokens!.subarray(...UNSEEN_PLAYS));
+  }
+
+  private exams = new Map<string, Promise<ExamBits>>();
+
+  /** Each model is measured once, in a worker. */
+  private examBits(model: PlayerModel): Promise<ExamBits> {
+    let exam = this.exams.get(model.id);
+    if (!exam) {
+      exam = this.shippedAssetsReady.then(() => {
+        if (!this.shippedBpe || !this.shippedValTokens) throw new Error('The test text could not be loaded.');
+        return examine(model, this.unseenPlays());
+      });
+      exam.catch(() => this.exams.delete(model.id)); // try again next time
+      this.exams.set(model.id, exam);
     }
-    this.strikeCosts.clear();
+    return exam;
   }
 
   private hauntingOf(id: MineId): Haunting | undefined {
@@ -1716,6 +1875,7 @@ export class NeuroArenaGame {
     const at = mine ? mine.arena : REACTOR_SITE;
     const puzzles = drawPuzzles(3, mine?.id ?? null);
     this.fight = { mine, modelId: this.hauntedBy, puzzles };
+    this.companions.did('fight');
     this.arena.begin(puzzles, at.x, at.z, (x, z) => getTerrainHeight(x, z));
     this.audio.playOracleCommune();
     this.hud.say(mine ? 'Hallucination ghost' : 'Attention Reactor',
@@ -1770,6 +1930,7 @@ export class NeuroArenaGame {
       this.director.handleEvent(tutorialEvents.ghostBanished());
       saveMinesProgress(p);
       this.refreshHauntings();
+      this.companions.mind.remember(`The player banished the hallucination ghost of ${fight.mine.name}.`);
       this.hud.say('Banished', `+${INGOTS.ghost} ingots. The ghost leaves this model alone, but it will haunt any new model that still finds ${fight.mine.what.toLowerCase()} this hard. Mine crystals here and train again to keep it away for good.`);
     } else {
       p.ingots += INGOTS.practice;
@@ -1849,6 +2010,7 @@ export class NeuroArenaGame {
       return;
     }
     if (this.gateLocks.includes(lockIndex)) return;
+    this.feel.passed(`Lock ${lockIndex + 1} open!`);
     const { saveOpenLocks } = await import('@na/ui/xray/gateCore.js');
     this.gateLocks = [...this.gateLocks, lockIndex];
     saveOpenLocks(this.gateLocks);
@@ -1908,6 +2070,7 @@ export class NeuroArenaGame {
         packSpeed,
         onForged: () => {
           this.audio.playForgeMelt();
+          this.companions.did('forge');
           this.director.handleEvent(tutorialEvents.tokenizerForged());
         },
         onUpgrade: () => {
@@ -1926,6 +2089,212 @@ export class NeuroArenaGame {
         }
       })
     );
+  }
+
+  public toggleRefinery(open = !this.isRefineryOpen): void {
+    if (open !== this.isRefineryOpen) {
+      if (open) {
+        this.closeAllModals();
+        this.audio.playUIOpen();
+      } else this.audio.playUIClose();
+    }
+    this.isRefineryOpen = open;
+    this.renderRefinery();
+  }
+
+  private renderRefinery(): void {
+    if (!this.refineryRoot) {
+      if (!this.isRefineryOpen) return;
+      const container = document.createElement('div');
+      container.id = 'app-refinery-container';
+      this.uiContainer.appendChild(container);
+      this.refineryRoot = ReactDOM.createRoot(container);
+    }
+    const { entries } = this.vaultManager.getState();
+    const assay = this.isRefineryOpen ? assayCrystals(entries) : [];
+    this.refineryRoot.render(
+      React.createElement(RefineryModal, {
+        isOpen: this.isRefineryOpen,
+        onClose: () => this.toggleRefinery(false),
+        pipeline: this.pipeline,
+        onChange: (pipeline) => {
+          this.pipeline = pipeline;
+          savePipeline(pipeline);
+          this.renderRefinery();
+        },
+        items: this.isRefineryOpen ? this.vaultManager.refineryItems(this.pipeline.scope) : [],
+        assay,
+        canUndo: entries.some((e) => e.rawText !== undefined || e.refinedBy),
+        onRun: (outcomes) => {
+          this.vaultManager.applyRefinery(outcomes, (id) => this.pipeline.filters.find((f) => f.id === id)?.name ?? 'the Deduplicator');
+          const fixed = assayCrystals(this.vaultManager.getState().entries).filter((c) => c.fault && c.result === 'sound');
+          const earned = this.vaultManager.claimPurified(fixed.map((c) => c.id));
+          if (earned > 0) {
+            this.mines.progress.purified += earned;
+            this.mines.progress.ingots += earned * INGOTS.purified;
+            saveMinesProgress(this.mines.progress);
+            this.audio.playCodexDiscovery();
+          } else this.audio.playUITick();
+          this.companions.did('refine');
+          if (earned > 0) this.companions.mind.remember(`The player cleaned ${earned} faulty crystals at the Refinery.`);
+          this.director.handleEvent(tutorialEvents.refineryRun());
+          this.renderRefinery();
+          return earned * INGOTS.purified;
+        },
+        onUndo: () => {
+          this.vaultManager.undoRefinery();
+          this.renderRefinery();
+        }
+      })
+    );
+  }
+
+  // ------------------------------------------------------------ Companions and other players
+
+  public companions!: Companions;
+  public readonly live = new LiveClient();
+  private otherPlayers!: OtherPlayers;
+  private pagesSinceTraining = 0;
+  private chatWith: Persona | null = null;
+  private chatRoot: ReactDOM.Root | null = null;
+  private isLiveDuelOpen = false;
+  private liveDuelRoot: ReactDOM.Root | null = null;
+
+  private playerState() {
+    const { entries, stats } = this.vaultManager.getState();
+    return {
+      pages: stats.keptCount, capacity: stats.maxCapacity, dirty: assayCrystals(entries).filter((c) => c.result === 'dirty').length, models: this.ownModels.length, newPages: this.pagesSinceTraining,
+      ingots: this.mines.progress.ingots, stamina: this.mines.stamina / MAX_STAMINA, haunted: this.hauntings.filter((h) => h.haunted).length, minutes: performance.now() / 60_000
+    };
+  }
+
+  private situation(): string {
+    const s = this.playerState();
+    const [newest] = this.ownModels;
+    return `The player has ${s.pages} pages${s.dirty > 0 ? `, ${s.dirty} of them faulty crystals` : ''} and ${s.models === 0 ? 'has not trained a model yet' : `${s.models} trained model${s.models > 1 ? 's' : ''}. The newest, ${newest.name}, has a loss of ${newest.bestValLoss.toFixed(2)}`}.`;
+  }
+
+  /** The Elder's plain weights. Asking for the one that speaks here also warms it up. */
+  private async elderWeights(base?: LoraBase): Promise<ElderWeights> {
+    const here: LoraBase = this.isCompatibilityMode() ? 'elder-pebble' : 'elder-s';
+    if (!base || base === here) {
+      await this.getElderGenerator();
+      return { base: here, ...this.elderSource! };
+    }
+    await this.shippedAssetsReady;
+    const { manifest, weights } = base === 'elder-s' ? await loadElderCheckpoint('/assets/elder_preset_s.bin') : await loadElderPebbleCheckpoint();
+    return { base, config: manifest.config, weights, tokenizer: this.shippedBpe! };
+  }
+
+  private forgetLesson(id: string): void {
+    if (this.oracleModelId === id) this.oracleModelId = this.playerModels[0]?.id ?? ELDER_ID;
+    this.forgetGenerator(id);
+    void this.companions.forgetLesson(id).catch((err) => console.warn('Could not delete the lesson:', err));
+    this.renderOracle();
+  }
+
+  private mountPanel(id: string): ReactDOM.Root {
+    const container = document.createElement('div');
+    container.id = `app-${id}-container`;
+    this.uiContainer.appendChild(container);
+    return ReactDOM.createRoot(container);
+  }
+
+  public openChat(persona: Persona): void {
+    this.closeAllModals();
+    this.audio.playUIOpen();
+    this.chatWith = persona;
+    this.chatRoot ??= this.mountPanel('chat');
+    this.chatRoot.render(React.createElement(ChatPanel, {
+      key: persona.id, mind: this.companions.mind, persona, situation: () => this.situation(), habits: () => this.companions.habits, onClose: this.closeChat,
+      portrait: React.createElement(LiveMascot, { store: this.feel.mascot, size: 130, quiet: true })
+    }));
+  }
+  private closeChat = (): void => {
+    this.chatWith = null;
+    this.audio.playUIClose();
+    this.chatRoot?.render(null);
+  };
+
+  public toggleLiveDuel(open: boolean): void {
+    if (open) this.closeAllModals();
+    this.isLiveDuelOpen = open;
+    this.liveDuelRoot ??= this.mountPanel('live-duel');
+    this.liveDuelRoot.render(open ? React.createElement(LiveDuel, {
+      live: this.live, onClose: this.closeLiveDuel,
+      loadKit: async () => {
+        await this.shippedAssetsReady;
+        const { model, name } = await this.loadLabModel();
+        return { bpe: this.shippedBpe!, unseen: this.shippedValTokens!, model, modelName: name };
+      },
+      makeRounds: (kit) => {
+        const rng = new Xoshiro128StarStar(Date.now() >>> 0);
+        const rounds: Array<{ at: number; options: number[] }> = [];
+        for (let tries = 0; rounds.length < 8 && tries < 80; tries++) {
+          const r = makeGuessRound(kit.model, kit.bpe, kit.unseen, rng);
+          if (r) rounds.push({ at: r.at, options: r.options.map((o) => o.id) });
+        }
+        return rounds;
+      }
+    }) : null);
+  }
+  private closeLiveDuel = (): void => this.toggleLiveDuel(false);
+
+  public toggleRankings(open = !this.isRankingsOpen): void {
+    if (open && !ONLINE_URL) {
+      this.hud.say('Rankings', 'This copy of the game has no online service. To compare models with a friend, send your model file or a challenge from the Lab.');
+      return;
+    }
+    if (open !== this.isRankingsOpen) {
+      if (open) {
+        this.closeAllModals();
+        this.audio.playUIOpen();
+      } else this.audio.playUIClose();
+    }
+    this.isRankingsOpen = open;
+    if (!this.rankingsRoot) {
+      if (!open) return;
+      const container = document.createElement('div');
+      container.id = 'app-rankings-container';
+      this.uiContainer.appendChild(container);
+      this.rankingsRoot = ReactDOM.createRoot(container);
+    }
+    this.rankingsRoot.render(open ? React.createElement(RankingsModal, {
+      onClose: this.closeRankings,
+      models: this.ownModels,
+      measure: (id: string) => this.examBits(this.ownModels.find((m) => m.id === id)!),
+      scores: { purified: this.mines.progress.purified, ghosts: this.mines.progress.ghosts },
+      shared: React.createElement(SharedWorld, { live: this.live, onDuel: () => this.toggleLiveDuel(true) }),
+      onLoaded: () => window.location.reload() // the world in memory still holds the old pages
+    }) : null);
+  }
+
+  private closeRankings = (): void => this.toggleRankings(false);
+
+  /** Every reaction the player sees or hears: token blocks, popups, shake, robot, hum. */
+  public feel!: GameFeel;
+  private readonly robotContainer = document.createElement('div');
+  private autosaving = false;
+  /** The revision this browser held when another computer's save turned up. Saving resumes once the player has chosen. */
+  private conflictAt: number | null = null;
+  private lastAutosave = 0;
+
+  /** Keeps the online save current for players with an account: after a training run, and when they look away. */
+  private async saveOnlineQuietly(): Promise<void> {
+    const account = loadAccount();
+    if (!ONLINE_URL || !account || this.autosaving || account.revision === this.conflictAt || performance.now() - this.lastAutosave < 60_000) return;
+    this.autosaving = true;
+    try {
+      await saveOnline();
+      this.lastAutosave = performance.now();
+      this.conflictAt = null;
+    } catch (err) {
+      if (err instanceof OnlineError && err.status === 409) {
+        this.conflictAt = account.revision;
+        this.hud.say('Online save', `Your online save comes from another computer, so this one no longer replaces it. Choose which to keep under Rankings (${KEYMAP.rankings.keyLabel}).`);
+      } else console.warn('The online save has to wait:', err);
+    }
+    this.autosaving = false;
   }
 
   private setArtStyle(id: ArtStyleId): void {
@@ -1981,6 +2350,11 @@ export class NeuroArenaGame {
         tokenizer: this.shippedBpe,
         unseen: this.shippedValTokens,
         loadModel: this.loadLabModel,
+        landscapeStation: this.isLabOpen ? React.createElement(React.Fragment, null,
+          React.createElement(LandscapeLab, { onSolved: () => this.feel.passed('Deepest valley!') }),
+          React.createElement('h4', null, 'The valley your own model found'),
+          React.createElement(MyLandscape, { model: this.ownModels[0] ?? null, unseenTokens: () => ByteBPE.fromJSON(this.ownModels[0].tokenizerJson).encode(this.unseenPlays()) })
+        ) : undefined,
         worldPages: this.shardWorld.worldState.shards,
         models: this.playerModels,
         battle: {
@@ -1993,6 +2367,7 @@ export class NeuroArenaGame {
           onSaveModel: (id: string) => this.saveModelFile(id)
         },
         onStationDone: (_id, all) => {
+          this.companions.did('learn');
           if (all) this.audio.playTrainingSuccess();
           else this.audio.playCodexDiscovery();
           this.characters.companion.emit({ type: 'checkpoint_saved' });
@@ -2105,6 +2480,7 @@ export class NeuroArenaGame {
             } else if (mode !== 'auto') {
               this.activeTier = mode;
               this.world.setQualityTier(mode);
+              this.feel?.setQuality(mode);
               this.characters?.setQualityTier(mode);
             }
             this.activeRuntime?.setDeviceContext(this.activeTier, this.deviceProfile?.batterySaverHint ?? false);
@@ -2193,17 +2569,17 @@ export class NeuroArenaGame {
 
     this.regionBannerEl.innerHTML = `
       <div style="
-        background: var(--na-surface, rgba(14, 17, 22, 0.88));
+        background: var(--na-surface, rgba(7, 10, 15, 0.88));
         backdrop-filter: blur(14px);
-        border: 1px solid var(--na-line-strong, #3A4657);
+        border: 1px solid var(--na-line-strong, #36414F);
         border-radius: var(--na-radius-md, 8px);
         padding: 8px 24px;
         box-shadow: 0 12px 32px var(--na-overlay, rgba(0, 0, 0, 0.6));
       ">
-        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--na-accent-cool, #4FB3A9); font-family: var(--na-font-mono, monospace);">
+        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--na-accent-cool, #A78BFA); font-family: var(--na-font-mono, monospace);">
           ${kicker}
         </div>
-        <div style="font-family: var(--na-font-display, serif); font-size: 19px; font-weight: 600; color: var(--na-text, #E8E4DA); margin-top: 2px;">
+        <div style="font-family: var(--na-font-display, serif); font-size: 19px; font-weight: 600; color: var(--na-text, #E6EDF3); margin-top: 2px;">
           ${regionName}
         </div>
       </div>
@@ -2279,6 +2655,7 @@ export class NeuroArenaGame {
         const [near] = [...MINES].sort((a, b) => (a.x - x) ** 2 + (a.z - z) ** 2 - ((b.x - x) ** 2 + (b.z - z) ** 2));
         return near;
       }
+      case 'refinery': return REFINERY_SITE;
       case 'forge': return { x: 16, z: -4 };
       case 'reactor': return REACTOR_SITE;
       case 'ghost': return MINES.find((m) => this.hauntingOf(m.id))?.arena ?? null;
@@ -2292,6 +2669,7 @@ export class NeuroArenaGame {
     this.focusTraining = enabled;
     this.trainingSlowSec = 0;
     this.world.setQualityTier(enabled ? 'ultra-low' : this.activeTier);
+    this.feel?.setQuality(enabled ? 'ultra-low' : this.activeTier);
     this.characters?.setQualityTier(enabled ? 'ultra-low' : this.activeTier);
     if (enabled) this.campScene?.setFpsTarget('30');
     this.activeRuntime?.setRenderDutyCycle(0);
@@ -2303,7 +2681,7 @@ export class NeuroArenaGame {
     if (!this.trainingControls) {
       const controls = document.createElement('div');
       controls.className = 'na-hud-panel';
-      controls.style.cssText = 'position:fixed;left:16px;top:112px;z-index:160;padding:8px;pointer-events:auto;display:none';
+      controls.style.cssText = 'position:fixed;left:112px;top:92px;z-index:160;padding:8px;pointer-events:auto;display:none';
       const focus = document.createElement('button');
       focus.className = 'na-chip';
       focus.addEventListener('click', () => this.setFocusTraining(!this.focusTraining));
@@ -2363,6 +2741,7 @@ export class NeuroArenaGame {
     const panelOpen = this.isPanelOpen() || this.isCampActive;
     if (panelOpen !== this.panelWasOpen) {
       this.panelWasOpen = panelOpen;
+      this.feel.quiet = this.robotContainer.hidden = panelOpen;
       const helpOnly = this.hud.isHelpOpen && !this.isCampActive;
       this.hud.setVisible(!panelOpen || helpOnly);
       this.shardHudContainer.classList.toggle('na-panel-open', panelOpen);
@@ -2375,8 +2754,11 @@ export class NeuroArenaGame {
       if (this.campScene.shouldRenderFrame(nowMs)) {
         this.campScene.update(dt);
         const post = this.world.environment.postProcessing;
-        if (post.isStyled) post.renderScene(this.campScene.scene, this.campScene.camera);
-        else this.world.renderer.render(this.campScene.scene, this.campScene.camera);
+        const { scene, camera } = this.campScene;
+        this.feel.shaken(camera, dt, () => {
+          if (post.isStyled) post.renderScene(scene, camera);
+          else this.world.renderer.render(scene, camera);
+        });
         this.renderedFrames++;
       }
       // Not tied to 3D frames: at 30 fps the two rarely coincide, and the overlay (step count, rig) froze.
@@ -2491,7 +2873,10 @@ export class NeuroArenaGame {
         this.director.handleEvent(tutorialEvents.mineVisited());
         const haunt = this.hauntingOf(here.id);
         if (haunt) this.hud.say(here.name, `A hallucination ghost haunts this mine: your model needs ${haunt.bits.toFixed(1)} bits per letter to read ${here.what.toLowerCase()}. Every strike costs more stamina until you face it at the mine's edge.`);
-        else if (this.mines.visit(here.id)) this.hud.say(here.name, `${here.what} grow here as crystals. Press E three times to break one, and its text goes to your Vault.`);
+        else if (this.mines.visit(here.id)) {
+          this.companions.mind.remember(`The player discovered ${here.name}.`);
+          this.hud.say(here.name, `${here.what} grow here as crystals. Press E three times to break one, and its text goes to your Vault.`);
+        }
       }
     }
 
@@ -2526,7 +2911,10 @@ export class NeuroArenaGame {
       }
     }
     this.world.update(dt, this.player.position);
-    this.world.render();
+    this.live.walk(this.player.position.x, this.player.position.z, this.player.group.rotation.y, this.player.controls.forward || this.player.controls.backward || this.player.controls.left || this.player.controls.right);
+    this.otherPlayers.update(dt, time);
+    this.feel.update(dt, this.player.position, this.player.group.rotation.y);
+    this.feel.shaken(this.world.camera, dt, () => this.world.render());
     this.renderedFrames++;
     this.adaptiveQuality?.recordMainThreadCost(performance.now() - frameStart);
 
