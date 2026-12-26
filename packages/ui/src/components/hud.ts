@@ -27,8 +27,8 @@ const HELP: Array<[keys: string, does: string]> = [
   ['W A S D', 'Walk'], ['Shift', 'Run'],
   ['Space', 'Jump'], ['Drag', 'Look around'],
   ['Wheel', 'Zoom'], ['N', 'Map'],
-  ...(['harvest', 'lens', 'sweep_net', 'vault', 'workbench', 'oracle', 'loom', 'observatory', 'codex', 'lab', 'art_style'] as const).map(
-    (id): [string, string] => [KEYMAP[id].keyLabel, { harvest: 'Collect, talk, use', lens: 'Lens', sweep_net: 'Sweep Net', vault: 'Vault', workbench: 'Workbench', oracle: 'Oracle', loom: 'Loom', observatory: 'Observatory', codex: 'Codex', lab: 'Lab', art_style: 'Next art style' }[id]]
+  ...(['harvest', 'lens', 'sweep_net', 'vault', 'workbench', 'oracle', 'loom', 'observatory', 'codex', 'lab', 'xray', 'art_style'] as const).map(
+    (id): [string, string] => [KEYMAP[id].keyLabel, { harvest: 'Collect, talk, use', lens: 'Lens', sweep_net: 'Sweep Net', vault: 'Vault', workbench: 'Workbench', oracle: 'Oracle', loom: 'Loom', observatory: 'Observatory', codex: 'Codex', lab: 'Lab', xray: 'X-Ray Goggles (at the Sentence Door)', art_style: 'Next art style' }[id]]
   ),
   ['M', 'Sound on or off'], ['Esc', 'Close or leave'], ['H', 'This list']
 ];

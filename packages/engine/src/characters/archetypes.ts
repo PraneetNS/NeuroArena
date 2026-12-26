@@ -119,6 +119,7 @@ export const NPC_ARCHETYPES: NpcPlacement[] = [
       'Billboard Flats is thick with adverts, and the Foreign Shore washes up novels that do not belong with plays.',
       'Press N for the map. Cleaner regions make better first models.',
       'Three mines grow text as crystals: verse in the Shakespearean Forest, Python in the Swamp, encyclopedia pages in the Wiki Ruins. A model learns whichever language you feed it.',
+      'South-east of the clearing is the Sentence Door. Only a model you trained can finish its lines; wear the X-Ray Goggles to watch it think.',
       'East of the clearing stands the Tokenizer Forge. Melt your pages there into pieces that fit the text you mine.'
     ]
   },

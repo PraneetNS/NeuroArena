@@ -7,6 +7,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Sprints, the GPU rig and X-Ray Goggles (December 2026)
+
+**Added**
+- **Sprint** in the Workbench: Pebble, a 137,000-weight, 3-layer transformer, trains in about 20 seconds (measured: 2,200 steps in 20 to 22 s on a laptop graphics card, 1,200 steps in 25 s on the processor).
+- **Keep your GPU rig cool** while any model trains. Work heats it in proportion to how fast training runs, so every computer plays the same; sparks in the vents add heat until clicked, and Space vents it. At 100 the rig throttles to a third of its speed, which really slows training and lets it cool.
+- **The Sentence Door** south-east of the clearing, with three locks. Your own model must rank the missing word among its five best guesses, then its two best, then first; **X-Ray Goggles** (`X`) show every attention head of every layer as it reads the line, one word at a time, then its five best guesses. A Sprint model opens the first lock; the last needs a well-trained one.
+
+**Fixed**
+- Choosing Pebble in the Workbench trained the 446,000-weight Scout instead.
+- The Camp panels (step count, samples, rig) only redrew when a 3D frame was due, so on slower settings they could freeze for many seconds.
+- The guide now has three steps for the Sprint, the rig and the Sentence Door.
+- The training speed shown was averaged over the whole run, so slowdowns hardly showed. It now covers the last three seconds, and the time left follows it.
+
 ### Guide and sounds for the new places (December 2026)
 
 **Added**

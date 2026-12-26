@@ -26,12 +26,15 @@ export type TutorialStepId =
   | 'mine_crystal'
   | 'forge_tokenizer'
   | 'reactor_practice'
-  | 'ghost_hunt';
+  | 'ghost_hunt'
+  | 'sprint_run'
+  | 'rig_cool'
+  | 'door_xray';
 
-export type TutorialSectionId = 'harvest' | 'cleaning' | 'workbench' | 'training' | 'evaluation' | 'loom' | 'mines';
+export type TutorialSectionId = 'harvest' | 'cleaning' | 'workbench' | 'training' | 'evaluation' | 'loom' | 'mines' | 'rig';
 
 /** Where Lumen points while a step is active; the game resolves it to a live world position. */
-export type TutorialTarget = 'nearest-page' | 'starter-cache' | 'oracle' | 'loom' | 'mine' | 'forge' | 'reactor' | 'ghost';
+export type TutorialTarget = 'nearest-page' | 'starter-cache' | 'oracle' | 'loom' | 'mine' | 'forge' | 'reactor' | 'ghost' | 'door';
 
 export type TutorialEventType =
   | 'player_moved'
@@ -57,7 +60,10 @@ export type TutorialEventType =
   | 'tokenizer_forged'
   | 'reactor_practiced'
   | 'ghost_banished'
-  | 'mines_clear';
+  | 'mines_clear'
+  | 'sprint_started'
+  | 'rig_tended'
+  | 'goggles_used';
 
 export interface TutorialEvent {
   type: TutorialEventType;

@@ -58,7 +58,7 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
   },
   camp_watch: {
     text: 'Rest by the fire. The number to watch is the loss: how surprised your model is by the next word.',
-    subtext: 'Lower means it is learning.',
+    subtext: 'Lower means it is learning. Keep your rig cool: click the sparks, press Space to vent.',
     hint: 'Give it a few seconds. The first drop comes quickly.'
   },
   model_ready: {
@@ -128,6 +128,21 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
     text: 'Where your model is badly surprised, a hallucination ghost haunts the mine. Face it and banish it.',
     subtext: 'If no mine is haunted, your model already reads all three well.',
     hint: 'Train a model, then follow my light to a haunted mine.'
+  },
+  sprint_run: {
+    text: 'A Sprint trains a small transformer in about twenty seconds: three layers, 137,000 weights.',
+    subtext: 'It is the same kind of model as the big ones, only smaller.',
+    hint: 'Open the Workbench with {KEY_WORKBENCH} and press Sprint.'
+  },
+  rig_cool: {
+    text: 'Training is hard work for your graphics card. Keep the rig cool, or it slows down to protect itself.',
+    subtext: 'Click the sparks in its vents, and press Space to vent it.',
+    hint: 'While a model trains, click a glowing spark in the rig panel.'
+  },
+  door_xray: {
+    text: 'The Sentence Door opens only for a model that can finish its lines. Put on the X-Ray Goggles and watch yours read.',
+    subtext: 'Every attention head lights up on the words it is looking at.',
+    hint: 'The door stands south-east of the clearing. Press {KEY_XRAY} there.'
   },
   finished: {
     text: 'The rest is yours to explore. More pages, cleaner pages, bigger models.',

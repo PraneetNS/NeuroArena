@@ -5,6 +5,7 @@
  *   pnpm build && pnpm test:e2e            WebGPU training
  *   pnpm test:e2e --cpu                    CPU/WASM training
  *   pnpm test:e2e --perf                   uncapped frame rate per quality tier, no gameplay
+ *   pnpm test:e2e --sprint                 times a Sprint and plays the rig-cooling game
  *   pnpm test:e2e --mines                  walks into each Data Mine and breaks crystals
  *   pnpm test:e2e --duel                   challenge links and model battles between two players
  *   add --lowend                           no WebGPU, processor slowed 4x
@@ -22,11 +23,12 @@ const cpu = process.argv.includes('--cpu');
 const perf = process.argv.includes('--perf');
 const duel = process.argv.includes('--duel');
 const mines = process.argv.includes('--mines');
+const sprint = process.argv.includes('--sprint');
 const lowend = process.argv.includes('--lowend');
 const igpu = process.argv.includes('--igpu');
 const software = process.argv.includes('--software');
-const PORT = (cpu ? 4174 : perf ? 4175 : duel ? 4176 : mines ? 4177 : 4173) + (lowend ? 10 : 0) + (igpu ? 20 : 0) + (software ? 40 : 0);
-const SHOTS = join('test-results', (cpu ? 'e2e-cpu' : perf ? 'perf' : duel ? 'duel' : mines ? 'mines' : 'e2e') + (lowend ? '-lowend' : '') + (igpu ? '-igpu' : '') + (software ? '-software' : ''));
+const PORT = (cpu ? 4174 : perf ? 4175 : duel ? 4176 : mines ? 4177 : sprint ? 4178 : 4173) + (lowend ? 10 : 0) + (igpu ? 20 : 0) + (software ? 40 : 0);
+const SHOTS = join('test-results', (cpu ? 'e2e-cpu' : perf ? 'perf' : duel ? 'duel' : mines ? 'mines' : sprint ? 'sprint' : 'e2e') + (lowend ? '-lowend' : '') + (igpu ? '-igpu' : '') + (software ? '-software' : ''));
 const CHROME = process.env.CHROME ?? [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -132,7 +134,7 @@ try {
     return data.length;
   };
   const keyInfo = (key) => ({
-    key, code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: key === 'Escape' ? 27 : key.toUpperCase().charCodeAt(0)
+    key, code: key === ' ' ? 'Space' : /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key, windowsVirtualKeyCode: key === 'Escape' ? 27 : key.toUpperCase().charCodeAt(0)
   });
   const down = (key) => send('Input.dispatchKeyEvent', { type: 'keyDown', ...keyInfo(key) });
   const up = (key) => send('Input.dispatchKeyEvent', { type: 'keyUp', ...keyInfo(key) });
@@ -207,7 +209,8 @@ try {
     await send('Page.addScriptToEvaluateOnNewDocument', { source: 'delete Navigator.prototype.gpu;' });
     await send('Emulation.setCPUThrottlingRate', { rate: 4 });
   }
-  await send('Page.navigate', { url: `http://localhost:${PORT}/${cpu ? '?trainer=cpu' : perf || duel || mines ? '?direct=1' : ''}` });
+  const query = [cpu && 'trainer=cpu', (perf || duel || mines || sprint) && 'direct=1'].filter(Boolean).join('&');
+  await send('Page.navigate', { url: `http://localhost:${PORT}/${query ? `?${query}` : ''}` });
 
   if (perf) {
     await until('window.__game?.renderedFrames > 200', 60, 'the world loads');
@@ -262,6 +265,77 @@ try {
       if (tier === 'auto') console.log(`automatic settled at ${await evaluate('__game.adaptiveQuality.getState().currentTier + ", " + __game.adaptiveQuality.getState().lastReason')}`);
       console.log(`${tier.padEnd(10)} fps ${range('fps').padEnd(9)} draw calls ${range('dc').padEnd(8)} triangles ${range('tris')}`);
     }
+  } else if (sprint) {
+    await until('window.__game?.controllable', 60, 'the world loads');
+    await evaluate(`__game.vaultManager.fillRandomShards(60, __game.shardWorld.worldState.shards.filter((s) => s.tag === 'clean'))`);
+    await press('b');
+    await until(`Boolean(document.querySelector('.na-graph-node'))`, 15, 'the Workbench opens');
+    await sleep(1500);
+    await click('button', '^Sprint');
+    const started = Date.now();
+    await until('__game.isCampActive', 40, 'the Sprint starts');
+    await until(`document.querySelector('[data-testid="rig"]') && __game.latestStepStats?.step > 0`, 30, 'the rig appears once training runs');
+    // Play the rig for a few seconds: clear every spark and vent when it gets hot.
+    await until(`document.querySelector('.na-rig-vent[data-spark="true"]')`, 15, 'a spark appears in the rig');
+    for (let i = 0; i < 7; i++) {
+      for (const at of await evaluate(`[...document.querySelectorAll('.na-rig-vent[data-spark="true"]')].map((b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })`)) {
+        for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
+      }
+      if ((await evaluate(`parseInt(document.querySelector('[data-testid="rig-temp"]').textContent)`)) > 75) await press(' ');
+      await sleep(400);
+    }
+    check('a player who tends the rig keeps it cool', !(await evaluate('__game.activeRuntime.isOverheated')));
+    await shot('rig');
+    // Then walk away from it, as a real player might, and see it overheat and slow down.
+    const fast = await evaluate('__game.latestStepStats.tokensPerSec');
+    await until('__game.activeRuntime.isOverheated || __game.isTrainingCompleted', 25, 'an untended rig overheats');
+    if (await evaluate('__game.activeRuntime.isOverheated')) {
+      await sleep(4000); // speed is measured over three seconds: let them all be overheated ones
+      await shot('rig-hot');
+      check('an overheated rig trains more slowly', (await evaluate('__game.latestStepStats.tokensPerSec')) < fast, `${fast} -> ${await evaluate('__game.latestStepStats.tokensPerSec')}`);
+    }
+    await until('__game.isTrainingCompleted', 120, 'the Sprint finishes');
+    check('the rig never leaves training slowed down', !(await evaluate('__game.activeRuntime.isOverheated')));
+    const counted = await evaluate(`['sprint_run', 'rig_cool'].filter((id) => __game.director.getState().progress.completedStepIds.includes(id))`);
+    check('the guide counts the Sprint and the rig', counted.length === 2, counted.join() || 'neither');
+    await sleep(1000);
+    await shot('rig-done');
+
+    // The Sentence Door: the new model reads a line while the goggles show its attention.
+    await press('Escape');
+    await sleep(800);
+    await evaluate(`(() => { const g = __game; g.player.position.set(18, g.world.terrain.getHeight(18, 22), 22); })()`);
+    await sleep(1500);
+    await walkTo(27, 27.5, 1.2);
+    check('the door asks for the goggles', await evaluate(`/X-Ray Goggles/.test(document.querySelector('.na-hud-prompt').textContent)`));
+    const tries = [];
+    for (let lock = 0; lock < 3; lock++) {
+      await press('x');
+      await until(`document.querySelector('[data-testid="xray"]')`, 15, 'the goggles go on');
+      if (lock === 0) {
+        await sleep(1000);
+        await shot('xray-reading');
+      }
+      await until(`document.querySelector('.na-xray-verdict')`, 20, 'the model finishes the line');
+      const opened = await evaluate(`document.querySelector('.na-xray-verdict').dataset.open === 'true'`);
+      tries.push(`${lock + 1}: ${opened ? 'open' : 'shut'} (${await evaluate(`[...document.querySelectorAll('.na-xray-verdict li b')].map((b) => b.textContent).join(' ')`)})`);
+      if (lock === 0) await shot('xray-verdict');
+      await press('Escape');
+      await sleep(400);
+      if (!opened) break;
+    }
+    console.log(`       door: ${tries.join('; ')}`);
+    check('a model trained in a Sprint opens the first lock', (await evaluate('__gate().open')).includes(0), tries[0]);
+    check('the guide counts the goggles', await evaluate(`__game.director.getState().progress.completedStepIds.includes('door_xray')`));
+    check('the goggles come off', await evaluate(`!document.querySelector('[data-testid="xray"]') && !__game.isPanelOpen()`));
+    await sleep(2500);
+    await shot('door');
+    const seconds = (Date.now() - started) / 1000;
+    const m = await evaluate(`(({ weights, tokenizerJson, ...m }) => m)(__game.playerModels[0])`);
+    console.log(`       Sprint: ${m.params} weights, ${m.config.nLayers} layers, ${m.steps} steps in ${seconds.toFixed(1)} s on ${m.backend}, loss ${m.bestValLoss.toFixed(3)}`);
+    check('a Sprint is a small real transformer', m.params >= 50_000 && m.params <= 200_000 && m.config.nLayers >= 2 && m.config.nLayers <= 4, m.params);
+    check('it learns', m.bestValLoss < Math.log(1024) - 1.2, m.bestValLoss.toFixed(3));
+    console.log(`       (this run included a deliberate overheat, which adds time)`);
   } else if (mines) {
     await until('window.__game?.controllable', 60, 'the world loads');
     const mineList = await evaluate(`__mines()`);

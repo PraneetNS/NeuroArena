@@ -60,6 +60,14 @@ When your model is badly surprised by a mine's kind of text, a hallucination gho
 
 ![Practising at the Attention Reactor, and a ghost speaking with the player's model](docs/screenshots/play/reactor.jpg)
 
+### Sprints, the GPU rig and X-Ray Goggles
+
+Press **Sprint** in the Workbench to train Pebble, a real 3-layer, 137,000-weight transformer, in about 20 seconds. While any model trains, keep your GPU rig cool: click the sparks in its vents and press Space to vent it. An overheated rig throttles to a third of its speed, so training really takes longer.
+
+At the **Sentence Door** south-east of the clearing, put on the **X-Ray Goggles** (`X`) and watch your own model read a line: every attention head of every layer lights up on the words it is looking at. If the missing word is among its best guesses, a lock opens; each lock asks for a better guess than the last.
+
+![An overheated rig during training, and the X-Ray Goggles opening a lock](docs/screenshots/play/rig-and-xray.jpg)
+
 ### Play with friends
 
 No accounts and no server: everything travels in a link or a file.
@@ -92,6 +100,7 @@ These are tiny models, about 450,000 weights, trained on what one person can pic
 | `F` | Sweep Net | `O` | Observatory |
 | `N` | Map | `J` | Codex |
 | `T` | Next art style | `K` | Lab |
+| `X` | X-Ray Goggles (at the Sentence Door) | `Space` | Vent the rig (while training) |
 | `M` | Sound | `H` | All controls |
 
 ## Run it
@@ -108,6 +117,7 @@ pnpm dev:game        # http://localhost:3000
 | `pnpm test` | Unit tests: terrain, light, tutorial, models, training, the Loom, the Lab, challenge links, the mines, the Forge, the Reactor (about 6 seconds) |
 | `pnpm build` | Type-checks and builds the production site into `apps/game/dist` |
 | `pnpm test:e2e` | Plays the production build from an empty profile to a trained model with real mouse and keyboard input (needs Chrome and a build; `--cpu` trains on the processor) |
+| `pnpm test:e2e --sprint` | Times a Sprint, plays the rig game (including an overheat) and tries the Sentence Door with the new model |
 | `pnpm test:e2e --mines` | Walks into each Data Mine, practises at the Reactor, forges a tokenizer, trains with it and banishes a ghost |
 | `pnpm test:e2e --duel` | Plays a challenge link and a model battle between two players |
 | `pnpm test:e2e --perf` | Measures uncapped frame rates for every quality level and draws every art style. Add `--igpu` (integrated graphics, Windows), `--lowend` (no WebGPU, processor slowed 4x) or `--software` (no graphics card) |

@@ -29,5 +29,10 @@ export const tutorialEvents = {
   reactorPracticed: (): TutorialEvent => ({ type: 'reactor_practiced' }),
   ghostBanished: (): TutorialEvent => ({ type: 'ghost_banished' }),
   /** The newest model reads every mine's text well enough that no ghost haunts it. */
-  minesClear: (): TutorialEvent => ({ type: 'mines_clear' })
+  minesClear: (): TutorialEvent => ({ type: 'mines_clear' }),
+  sprintStarted: (): TutorialEvent => ({ type: 'sprint_started' }),
+  /** Cleared a spark or vented the rig while a model trained. */
+  rigTended: (): TutorialEvent => ({ type: 'rig_tended' }),
+  /** Watched a model read a lock through the X-Ray Goggles, whether or not it opened. */
+  gogglesUsed: (opened: boolean): TutorialEvent => ({ type: 'goggles_used', payload: { opened } })
 };

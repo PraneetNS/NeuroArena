@@ -52,5 +52,8 @@ export const TUTORIAL_STEPS: TutorialStepDef[] = [
   { id: 'mine_crystal', section: 'mines', title: 'Text as crystals', target: 'mine', completeOn: 'crystal_mined' },
   { id: 'forge_tokenizer', section: 'mines', title: 'The Tokenizer Forge', target: 'forge', completeOn: 'tokenizer_forged' },
   { id: 'reactor_practice', section: 'mines', title: 'Looking back', target: 'reactor', completeOn: 'reactor_practiced' },
-  { id: 'ghost_hunt', section: 'mines', title: 'Hallucination ghosts', target: 'ghost', completeOn: ['ghost_banished', 'mines_clear'] }
+  { id: 'ghost_hunt', section: 'mines', title: 'Hallucination ghosts', target: 'ghost', completeOn: ['ghost_banished', 'mines_clear'] },
+  { id: 'sprint_run', section: 'rig', title: 'A Sprint', completeOn: 'sprint_started' },
+  { id: 'rig_cool', section: 'rig', title: 'Keep the rig cool', completeOn: 'rig_tended' },
+  { id: 'door_xray', section: 'rig', title: 'The Sentence Door', target: 'door', completeOn: 'goggles_used' }
 ];
