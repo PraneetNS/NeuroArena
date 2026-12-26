@@ -104,6 +104,31 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
     subtext: 'Press {KEY_OBSERVATORY} to see where it looks when it reads.',
     hint: 'Press {KEY_OBSERVATORY} to open the Observatory with your own model.'
   },
+  mine_arrival: {
+    text: 'Pages are not the only text. Three mines grow other kinds as crystals: verse, Python and encyclopedia entries.',
+    subtext: 'My light points to the nearest one.',
+    hint: 'Follow the light, or press N for the map. Each mine has its own beam.'
+  },
+  mine_crystal: {
+    text: 'Break a crystal. Its text goes to your Vault, and your model will learn that kind of language.',
+    subtext: 'Every strike costs stamina, and it comes back while you rest.',
+    hint: 'Walk up to a crystal and press {KEY_HARVEST} three times.'
+  },
+  forge_tokenizer: {
+    text: 'At the Tokenizer Forge you melt your pages into pieces of your own.',
+    subtext: 'More pieces make every text shorter, but they weigh your pack down.',
+    hint: 'The Forge stands east of the clearing. Press {KEY_HARVEST} there, then Forge.'
+  },
+  reactor_practice: {
+    text: 'Every word in a model looks back for the word that answers it. At the Attention Reactor you do it on foot.',
+    subtext: 'Carry the query to its key, then the value into the ghost.',
+    hint: 'The Reactor stands west of the clearing. Press {KEY_HARVEST} there to practise.'
+  },
+  ghost_hunt: {
+    text: 'Where your model is badly surprised, a hallucination ghost haunts the mine. Face it and banish it.',
+    subtext: 'If no mine is haunted, your model already reads all three well.',
+    hint: 'Train a model, then follow my light to a haunted mine.'
+  },
   finished: {
     text: 'The rest is yours to explore. More pages, cleaner pages, bigger models.',
     subtext: 'Ask for a sealed Verdict when you believe your model is truly good.'

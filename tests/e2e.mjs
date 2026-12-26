@@ -5,6 +5,7 @@
  *   pnpm build && pnpm test:e2e            WebGPU training
  *   pnpm test:e2e --cpu                    CPU/WASM training
  *   pnpm test:e2e --perf                   uncapped frame rate per quality tier, no gameplay
+ *   pnpm test:e2e --mines                  walks into each Data Mine and breaks crystals
  *   pnpm test:e2e --duel                   challenge links and model battles between two players
  *   add --lowend                           no WebGPU, processor slowed 4x
  *   add --igpu                             integrated graphics on a two-GPU laptop
@@ -20,11 +21,12 @@ import { join } from 'node:path';
 const cpu = process.argv.includes('--cpu');
 const perf = process.argv.includes('--perf');
 const duel = process.argv.includes('--duel');
+const mines = process.argv.includes('--mines');
 const lowend = process.argv.includes('--lowend');
 const igpu = process.argv.includes('--igpu');
 const software = process.argv.includes('--software');
-const PORT = (cpu ? 4174 : perf ? 4175 : duel ? 4176 : 4173) + (lowend ? 10 : 0) + (igpu ? 20 : 0) + (software ? 40 : 0);
-const SHOTS = join('test-results', (cpu ? 'e2e-cpu' : perf ? 'perf' : duel ? 'duel' : 'e2e') + (lowend ? '-lowend' : '') + (igpu ? '-igpu' : '') + (software ? '-software' : ''));
+const PORT = (cpu ? 4174 : perf ? 4175 : duel ? 4176 : mines ? 4177 : 4173) + (lowend ? 10 : 0) + (igpu ? 20 : 0) + (software ? 40 : 0);
+const SHOTS = join('test-results', (cpu ? 'e2e-cpu' : perf ? 'perf' : duel ? 'duel' : mines ? 'mines' : 'e2e') + (lowend ? '-lowend' : '') + (igpu ? '-igpu' : '') + (software ? '-software' : ''));
 const CHROME = process.env.CHROME ?? [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -178,13 +180,34 @@ try {
     await sleep(450);
   };
 
+  /** Plays an Attention Reactor fight on foot: query, then (once on purpose) a wrong key, then the key, then the ghost. */
+  const solveFight = async (label, tryWrong) => {
+    let wrongTried = !tryWrong;
+    let hits = 0;
+    for (let guard = 0; guard < 40; guard++) {
+      const r = await evaluate('__reactor()');
+      if (!r.fighting) return { won: true, hits, wrongTried };
+      const target = r.phase === 'query' ? r.pylons[r.puzzle.query]
+        : r.phase === 'key' ? r.pylons[!wrongTried ? r.puzzle.words.findIndex((_, i) => i !== r.puzzle.key && i !== r.puzzle.query) : r.puzzle.key]
+        : r.center;
+      if (r.phase === 'key' && !wrongTried) wrongTried = true;
+      await walkTo(target.x, target.z, r.phase === 'value' ? 2.2 : 1.6);
+      const before = await evaluate('__reactor().phase');
+      await press('e');
+      await sleep(250);
+      if ((await evaluate('__reactor().phase')) === before && before !== 'idle') hits++;
+    }
+    check(`${label} can be won`, false, 'took too long');
+    return { won: false, hits, wrongTried };
+  };
+
   for (let i = 0; i < 60 && !(await fetch(`http://localhost:${PORT}/`).catch(() => null)); i++) await sleep(250);
   if (software) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'delete Navigator.prototype.gpu;' });
   if (lowend) {
     await send('Page.addScriptToEvaluateOnNewDocument', { source: 'delete Navigator.prototype.gpu;' });
     await send('Emulation.setCPUThrottlingRate', { rate: 4 });
   }
-  await send('Page.navigate', { url: `http://localhost:${PORT}/${cpu ? '?trainer=cpu' : perf || duel ? '?direct=1' : ''}` });
+  await send('Page.navigate', { url: `http://localhost:${PORT}/${cpu ? '?trainer=cpu' : perf || duel || mines ? '?direct=1' : ''}` });
 
   if (perf) {
     await until('window.__game?.renderedFrames > 200', 60, 'the world loads');
@@ -239,6 +262,135 @@ try {
       if (tier === 'auto') console.log(`automatic settled at ${await evaluate('__game.adaptiveQuality.getState().currentTier + ", " + __game.adaptiveQuality.getState().lastReason')}`);
       console.log(`${tier.padEnd(10)} fps ${range('fps').padEnd(9)} draw calls ${range('dc').padEnd(8)} triangles ${range('tris')}`);
     }
+  } else if (mines) {
+    await until('window.__game?.controllable', 60, 'the world loads');
+    const mineList = await evaluate(`__mines()`);
+    const kept = await evaluate('__game.vaultManager.getState().stats.keptCount');
+    for (const [i, m] of mineList.entries()) {
+      // Travel close, then walk the last stretch with real keys.
+      await evaluate(`(() => { const g = __game; g.player.position.set(${m.x}, g.world.terrain.getHeight(${m.x}, ${m.z + 40}), ${m.z + 40}); })()`);
+      await sleep(1500);
+      await walkTo(m.x, m.z + 20, 2);
+      check(`arriving at ${m.name} is announced`, await evaluate(`document.body.innerText.includes(${JSON.stringify(m.name)})`));
+      if (i === 0) {
+        await sleep(400);
+        await shot(`arrive-${m.id}`);
+      }
+      const c = await evaluate(`__mineCrystal('${m.id}')`);
+      await walkTo(c.x, c.z, 1.6);
+      check(`a crystal in ${m.name} offers to break`, await evaluate(`/Break the crystal/.test(document.querySelector('.na-hud-prompt').textContent)`));
+      for (let k = 0; k < 3; k++) { await press('e'); await sleep(350); }
+      check(`breaking it puts ${m.id} text in the Vault`, (await evaluate('__game.vaultManager.getState().stats.keptCount')) === kept + i + 1);
+      await sleep(600);
+      await shot(`mine-${m.id}`);
+    }
+    const texts = await evaluate(`__game.vaultManager.getState().entries.filter((e) => e.sourceId.startsWith('mine-')).map((e) => e.text.slice(0, 40))`);
+    check('each mine gives its own kind of text', /def |class /.test(texts[1]) && /==/.test(texts[2]) && !/def |==/.test(texts[0]), JSON.stringify(texts));
+    await press('v');
+    await sleep(600);
+    check('the Vault names the mines', await evaluate(`/Python Swamp/.test(document.body.innerText)`));
+    await shot('vault');
+    await press('v');
+    // Practice at the Attention Reactor: no model needed.
+    await evaluate(`(() => { const g = __game; g.player.position.set(-34, g.world.terrain.getHeight(-34, -4), -4); })()`);
+    await sleep(1200);
+    await walkTo(-34, -15.5, 1.2);
+    check('the Reactor offers practice', await evaluate(`/Attention Reactor/.test(document.querySelector('.na-hud-prompt').textContent)`));
+    const ingotsBefore = (await evaluate('__forge()')).ingots;
+    await press('e');
+    await sleep(500);
+    check('a practice fight starts with a sentence and a question', await evaluate(`__reactor().fighting && /Sentence 1 of 3/.test(document.body.innerText)`));
+    await sleep(1200);
+    await shot('reactor');
+    const practice = await solveFight('practice', true);
+    check('the guide counts mining and practice', await evaluate(`['mine_arrival', 'mine_crystal', 'reactor_practice'].every((id) => __game.director.getState().progress.completedStepIds.includes(id))`));
+    check('practice gives ingots', (await evaluate('__forge()')).ingots === ingotsBefore + 2);
+    console.log(`       practice: knocked back ${practice.hits} times`);
+
+    // The Tokenizer Forge: forge a big tokenizer, use it, and train a model with it.
+    await evaluate(`__game.vaultManager.fillRandomShards(40, __game.shardWorld.worldState.shards.filter((s) => s.tag === 'clean'))`);
+    const swampBefore = await evaluate(`__game.strikeCostIn('swamp')`);
+    const speedBefore = (await evaluate('__forge()')).speed;
+    await evaluate(`(() => { const g = __game; g.player.position.set(16, g.world.terrain.getHeight(16, 14), 14); })()`);
+    await sleep(1200);
+    await walkTo(16, -1, 1.2);
+    check('the Forge offers to open', await evaluate(`/Tokenizer Forge/.test(document.querySelector('.na-hud-prompt').textContent)`));
+    await press('e');
+    await until(`document.querySelector('.na-forge')`, 15, 'the Forge opens');
+    check('a bigger Anvil needs ingots', await evaluate(`[...document.querySelectorAll('.na-forge button')].find((b) => /Upgrade/.test(b.textContent)).disabled`));
+    await click('.na-forge .na-chip', '^512$');
+    await click('.na-forge button', '^Forge from');
+    await until(`document.querySelector('.na-forge-table')`, 20, 'forging finishes');
+    await press('Escape');
+    await evaluate(`(() => { const p = __game.mines.progress; p.ingots += 28; })()`);
+    await walkTo(16, -1, 1.2);
+    await press('e');
+    await until(`document.querySelector('.na-forge')`, 15, 'the Forge opens again');
+    check('forging counts for the guide', await evaluate(`__game.director.getState().progress.completedStepIds.includes('forge_tokenizer')`));
+    await click('.na-forge button', '^Upgrade to 1,024');
+    await click('.na-forge button', '^Upgrade to 1,536');
+    check('ingots upgrade the Anvil', (await evaluate('__forge()')).anvilLevel === 2);
+    await click('.na-forge .na-chip', '^1,536$');
+    await click('.na-forge button', '^Forge from');
+    await until(`/Your new tokenizer, 1,5/.test(document.querySelector('.na-forge').textContent)`, 20, 'the bigger tokenizer is forged');
+    await shot('forge');
+    await click('.na-forge button', '^Use it for mining');
+    const after = await evaluate('__forge()');
+    check('a bigger vocabulary is a heavier pack', after.forged > 1400 && after.speed < speedBefore, `${speedBefore} -> ${after.speed}`);
+    check('your own tokenizer changes what a strike costs', (await evaluate(`__game.strikeCostIn('swamp')`)) !== swampBefore, `${swampBefore} -> ${await evaluate(`__game.strikeCostIn('swamp')`)}`);
+    await press('Escape');
+    await press('b');
+    await until(`Boolean(document.querySelector('.na-graph-node'))`, 15, 'the Workbench opens');
+    await sleep(1500);
+    check('the Workbench trains with the forged tokenizer', await evaluate(`/forged tokenizer/.test(document.body.innerText)`));
+    await click('button', '^Start training$');
+    await until('__game.isCampActive', 40, 'training starts');
+    await until('__game.isTrainingCompleted', 240, 'training with the forged tokenizer finishes');
+    const trained = await evaluate(`(({ weights, tokenizerJson, ...m }) => m)(__game.playerModels.find((m) => !m.imported))`);
+    check('the model uses its own vocabulary', trained.config.vocabSize === after.forged && /^custom-bpe/.test(trained.tokenizerId), `${trained.config.vocabSize} ${trained.tokenizerId}`);
+    check('it learned', trained.bestValLoss < Math.log(trained.config.vocabSize) - 1, `loss ${trained.bestValLoss} against random ${Math.log(trained.config.vocabSize).toFixed(2)}`);
+    await until('__game.latestSample', 60, 'the new model speaks');
+    check('it writes text', (await evaluate('__game.latestSample.output.trim().length')) > 20, await evaluate('__game.latestSample.output.slice(0, 80)'));
+    await shot('forged-model');
+
+    // That model barely knows Python, so a ghost haunts the Swamp.
+    await press('Escape');
+    await sleep(500);
+    const haunt = await evaluate(`__reactor().hauntings`);
+    console.log(`       bits per letter: ${haunt.map((h) => `${h.mine} ${h.bits.toFixed(2)}${h.haunted ? ' (haunted)' : ''}`).join(', ')}`);
+    // Whether a ghost appears is measured, not scripted: models near the line go either way.
+    const target = haunt.find((h) => h.haunted) ?? { mine: 'swamp', forced: true };
+    check('ghosts appear exactly where the model finds text too hard', haunt.every((h) => h.haunted === (h.bits > 3.7)));
+    if (target.forced) {
+      check('a model no ghost haunts finishes the hunt', await evaluate(`__game.director.getState().progress.completedStepIds.includes('ghost_hunt')`));
+      console.log('       no mine is haunted for this model; fighting the Swamp ghost directly to test the fight');
+    }
+    {
+      const m = (await evaluate('__mines()')).find((x) => x.id === target.mine);
+      const arena = await evaluate(`(${JSON.stringify(target.mine)} && ({ forest: { x: 30, z: -288 }, swamp: { x: 272, z: 10 }, ruins: { x: -70, z: 272 } })[${JSON.stringify(target.mine)}])`);
+      await evaluate(`(() => { const g = __game; g.player.position.set(${arena.x}, g.world.terrain.getHeight(${arena.x}, ${arena.z + 18}), ${arena.z + 18}); })()`);
+      await sleep(1500);
+      await walkTo(arena.x, arena.z + 3, 1.5);
+      const before = (await evaluate('__forge()')).ingots;
+      if (target.forced) await evaluate(`__game.startFight(${JSON.stringify(m)} && (${JSON.stringify(target.mine)}, __game_mine(${JSON.stringify(target.mine)})))`);
+      else {
+        check('the ghost waits to be faced', await evaluate(`/Face the hallucination ghost/.test(document.querySelector('.na-hud-prompt').textContent)`));
+        await press('e');
+        await until(`/The ghost speaks with your model/.test(document.body.innerText)`, 30, 'the ghost speaks with the player\'s model');
+      }
+      await shot('ghost');
+      await solveFight(`the ghost of ${m.name}`, false);
+      check('banishing a ghost counts for the guide', await evaluate(`__game.director.getState().progress.completedStepIds.includes('ghost_hunt')`));
+      check('banishing the ghost gives ingots', (await evaluate('__forge()')).ingots === before + 8);
+      check('the banished ghost stays away from this model', !(await evaluate(`__reactor().hauntings`)).find((h) => h.mine === target.mine).haunted);
+    }
+    await send('Page.reload');
+    await until('window.__game?.controllable', 60, 'the world reloads');
+    check('mining progress survives a reload', (await evaluate(`__game.mines.progress.mined.swamp`)) === 1);
+    check('the forged tokenizer survives a reload', (await evaluate('__forge()')).forged > 1400);
+    await evaluate(`localStorage.setItem('na_mines_v1', '{"mined":{"swamp":"x"}}')`);
+    await send('Page.reload');
+    await until('window.__game?.controllable', 60, 'the world loads with damaged mine progress');
   } else if (duel) {
     const site = `http://localhost:${PORT}/`;
     const optionTexts = () => evaluate(`[...document.querySelectorAll('[data-testid="lab-guess-options"] button')].map((b) => b.firstChild.textContent.trim())`);

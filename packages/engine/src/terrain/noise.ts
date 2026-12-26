@@ -175,6 +175,19 @@ export const BIOME_FOOTPRINTS = [
   { id: 'the_fen', x: -180, z: -120, radius: 260 }
 ] as const;
 
+/** The Data Mines: small places with their own ground. Mirrors MINES in @na/game-core (tests/mines.test.ts). */
+export const MINE_FOOTPRINTS = [
+  { id: 'forest', x: 30, z: -330, radius: 58 },
+  { id: 'swamp', x: 230, z: 10, radius: 58 },
+  { id: 'ruins', x: -70, z: 230, radius: 58 }
+] as const;
+
+export function mineWeight(i: number, x: number, z: number): number {
+  const m = MINE_FOOTPRINTS[i];
+  const d = Math.hypot(x - m.x, z - m.z);
+  return d >= m.radius ? 0 : 1 - smooth(m.radius * 0.45, m.radius, d);
+}
+
 /** Influence of biome footprint `i` at (x, z): 1 at its heart, fading to 0 just past its border. */
 export function biomeWeight(i: number, x: number, z: number): number {
   const b = BIOME_FOOTPRINTS[i];

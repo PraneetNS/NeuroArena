@@ -60,6 +60,8 @@ export interface CleanerNodeData {
 
 export interface TokenizerNodeData {
   mode?: 'shipped' | 'custom';
+  /** The tokenizer the player made at the Tokenizer Forge. */
+  forgedJson?: string;
   tokenizerId?: string;
   label?: string;
   vocabSize: number;

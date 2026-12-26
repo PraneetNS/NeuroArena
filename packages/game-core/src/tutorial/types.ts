@@ -21,12 +21,17 @@ export type TutorialStepId =
   | 'loom_build_bigram'
   | 'loom_unseen_context'
   | 'workbench_train_scout'
-  | 'fen_observatory_unlocked';
+  | 'fen_observatory_unlocked'
+  | 'mine_arrival'
+  | 'mine_crystal'
+  | 'forge_tokenizer'
+  | 'reactor_practice'
+  | 'ghost_hunt';
 
-export type TutorialSectionId = 'harvest' | 'cleaning' | 'workbench' | 'training' | 'evaluation' | 'loom';
+export type TutorialSectionId = 'harvest' | 'cleaning' | 'workbench' | 'training' | 'evaluation' | 'loom' | 'mines';
 
 /** Where Lumen points while a step is active; the game resolves it to a live world position. */
-export type TutorialTarget = 'nearest-page' | 'starter-cache' | 'oracle' | 'loom';
+export type TutorialTarget = 'nearest-page' | 'starter-cache' | 'oracle' | 'loom' | 'mine' | 'forge' | 'reactor' | 'ghost';
 
 export type TutorialEventType =
   | 'player_moved'
@@ -46,7 +51,13 @@ export type TutorialEventType =
   | 'loom_opened'
   | 'loom_bigram_beaten'
   | 'loom_context_frayed'
-  | 'observatory_entered';
+  | 'observatory_entered'
+  | 'mine_visited'
+  | 'crystal_mined'
+  | 'tokenizer_forged'
+  | 'reactor_practiced'
+  | 'ghost_banished'
+  | 'mines_clear';
 
 export interface TutorialEvent {
   type: TutorialEventType;

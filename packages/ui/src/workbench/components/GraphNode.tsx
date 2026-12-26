@@ -163,11 +163,11 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--na-muted)' }}>Vocab:</span>
               <span style={{ fontFamily: 'var(--na-font-mono)' }} data-testid="tokenizer-id">
-                {data.mode === 'custom' ? `Custom (${data.vocabSize})` : 'bpe1024-v2 (fixed)'}
+                {data.forgedJson ? `Forged (${data.vocabSize})` : data.mode === 'custom' ? `Custom (${data.vocabSize})` : 'bpe1024-v2 (fixed)'}
               </span>
             </div>
             <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)' }}>
-              {data.mode === 'custom' ? 'Re-tokenises VAL (nats/char)' : 'trained on Shakespeare'}
+              {data.forgedJson ? 'Your forged tokenizer' : data.mode === 'custom' ? 'Re-tokenises VAL (nats/char)' : 'trained on Shakespeare'}
             </div>
           </div>
         );

@@ -7,6 +7,37 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Guide and sounds for the new places (December 2026)
+
+**Added**
+- Lumen now guides players through the mines, the Forge and the Reactor in five more steps. A model that no ghost haunts finishes the last step without a fight; anything done earlier still counts.
+- Sounds made in the browser, without audio files: crystals ring and shatter, the Forge hisses and its anvil rings, each beam has its own note, ghosts wail when near, their noise thuds, and banishing one plays a rising chord.
+- Each mine has its own background sound: birds in the Forest, lapping water in the Swamp, wind through the columns of the Ruins.
+
+### The Attention Reactor and Hallucination Ghosts (December 2026)
+
+**Added**
+- **The Attention Reactor**, west of the clearing. A sentence stands around you as pylons. Carry the query beam from the amber word to the earlier word that answers it, then carry that word's value into the ghost. Three sentences peel it away. Its noise knocks beams out of your hands, so keep moving. Practice gives 2 ingots.
+- **Hallucination ghosts.** When your newest model needs more than 3.7 bits per letter to read a mine's kind of text (measured on text no crystal contains), a ghost haunts that mine. Strikes there cost more stamina, and facing the ghost at the mine's edge makes it speak with your model, so you hear it make things up. Banishing it gives 8 ingots; it returns for any new model that still finds that text as hard.
+- 15 sentences: pronouns and names in the plays, variables and brackets in Python, links and pronouns in encyclopedia text. Every key comes before its query, because a language model can only look back.
+
+### The Tokenizer Forge (December 2026)
+
+**Added**
+- **The Tokenizer Forge**, east of the clearing. Melt your kept pages into a real byte-pair tokenizer of 320 to 2,048 pieces, see a sentence cut by the standard tokenizer and by yours, and compare how many pieces each needs for plays, Python and encyclopedia text.
+- **The trade-off is played, not just shown.** Breaking crystals costs stamina, and the cost depends on how many pieces your tokenizer needs for that mine's text. A bigger vocabulary is a heavier pack: you run up to 12% slower.
+- **The BPE Anvil** holds 512 pieces at first. Every crystal gives an ingot, and ingots upgrade it to 1,024, 1,536 and 2,048 pieces.
+- Choosing your forged tokenizer also makes the Workbench train with it. Such models speak at the Oracle but cannot request a Verdict, whose sealed test uses the standard tokenizer.
+
+### The Data Mines (December 2026)
+
+**Added**
+- Three mines where text grows as crystals: verse in the **Shakespearean Forest**, small programs in the **Python Swamp** and encyclopedia entries in the **Ancient Wiki Ruins**. Press `E` three times to break a crystal; its text goes to the Vault like any page, and crystals grow back until the mine is empty.
+- Each mine has its own landmarks, ground, beam of light and map marker.
+- Mined text skips the Workbench's play-cleaning rules and is never listed as junk in the Autopsy, because it was chosen on purpose.
+- The Python and encyclopedia text was written for the game, so it is free to train on and share. A few functions and two articles are kept out of every crystal for later measurements.
+- `pnpm test:e2e --mines` walks into each mine and breaks a crystal.
+
 ### Play with friends (December 2026)
 
 **Added**

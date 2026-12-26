@@ -19,7 +19,7 @@ Everything runs in the browser: the 3D world, the training and the finished mode
 5. **Understand.** The Lab (`K`) takes you through every step of building a language model with your own hands. See below.
 6. **Go further.** Compare it with plain word-pair counting at the Loom, look at its attention in the Observatory, find out which pages hurt it, and ask for a sealed Verdict on plays it has never seen.
 
-Lumen, a small floating light, guides you through all of it. You can wander off at any time: anything you do early still counts.
+Lumen, a small floating light, guides you through all of it, including the mines, the Forge and the Reactor. You can wander off at any time: anything you do early still counts.
 
 ### The Lab: how a language model is built
 
@@ -39,6 +39,26 @@ Eight stations, each something to do rather than read. The numbers are computed 
 | Say something | Draw words at different temperatures | How text is generated |
 
 "Guess the next word" also fills the wait while your own model trains.
+
+### The Data Mines
+
+Three small places grow text as crystals, each in its own language: verse in the Shakespearean Forest, Python programs in the Python Swamp, and encyclopedia entries in the Ancient Wiki Ruins. Press `E` three times to break a crystal; its text goes to your Vault.
+
+![The Shakespearean Forest, the Python Swamp and the Ancient Wiki Ruins](docs/screenshots/play/mines.jpg)
+
+A model only learns the language it is fed. In a measured test, a small model trained on plays needed 4.6 bits per character to read unseen Python; with a dozen Python crystals added it needed 2.2.
+
+### The Tokenizer Forge
+
+East of the clearing, melt your pages into a tokenizer of your own: 320 to 2,048 pieces, learned from your pages by byte-pair encoding. More pieces make every text shorter, so each strike in the mines costs less stamina, but they weigh down your pack and you run slower. Ingots from the mines upgrade the BPE Anvil so it can hold more pieces, and the Workbench can train with what you forged.
+
+### The Attention Reactor and Hallucination Ghosts
+
+Every word in a language model asks a question of the words before it, finds the one that answers, and takes its value. At the Attention Reactor west of the clearing you do this on foot: carry a query beam from the amber word to its key, then carry the key's value into the ghost, while dodging its noise.
+
+When your model is badly surprised by a mine's kind of text, a hallucination ghost haunts that mine. Face it, and it speaks with your own model so you can hear it make things up; banish it with three sentences.
+
+![Practising at the Attention Reactor, and a ghost speaking with the player's model](docs/screenshots/play/reactor.jpg)
 
 ### Play with friends
 
@@ -85,9 +105,10 @@ pnpm dev:game        # http://localhost:3000
 
 | Command | What it does |
 | --- | --- |
-| `pnpm test` | Unit tests: terrain, light, tutorial, models, training, the Loom, the Lab, challenge links (about 5 seconds) |
+| `pnpm test` | Unit tests: terrain, light, tutorial, models, training, the Loom, the Lab, challenge links, the mines, the Forge, the Reactor (about 6 seconds) |
 | `pnpm build` | Type-checks and builds the production site into `apps/game/dist` |
 | `pnpm test:e2e` | Plays the production build from an empty profile to a trained model with real mouse and keyboard input (needs Chrome and a build; `--cpu` trains on the processor) |
+| `pnpm test:e2e --mines` | Walks into each Data Mine, practises at the Reactor, forges a tokenizer, trains with it and banishes a ghost |
 | `pnpm test:e2e --duel` | Plays a challenge link and a model battle between two players |
 | `pnpm test:e2e --perf` | Measures uncapped frame rates for every quality level and draws every art style. Add `--igpu` (integrated graphics, Windows), `--lowend` (no WebGPU, processor slowed 4x) or `--software` (no graphics card) |
 | `pnpm verify`, `pnpm results` | Reproduce the machine-learning measurements |

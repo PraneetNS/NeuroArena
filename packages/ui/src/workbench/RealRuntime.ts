@@ -44,7 +44,8 @@ import {
   computeDatasetFingerprint,
   SHAKESPEARE_TRAIN_TEXT,
   LeakQuestManager,
-  LeakQuestState
+  LeakQuestState,
+  isMined
 } from '@na/game-core';
 
 import {
@@ -283,6 +284,8 @@ export class RealRuntime implements WorkbenchRuntime {
       beforeSigs.uppercaseRatio.push(sig.uppercaseRatio);
       beforeSigs.surpriseScore.push(sig.surpriseScore);
 
+      // Mined text was chosen for being different; rules made for plays would throw all of it out.
+      if (!isMined(shard.sourceId)) {
       // 1. Text length filter
       if (shard.text.length < minLen || shard.text.length > maxLen) continue;
 
@@ -290,6 +293,7 @@ export class RealRuntime implements WorkbenchRuntime {
       if (sig.nonAlphabeticRatio > maxNonAlpha) continue;
       if (sig.uppercaseRatio > maxUpper) continue;
       if (sig.dictionaryHitRate < minDict) continue;
+      }
 
       // 3. Near-duplicate 3-gram shingle filter
       if (dedupeEnabled) {
@@ -394,8 +398,12 @@ export class RealRuntime implements WorkbenchRuntime {
 
     if (mode === 'custom') {
       // Advanced option: train custom BPE, re-tokenise General VAL, and recompute every gate
-      activeBpe = new ByteBPE('bpe1024-v2');
-      activeBpe.train(textToTrain.slice(0, 250000), targetVocab, 2);
+      if (data.forgedJson) {
+        activeBpe = ByteBPE.fromJSON(data.forgedJson); // exactly the one the player forged
+      } else {
+        activeBpe = new ByteBPE('bpe1024-v2');
+        activeBpe.train(textToTrain.slice(0, 250000), targetVocab, 2);
+      }
       const generalValText = shipped.valText && shipped.valText.length > 100000
         ? shipped.valText
         : getValText();
@@ -404,7 +412,7 @@ export class RealRuntime implements WorkbenchRuntime {
         ? generalValText.length / activeValTokens.length
         : CORPUS_PROVENANCE.charsPerToken.val;
       activeTokenizerId = `custom-bpe${activeBpe.vocabSize}-${this.computeShortHash(activeBpe.toJSON())}`;
-      activeLabel = `Custom ByteBPE (${activeBpe.vocabSize} tokens, re-tokenised VAL)`;
+      activeLabel = data.forgedJson ? `Your forged tokenizer (${activeBpe.vocabSize} pieces)` : `Custom ByteBPE (${activeBpe.vocabSize} tokens, re-tokenised VAL)`;
     } else {
       // Default locked tutorial & Fen quest mode: canonical shipped bpe1024-v2
       activeBpe = shipped.tokenizer;
@@ -458,6 +466,7 @@ export class RealRuntime implements WorkbenchRuntime {
 
     const result: TokenizerNodeData = {
       mode,
+      forgedJson: mode === 'custom' ? data.forgedJson : undefined,
       tokenizerId: activeTokenizerId,
       label: activeLabel,
       vocabSize: activeBpe.vocabSize,
@@ -1317,6 +1326,9 @@ export class RealRuntime implements WorkbenchRuntime {
     if ((!this.client && !this.cpuBackend) || this.runningState !== 'completed') {
       canRequest = false;
       reason = 'Complete a training run first to unlock its Verdict.';
+    } else if (this.tokenizerId !== SHIPPED_TOKENIZER_ID) {
+      canRequest = false;
+      reason = 'The sealed test is written in the standard tokenizer. Train with the standard one to request a Verdict.';
     } else if (alreadyUsedForRun) {
       canRequest = false;
       reason = 'Verdict already sealed for this run (1 per completed run).';
@@ -1488,7 +1500,8 @@ export class RealRuntime implements WorkbenchRuntime {
         });
       }
 
-      if (isLeaked || tag === 'ocr_noise' || tag === 'boilerplate' || tag === 'off_domain') {
+      // Mined text was chosen on purpose, so it is never blamed as junk.
+      if (isLeaked || tag === 'ocr_noise' || tag === 'boilerplate' || (tag === 'off_domain' && !isMined(shard.sourceId))) {
         detrimentalShards.push({
           shardId: shard.shardId,
           tag,

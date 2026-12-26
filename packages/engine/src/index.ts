@@ -14,6 +14,8 @@ export * from './camera/freeFlyCamera.js';
 
 // Environment Systems
 export * from './art/artStyles.js';
+export * from './entities/mineSite.js';
+export * from './entities/reactorArena.js';
 export * from './environment/timeOfDay.js';
 export * from './environment/skySystem.js';
 export * from './environment/fogSystem.js';

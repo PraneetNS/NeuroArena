@@ -9,7 +9,8 @@ import { LUMEN_DIALOGUE } from '../packages/game-core/src/tutorial/lumenLines.ts
 const walkthrough = [
   e.moved(), e.harvested(3, 3400), e.lensUsed(), e.swept(52, 56000), e.discarded(), e.workbenchOpened(), e.nodeInspected('dataset'),
   e.nodeInspected('tokenizer'), e.trainingStarted(), e.lossImproved(100), e.modelTrained(4.84, 4.94, 54000), e.modelPrompted(), e.codexOpened(),
-  e.fenReached(), e.harvested(160, 170000), e.bigramWoven(4.52, 5.76), e.contextFrayed(), e.modelTrained(4.3, 4.52, 170000), e.observatoryEntered()
+  e.fenReached(), e.harvested(160, 170000), e.bigramWoven(4.52, 5.76), e.contextFrayed(), e.modelTrained(4.3, 4.52, 170000), e.observatoryEntered(),
+  e.mineVisited(), e.crystalMined(), e.tokenizerForged(), e.reactorPracticed(), e.ghostBanished()
 ];
 
 test('playing in order visits every step and finishes', () => {
@@ -63,4 +64,12 @@ test('Lumen has a line and a hint for every step, with all keys filled in', () =
     director.advanceToStep(step.id);
     assert.doesNotMatch(director.getState().activeSubtitles, /[{}]/, step.id);
   }
+});
+
+test('a model that no ghost haunts finishes the hunt without a fight', () => {
+  const director = new TutorialDirector();
+  director.handleEvent(e.minesClear()); // measured early, while the player was elsewhere
+  director.advanceToStep('reactor_practice');
+  director.handleEvent(e.reactorPracticed());
+  assert.ok(director.getState().progress.finished, director.getState().currentStep.id);
 });
