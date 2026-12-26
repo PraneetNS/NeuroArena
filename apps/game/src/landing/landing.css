@@ -6,6 +6,10 @@
 .na-title ol { margin: 0 0 30px; padding: 0; list-style: none; display: grid; gap: 10px; font-size: var(--na-text-base); line-height: 1.45; color: #cbd5da; }
 .na-title ol b { color: var(--na-text); font-weight: 600; }
 .na-title .enter { padding: 15px 34px; font: 600 17px var(--na-font-ui); color: var(--na-ink); background: var(--na-accent); border: 0; border-radius: var(--na-radius-lg); cursor: pointer; }
+.na-title .enter[data-quiet='true'] { color: var(--na-text); background: rgba(21, 26, 33, 0.92); border: 1px solid var(--na-line-strong); }
+.na-title .challenge { margin: 22px 0 6px; padding: 18px 22px 22px; background: rgba(21, 26, 33, 0.94); border: 1px solid var(--na-accent); border-radius: var(--na-radius-lg); }
+.na-title .challenge h2 { margin: 0; font: 600 var(--na-text-xl) var(--na-font-display); overflow-wrap: anywhere; }
+.na-title .challenge p { margin: 8px 0 16px; line-height: 1.5; color: #cbd5da; }
 .na-title .enter:hover { background: var(--na-accent-hover); }
 .na-title .enter:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .na-title .under { margin: 12px 0 0; font-size: var(--na-text-sm); color: #b6c2c9; line-height: 1.5; }

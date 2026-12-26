@@ -228,7 +228,7 @@ export class EnvironmentManager {
   }
 
   public render(): void {
-    if (this.features.postProcessing && this.postProcessing.isSupported && (this.currentQuality === 'medium' || this.currentQuality === 'high')) {
+    if (this.features.postProcessing && this.postProcessing.isSupported && (this.postProcessing.isStyled || this.currentQuality === 'medium' || this.currentQuality === 'high')) {
       this.postProcessing.render();
     } else {
       this.renderer.render(this.scene, this.camera);

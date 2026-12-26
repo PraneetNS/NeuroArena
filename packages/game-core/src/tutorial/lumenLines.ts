@@ -63,6 +63,7 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
   },
   model_ready: {
     text: 'It began by guessing at random. Now it is finding which words belong together.',
+    subtext: 'While you wait, press {KEY_LAB} and play its game: guess the next word.',
     hint: 'The run finishes by itself. The best version is kept for you.'
   },
   evaluator_inspection: {
@@ -72,7 +73,7 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
   },
   reward_unlocked: {
     text: 'You chose the pages, cleaned them and trained a language model. It is yours.',
-    subtext: 'Press {KEY_CODEX} to read what happened inside it.',
+    subtext: 'See how it works in the Lab with {KEY_LAB}, then read the Codex with {KEY_CODEX}.',
     hint: 'Press {KEY_CODEX} to open the Codex and continue.'
   },
   fen_beacon: {

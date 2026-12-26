@@ -81,6 +81,7 @@ import {
   calibrateCpuThreads,
   loadSealedTestTokens,
   PlayerModel,
+  getPlayerId,
   savePlayerModel,
   SEALED_TEST_SPLIT
 } from '@na/ml-core';
@@ -1101,6 +1102,7 @@ export class RealRuntime implements WorkbenchRuntime {
       bigramLoss: this.liveGates?.bigramTok,
       trigramLoss: this.liveGates?.trigramTok,
       trainedAt: Date.now(),
+      owner: getPlayerId(),
       weights
     };
     this.playerModel = model;

@@ -16,6 +16,7 @@ import * as THREE from 'three/webgpu';
 import { Player } from './player.js';
 import { TerrainManager, QualityTier } from './terrain/terrainManager.js';
 import { QUALITY_TIER_TABLE } from './capability/qualityTiers.js';
+import { ART_STYLES, ArtStyleId, getSavedArtStyle } from './art/artStyles.js';
 import { FreeFlyCamera } from './camera/freeFlyCamera.js';
 import { EnvironmentManager, EnvironmentStats } from './environment/environmentManager.js';
 import { OracleStone } from './entities/oracleStone.js';
@@ -234,6 +235,7 @@ export class World {
     }
 
     await this.detectGpuDeviceInfo();
+    this.setArtStyle(getSavedArtStyle());
   }
 
   private async probeWebGpuOutput(dev: GPUDevice): Promise<{ meanLum: number; std: number; blank: boolean }> {
@@ -429,6 +431,35 @@ export class World {
     return this.loomStructure;
   }
 
+  private tier: QualityTier = 'high';
+  private resolutionScale = 1;
+  public artStyle: ArtStyleId = 'diorama';
+
+  /** Same world, drawn differently. */
+  public setArtStyle(style: ArtStyleId): void {
+    this.artStyle = style;
+    this.environment.postProcessing.setStyle(style);
+    this.applyResolution();
+  }
+
+  /** Below 1 when even the lowest tier is too slow. The last step also gives up the grass. */
+  public setResolutionScale(scale: number): void {
+    this.resolutionScale = scale;
+    this.environment.setFeature('grass', scale > 0.5);
+    this.applyResolution();
+  }
+
+  private applyResolution(): void {
+    const spec = QUALITY_TIER_TABLE[this.tier];
+    const native = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
+    let dpr = Math.max(spec.dprMin, Math.min(native * spec.renderScale, spec.dprCap)) * this.resolutionScale;
+    const lines = ART_STYLES.find((s) => s.id === this.artStyle)?.pixelLines;
+    if (lines) dpr = Math.min(dpr, lines / Math.max(1, this.container.clientHeight));
+    this.renderer.domElement.style.imageRendering = lines ? 'pixelated' : '';
+    this.renderer.setPixelRatio(dpr);
+    this.onResize();
+  }
+
   public setDpr(dpr: number): void {
     this.renderer.setPixelRatio(dpr);
     this.onResize();
@@ -436,10 +467,8 @@ export class World {
 
   public setQualityTier(tier: QualityTier): void {
     const spec = QUALITY_TIER_TABLE[tier];
-    const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1.0;
-    const targetDpr = Math.max(spec.dprMin, Math.min(nativeDpr * spec.renderScale, spec.dprCap));
-    this.renderer.setPixelRatio(targetDpr);
-    this.onResize();
+    this.tier = tier;
+    this.applyResolution();
 
     this.sunLight.castShadow = spec.shadowQuality === 'cascaded';
     // renderer.shadowMap stays enabled: toggling both switches left three with a half-built shadow node.

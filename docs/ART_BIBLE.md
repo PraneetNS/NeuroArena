@@ -72,6 +72,10 @@ Rules that keep the picture honest:
 
 ---
 
+### Art styles
+
+`packages/engine/src/art/artStyles.ts` redraws the finished frame in one full-screen pass, so models and palettes stay the same. Outlines come from the depth buffer. Patterns are sized relative to the screen height, so they look alike at every resolution. A new style is one entry in `ART_STYLES` and one branch in `buildArtStyle`; it must be checked on WebGPU and WebGL 2 (`pnpm test:e2e --perf`, then again with `--lowend`).
+
 ## 5. Procedural Character Budgets (Hard Limits)
 
 | Tier | Max Tris / Char | Max Bones / Char | Draw Calls / Char | Max Animated in View | Max Added DC (Scene) | Main-Thread Target (All Chars) |

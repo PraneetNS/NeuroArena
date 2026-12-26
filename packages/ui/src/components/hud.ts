@@ -19,6 +19,7 @@ export interface HUDCallbacks {
   onWorkbench: () => void;
   onOracle: () => void;
   onCodex: () => void;
+  onLab: () => void;
   onAudioToggle: () => void;
 }
 
@@ -26,8 +27,8 @@ const HELP: Array<[keys: string, does: string]> = [
   ['W A S D', 'Walk'], ['Shift', 'Run'],
   ['Space', 'Jump'], ['Drag', 'Look around'],
   ['Wheel', 'Zoom'], ['N', 'Map'],
-  ...(['harvest', 'lens', 'sweep_net', 'vault', 'workbench', 'oracle', 'loom', 'observatory', 'codex'] as const).map(
-    (id): [string, string] => [KEYMAP[id].keyLabel, { harvest: 'Collect, talk, use', lens: 'Lens', sweep_net: 'Sweep Net', vault: 'Vault', workbench: 'Workbench', oracle: 'Oracle', loom: 'Loom', observatory: 'Observatory', codex: 'Codex' }[id]]
+  ...(['harvest', 'lens', 'sweep_net', 'vault', 'workbench', 'oracle', 'loom', 'observatory', 'codex', 'lab', 'art_style'] as const).map(
+    (id): [string, string] => [KEYMAP[id].keyLabel, { harvest: 'Collect, talk, use', lens: 'Lens', sweep_net: 'Sweep Net', vault: 'Vault', workbench: 'Workbench', oracle: 'Oracle', loom: 'Loom', observatory: 'Observatory', codex: 'Codex', lab: 'Lab', art_style: 'Next art style' }[id]]
   ),
   ['M', 'Sound on or off'], ['Esc', 'Close or leave'], ['H', 'This list']
 ];
@@ -58,7 +59,7 @@ export class HUD {
     const dock = this.root.querySelector('nav')!;
     for (const [id, label, run] of [
       ['vault', 'Vault', callbacks.onVault], ['workbench', 'Workbench', callbacks.onWorkbench],
-      ['oracle', 'Oracle', callbacks.onOracle], ['codex', 'Codex', callbacks.onCodex]
+      ['oracle', 'Oracle', callbacks.onOracle], ['lab', 'Lab', callbacks.onLab], ['codex', 'Codex', callbacks.onCodex]
     ] as const) {
       const button = document.createElement('button');
       button.innerHTML = `<kbd>${getKeyGlyph(id).slice(1, -1)}</kbd><span>${label}</span>`;

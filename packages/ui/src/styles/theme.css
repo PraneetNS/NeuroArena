@@ -15,6 +15,7 @@
 @import './components.css';
 @import './workbench.css';
 @import './hud.css';
+@import './lab.css';
 
 :root {
   color-scheme: dark; /* scrollbars and form controls match the panels */

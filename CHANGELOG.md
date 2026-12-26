@@ -7,6 +7,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Play with friends (December 2026)
+
+**Added**
+- **Challenge links.** Finish "Guess the next word" and send the same eight lines to a friend. The link holds the lines, a name and the score; there is no server. A friend can play it from the title screen without loading the 3D world, then send a score back.
+- **Model battles.** Load a friend's model file in the Lab, let both models continue the same five lines, and vote without knowing which is which. Friends' models stay marked as theirs and do not count towards goals.
+- `pnpm test:e2e --duel` plays both between two players.
+
+### Learn by doing, in any style, on any PC (December 2026)
+
+**Added**
+- **The Lab** (`K`): eight hands-on stations that follow a language model from pages to speech. Judge pages, measure what junk does, cut text into tokens, play "guess the next word" against a model, teach a tiny network one sentence, compare word vectors before and after training, look through its attention, and draw words one at a time. Everything is computed live, on the player's own model once there is one.
+- "Guess the next word" can be played in the Camp while a model trains.
+- Goals and advice read from the player's own runs, such as "it needs more pages, not more steps".
+- **Six art styles** (`T`, or Settings): Diorama, Watercolour, Comic, Sketchbook, Pixel and Synapse. All work on every quality level, with WebGPU and WebGL 2, and in the Camp.
+- When the lowest quality is still too slow, automatic quality also lowers the resolution in steps.
+- Models can be deleted at the Oracle.
+- End-to-end test modes for weak computers: `--lowend`, `--igpu` and `--software`.
+
+**Fixed**
+- Only the twelve newest models were kept; older ones were deleted without asking.
+- A damaged save file could erase the collected pages. It is now refused before anything changes.
+- An incomplete model file could stop the Oracle from opening. Problems with a file are now shown at the Oracle.
+- The save download failed if any one part could not be read. It now saves the rest and says what is missing.
+- A training error left the player waiting in the Camp.
+- Pressing `H` behind another panel could hide the interface and block movement.
+- Every model spoken with kept its own graphics device open.
+
 ### Playable end to end (December 2026)
 
 **Fixed**

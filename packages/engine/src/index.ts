@@ -13,6 +13,7 @@ export * from './terrain/terrainMaterial.js';
 export * from './camera/freeFlyCamera.js';
 
 // Environment Systems
+export * from './art/artStyles.js';
 export * from './environment/timeOfDay.js';
 export * from './environment/skySystem.js';
 export * from './environment/fogSystem.js';

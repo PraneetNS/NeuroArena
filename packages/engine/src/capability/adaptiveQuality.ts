@@ -34,6 +34,9 @@ export interface AdaptiveQualityState {
   transitions: number;
 }
 
+/** When the lowest tier is still too slow, resolution goes down these steps before giving up. */
+export const RESOLUTION_STEPS = [1, 0.8, 0.64, 0.5] as const;
+
 const STORAGE_MODE_KEY = 'na_quality_override_v1';
 
 export class AdaptiveQuality {
@@ -56,11 +59,13 @@ export class AdaptiveQuality {
   private cpuSamples = 0;
   private cpuTotalMs = 0;
   private lastMedianAt = 0;
+  private resolutionStep = 0;
 
   constructor(
     recommendedTier: QualityTier,
     onApplyTier: (tier: QualityTier, reason: string) => void,
-    config?: Partial<AdaptiveQualityConfig>
+    config?: Partial<AdaptiveQualityConfig>,
+    private onApplyResolution?: (scale: number) => void
   ) {
     this.recommendedTier = recommendedTier;
     this.onApplyTier = onApplyTier;
@@ -155,6 +160,7 @@ export class AdaptiveQuality {
     this.goodSec = 0;
     this.cooldownSec = 0;
     this.flapMultiplier = 1.0;
+    if (this.resolutionStep > 0) this.applyResolutionStep(0);
 
     const provisional = stepQualityTierDown(this.recommendedTier) ?? this.recommendedTier;
     const autoTarget = QUALITY_TIER_ORDER[Math.min(QUALITY_TIER_ORDER.indexOf(provisional), QUALITY_TIER_ORDER.indexOf(this.cpuCap))];
@@ -170,7 +176,7 @@ export class AdaptiveQuality {
    * Call once per rendered frame with delta seconds and raw frame time in ms.
    */
   public update(dtSec: number, frameTimeMs: number): void {
-    if (!Number.isFinite(frameTimeMs) || frameTimeMs <= 0 || frameTimeMs > 500) return;
+    if (!Number.isFinite(frameTimeMs) || frameTimeMs <= 0 || frameTimeMs > 2000) return;
 
     this.frameTimes.push(frameTimeMs);
     if (this.frameTimes.length > this.config.windowSize) {
@@ -186,7 +192,7 @@ export class AdaptiveQuality {
 
     // Respect user override: never auto-switch when manual tier is selected
     if (this.mode !== 'auto') return;
-    if (this.frameTimes.length < 30) return;
+    if (this.frameTimes.length < 12) return;
 
     if (this.cooldownSec > 0) {
       this.cooldownSec = Math.max(0, this.cooldownSec - dtSec);
@@ -205,6 +211,8 @@ export class AdaptiveQuality {
         const lower = stepQualityTierDown(this.currentTier);
         if (lower) {
           this.applyTransition(lower, 'down', `p50 ${this.rollingP50Ms.toFixed(1)}ms > ${downThreshold.toFixed(1)}ms`);
+        } else if (this.resolutionStep < RESOLUTION_STEPS.length - 1) {
+          this.applyResolutionStep(this.resolutionStep + 1);
         }
         this.badSec = 0;
       }
@@ -213,7 +221,8 @@ export class AdaptiveQuality {
       this.badSec = 0;
       if (this.goodSec >= this.config.sustainedUpgradeSec) {
         const higher = stepQualityTierUp(this.currentTier);
-        if (higher && QUALITY_TIER_ORDER.indexOf(higher) <= Math.min(QUALITY_TIER_ORDER.indexOf(this.recommendedTier), QUALITY_TIER_ORDER.indexOf(this.cpuCap))) {
+        if (this.resolutionStep > 0) this.applyResolutionStep(this.resolutionStep - 1);
+        else if (higher && QUALITY_TIER_ORDER.indexOf(higher) <= Math.min(QUALITY_TIER_ORDER.indexOf(this.recommendedTier), QUALITY_TIER_ORDER.indexOf(this.cpuCap))) {
           this.applyTransition(higher, 'up', `p50 ${this.rollingP50Ms.toFixed(1)}ms < ${upThreshold.toFixed(1)}ms`);
         }
         this.goodSec = 0;
@@ -225,6 +234,16 @@ export class AdaptiveQuality {
     }
   }
 
+  private applyResolutionStep(step: number): void {
+    const up = step < this.resolutionStep;
+    if (up) this.flapMultiplier = Math.min(4, this.flapMultiplier * 1.75);
+    this.resolutionStep = step;
+    this.frameTimes = [];
+    this.cooldownSec = up ? this.config.cooldownSec * this.flapMultiplier : 1;
+    this.lastReason = `Resolution ${Math.round(RESOLUTION_STEPS[step] * 100)}%`;
+    this.onApplyResolution?.(RESOLUTION_STEPS[step]);
+  }
+
   private applyTransition(nextTier: QualityTier, dir: 'up' | 'down', detail: string): void {
     if (this.lastTransitionDir && this.lastTransitionDir !== dir) {
       this.flapMultiplier = Math.min(4.0, this.flapMultiplier * 1.75);
@@ -232,6 +251,7 @@ export class AdaptiveQuality {
     this.lastTransitionDir = dir;
     const prev = this.currentTier;
     this.currentTier = nextTier;
+    this.frameTimes = [];
     this.transitions++;
     this.cooldownSec = this.config.cooldownSec * this.flapMultiplier;
     this.lastReason = `Auto ${prev} → ${nextTier} (${detail})`;
@@ -244,7 +264,7 @@ export class AdaptiveQuality {
       mode: this.mode,
       currentTier: this.currentTier,
       recommendedTier: this.recommendedTier,
-      currentDpr: spec.renderScale,
+      currentDpr: spec.renderScale * RESOLUTION_STEPS[this.resolutionStep],
       rollingP50Ms: Number(this.rollingP50Ms.toFixed(2)),
       rollingFps: this.rollingP50Ms > 0 ? Math.round(1000 / this.rollingP50Ms) : 60,
       lastReason: this.lastReason,

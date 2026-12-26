@@ -1,5 +1,5 @@
 /**
- * Post-processing for the medium and high tiers (TSL).
+ * Post-processing for the medium and high tiers, and for art styles on every tier (TSL).
  * Works in linear HDR: scene -> bloom -> gentle split-tone grade -> vignette. Tone mapping and
  * sRGB conversion are applied exactly once, by the renderer, so every quality tier matches.
  */
@@ -8,6 +8,7 @@ import { Fn, float, length, luminance, max, mix, pass, renderOutput, screenUV, s
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import { fxaa } from 'three/examples/jsm/tsl/display/FXAANode.js';
 import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
+import { ArtStyleId, buildArtStyle } from '../art/artStyles.js';
 import { TimeOfDayState } from './timeOfDay.js';
 
 export interface PostProcessingConfig {
@@ -27,6 +28,8 @@ export class PostProcessingSystem {
 
   private uWarm = uniform(new THREE.Color(1.02, 1.01, 0.98));
   private uCool = uniform(new THREE.Color(0.99, 1, 1.02));
+  private style: ArtStyleId = 'diorama';
+  private scenePass: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
   private disposables: Array<{ dispose?: () => void }> = [];
 
   constructor(
@@ -52,7 +55,10 @@ export class PostProcessingSystem {
     for (const d of this.disposables) d.dispose?.();
     this.disposables = [];
     try {
-      const scenePass = pass(this.scene, this.camera);
+      const styled = this.style !== 'diorama';
+      // Styles read the depth buffer, which cannot be sampled while multisampled.
+      const scenePass = styled ? pass(this.scene, this.camera, { samples: 0 }) : pass(this.scene, this.camera);
+      this.scenePass = scenePass as unknown as typeof this.scenePass;
       const sceneColor = scenePass.getTextureNode();
       const glow = this.config.enableBloom
         ? bloom(sceneColor, this.config.bloomStrength, 0.55, this.config.bloomThreshold)
@@ -76,7 +82,12 @@ export class PostProcessingSystem {
       })();
 
       const post = new THREE.PostProcessing(this.renderer);
-      if (this.config.enableAntialiasing) {
+      const art = buildArtStyle(this.style, sceneColor, scenePass.getTextureNode('depth'),
+        Boolean((this.renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend));
+      if (art) {
+        post.outputColorTransform = false;
+        post.outputNode = this.config.enableAntialiasing && this.style !== 'pixel' ? fxaa(art) : art;
+      } else if (this.config.enableAntialiasing) {
         // FXAA needs display-referred colour, so output conversion moves in front of it.
         post.outputColorTransform = false;
         post.outputNode = fxaa(renderOutput(graded));
@@ -100,6 +111,29 @@ export class PostProcessingSystem {
   public render(): void {
     if (this.postProcessing && this.isSupported) this.postProcessing.render();
     else this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Draws another scene through the same pipeline (the Camp shares the player's art style). */
+  public renderScene(scene: THREE.Scene, camera: THREE.Camera): void {
+    if (!this.scenePass) return void this.renderer.render(scene, camera);
+    this.scenePass.scene = scene;
+    this.scenePass.camera = camera;
+    try {
+      this.render();
+    } finally {
+      this.scenePass.scene = this.scene;
+      this.scenePass.camera = this.camera;
+    }
+  }
+
+  public setStyle(style: ArtStyleId): void {
+    if (style === this.style) return;
+    this.style = style;
+    this.initPipeline();
+  }
+
+  public get isStyled(): boolean {
+    return this.style !== 'diorama' && this.isSupported;
   }
 
   public setQuality(tier: QualityTier): void {
