@@ -26,9 +26,13 @@ import {
   formatDeviceProfileOneLine,
   AdaptiveQuality,
   DeviceProfile,
-  AdaptiveQualityMode
+  AdaptiveQualityMode,
+  ART_STYLES,
+  ART_STYLE_KEY,
+  ArtStyleId
 } from '@na/engine';
-import { ByteBPE, PlayerModel, TextGenerator, createPlayerGenerator, decodePlayerModel, encodePlayerModel, listPlayerModels, savePlayerModel, toTinyGPT, loadShippedBrowserAssets, fetchValidatedAsset, SHIPPED_TOKENIZER_ID, CORPUS_PROVENANCE, NGramEngine, NGRAM_CANONICAL_GATES, assertSameTokenizerForGate, resolveTrainerOverride, selectEffectiveTrainerBackend, getTrainingBudget, setTrainerOverride } from '@na/ml-core';
+import { ByteBPE, PlayerModel, TextGenerator, createPlayerGenerator, decodePlayerModel, deletePlayerModel, getPlayerId, GpuContext, encodePlayerModel, listPlayerModels, savePlayerModel, toTinyGPT, loadShippedBrowserAssets, fetchValidatedAsset, SHIPPED_TOKENIZER_ID, CORPUS_PROVENANCE, NGramEngine, NGRAM_CANONICAL_GATES, assertSameTokenizerForGate, resolveTrainerOverride, selectEffectiveTrainerBackend, getTrainingBudget, setTrainerOverride } from '@na/ml-core';
+import type { LabTab } from '@na/ui/lab/LabModal.js';
 import type { RealRuntime } from '@na/ui/workbench/RealRuntime.js';
 
 (window as any).__THREE = THREE;
@@ -73,6 +77,9 @@ const loadOracleModal = () => import('@na/ui/oracle/OracleModal.js').then(module
 const OracleModal = lazyScreen(loadOracleModal);
 const loadLoomModal = () => import('@na/ui/loom/LoomModal.js').then(module => ({ default: module.LoomModal }));
 const LoomModal = lazyScreen(loadLoomModal);
+
+const loadLabModal = () => import('@na/ui/lab/LabModal.js').then(module => ({ default: module.LabModal }));
+const LabModal = lazyScreen(loadLabModal);
 
 const ELDER_ID = 'elder';
 /** Typing must never move the character or open panels. */
@@ -194,10 +201,15 @@ export class NeuroArenaGame {
   private loomContainer: HTMLElement;
   private loomRoot: ReactDOM.Root;
   private isLoomOpen = false;
+  private labRoot: ReactDOM.Root | null = null;
+  private isLabOpen = false;
+  private labTab: LabTab | undefined;
   private elder: TextGenerator | null = null;
   /** Trained by this player, newest first. */
   private playerModels: PlayerModel[] = [];
   private playerGenerators = new Map<string, Promise<TextGenerator>>();
+  /** One graphics device for every model that speaks. */
+  private speechGpu: Promise<GpuContext> | null = null;
   private oracleModelId = ELDER_ID;
   private minimap!: Minimap;
   private npcLine = new Map<string, number>();
@@ -329,6 +341,7 @@ export class NeuroArenaGame {
       onWorkbench: () => this.openWorkbench(),
       onOracle: () => this.toggleOracle(true),
       onCodex: () => this.toggleCodex(true),
+      onLab: () => this.toggleLab(true),
       onAudioToggle: () => this.toggleMute()
     });
 
@@ -509,7 +522,7 @@ export class NeuroArenaGame {
         this.characters?.setQualityTier(nextTier);
         this.statsOverlay?.selectTier(this.adaptiveQuality?.getMode() ?? nextTier);
         this.renderLumenSubtitles();
-      });
+      }, undefined, (scale) => this.world.setResolutionScale(scale));
       this.activeTier = this.adaptiveQuality.getCurrentTier();
       console.info(formatDeviceProfileOneLine(profile, this.activeTier));
 
@@ -545,7 +558,7 @@ export class NeuroArenaGame {
       requestAnimationFrame(waitForGround);
     });
     // Load optional screens and retain the existing diagnostics namespace in idle slices.
-    const prefetch = [loadWorkbench, loadObservatoryModal, loadCodexModal, loadOracleModal, loadLoomModal,
+    const prefetch = [loadWorkbench, loadObservatoryModal, loadCodexModal, loadOracleModal, loadLoomModal, loadLabModal,
       () => (window as any).__loadMLCore()];
     const schedulePrefetch = () => {
       const load = prefetch.shift();
@@ -617,7 +630,7 @@ export class NeuroArenaGame {
   private isPanelOpen(): boolean {
     return (
       this.capabilityModal.isOpen || this.isVaultOpen || this.isCodexOpen || this.isObservatoryOpen || this.isOracleOpen ||
-      this.isLoomOpen || this.isWorkbenchOpen || this.isBenchmarkOpen || this.isCharacterDevOpen || this.hud.isHelpOpen
+      this.isLoomOpen || this.isLabOpen || this.isWorkbenchOpen || this.isBenchmarkOpen || this.isCharacterDevOpen || this.hud.isHelpOpen
     );
   }
 
@@ -646,7 +659,14 @@ export class NeuroArenaGame {
         [KEYMAP.oracle.code]: () => this.toggleOracle(),
         [KEYMAP.observatory.code]: () => (this.isObservatoryOpen ? this.closeObservatory() : this.openObservatory()),
         [KEYMAP.loom.code]: () => this.toggleLoom(),
-        KeyH: () => this.hud.toggleHelp(),
+        [KEYMAP.lab.code]: () => this.toggleLab(),
+        KeyH: () => {
+          // Help lives inside the HUD, which is hidden behind panels and in the Camp.
+          if (this.isCampActive) return;
+          const open = !this.hud.isHelpOpen;
+          this.closeAllModals();
+          this.hud.toggleHelp(open);
+        },
         KeyM: () => this.toggleMute()
       };
       if (!e.repeat && !e.shiftKey && panels[e.code]) {
@@ -659,6 +679,7 @@ export class NeuroArenaGame {
 
       if (!e.repeat) {
         if (e.code === 'KeyN') return this.minimap.toggle();
+        if (e.code === KEYMAP.art_style.code) return this.nextArtStyle();
         if (e.code === 'KeyP') return this.toggleFreeFly();
         if (e.code === KEYMAP.debug_panel.code) return this.toggleDebugPanel();
         if (e.shiftKey && e.code === 'KeyK') return this.openCharacterDev();
@@ -815,7 +836,7 @@ export class NeuroArenaGame {
     this.closeAllModals();
     this.director.handleEvent(tutorialEvents.observatoryEntered());
     this.hasOpenedObservatory = true;
-    const mine = this.playerModels.find((m) => m.id === this.oracleModelId) ?? this.playerModels[0];
+    const mine = this.playerModels.find((m) => m.id === this.oracleModelId) ?? this.ownModels[0];
     this.audio.playUIOpen();
     this.isObservatoryOpen = true;
 
@@ -1057,7 +1078,17 @@ export class NeuroArenaGame {
       onDiagnostics: (findings) => {
         this.campScene?.onDiagnosticsFindings(findings);
       },
-      onStateChange: (state) => {
+      onStateChange: (state, error) => {
+        if (state === 'error') {
+          this.setFocusTraining(false);
+          this.trainingPausedForFrames = false;
+          this.updateTrainingControls();
+          if (this.isCampActive) {
+            this.closeAllModals();
+            this.exitCamp();
+          }
+          this.hud.say('Training stopped', `${error ?? 'Something went wrong.'} Your pages are safe. Open the Workbench to try again.`);
+        }
         if (state === 'completed') {
           this.isTrainingCompleted = true;
           this.setFocusTraining(false);
@@ -1146,6 +1177,7 @@ export class NeuroArenaGame {
           }
         },
         onOpenOracle: () => this.toggleOracle(true),
+        onOpenLab: () => this.toggleLab(true, 'guess'),
         onOpenAutopsy: () => {
           this.exitCamp();
           this.openWorkbench();
@@ -1199,6 +1231,7 @@ export class NeuroArenaGame {
     if (this.isLoomOpen) {
       this.toggleLoom(false);
     }
+    if (this.isLabOpen) this.toggleLab(false);
   }
 
   public setPhotoSpot(spotId: string, qualityTier?: QualityTier): void {
@@ -1318,20 +1351,77 @@ export class NeuroArenaGame {
   private adoptModels(models: PlayerModel[], selectNewest = this.playerModels.length === 0): void {
     this.playerModels = models.filter((m, i) => models.findIndex((o) => o.id === m.id) === i);
     if (selectNewest && this.playerModels.length > 0) this.oracleModelId = this.playerModels[0].id;
-    this.characters.companion.emit({ type: 'evolve', stage: this.playerModels.length === 0 ? 'pebble' : this.playerModels.some((m) => m.bigramLoss && m.bestValLoss < m.bigramLoss) ? 'elder_s' : 'scout' });
+    this.characters.companion.emit({ type: 'evolve', stage: this.ownModels.length === 0 ? 'pebble' : this.ownModels.some((m) => m.bigramLoss && m.bestValLoss < m.bigramLoss) ? 'elder_s' : 'scout' });
     if (this.isOracleOpen) this.renderOracle();
+    if (this.isLabOpen) this.renderLab();
   }
 
-  private getSpeakingGenerator(): Promise<TextGenerator> {
-    const mine = this.playerModels.find((m) => m.id === this.oracleModelId);
+  /** Models this player trained; friends' models can speak but never count as progress. */
+  private get ownModels(): PlayerModel[] {
+    return this.playerModels.filter((m) => !m.imported);
+  }
+
+  private saveModelFile(id: string): void {
+    const model = this.playerModels.find((m) => m.id === id);
+    if (!model) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([encodePlayerModel(model) as Uint8Array<ArrayBuffer>]));
+    link.download = `${model.name.replace(/[^\w-]+/g, '_')}.napm`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  /** Loads a model file and returns its id. Only the player's own backups come back as their own work. */
+  private async loadModelFile(file: File): Promise<string> {
+    const model = decodePlayerModel(new Uint8Array(await file.arrayBuffer()));
+    model.imported = model.owner !== getPlayerId();
+    const known = this.playerModels.find((m) => m.id === model.id);
+    if (known && !known.imported) return known.id;
+    await savePlayerModel(model);
+    this.forgetGenerator(model.id);
+    this.adoptModels([...this.playerModels.filter((m) => m.id !== model.id), model].sort((a, b) => b.trainedAt - a.trainedAt), false);
+    return model.id;
+  }
+
+  private async continueLine(modelId: string, prompt: string, seed: number): Promise<string> {
+    const generator = await this.getSpeakingGenerator(modelId);
+    let text = '';
+    for await (const t of generator.generate(prompt, { temperature: 0.8, topK: 40, topP: 0.92, maxTokens: 36, seed })) text += t.token;
+    return text;
+  }
+
+  private getSpeakingGenerator(modelId = this.oracleModelId): Promise<TextGenerator> {
+    const mine = this.playerModels.find((m) => m.id === modelId);
     if (!mine) return this.getElderGenerator();
     let generator = this.playerGenerators.get(mine.id);
     if (!generator) {
-      generator = createPlayerGenerator(mine, this.isCompatibilityMode());
+      generator = createPlayerGenerator(mine, this.isCompatibilityMode(), () => this.getSpeechGpu());
       generator.catch(() => this.playerGenerators.delete(mine.id)); // let the next attempt start clean
-      this.playerGenerators.set(mine.id, generator);
     }
+    // Most recent last. Keeping one spare lets a model finish its line after the player picks another.
+    this.playerGenerators.delete(mine.id);
+    this.playerGenerators.set(mine.id, generator);
+    for (const id of [...this.playerGenerators.keys()].slice(0, -2)) this.forgetGenerator(id);
     return generator;
+  }
+
+  private forgetGenerator(id: string): void {
+    const generator = this.playerGenerators.get(id);
+    this.playerGenerators.delete(id);
+    generator?.then((g) => g.destroy?.(), () => {});
+  }
+
+  private getSpeechGpu(): Promise<GpuContext> {
+    if (!this.speechGpu) {
+      const forget = () => {
+        this.speechGpu = null;
+        this.elder = null;
+        this.playerGenerators.clear();
+      };
+      this.speechGpu = GpuContext.create(forget);
+      this.speechGpu.catch(forget);
+    }
+    return this.speechGpu;
   }
 
   /** The shipped Elder: full size on WebGPU, the 287 KB Elder Pebble on the CPU. */
@@ -1345,7 +1435,7 @@ export class NeuroArenaGame {
       const { manifest, weights } = await ml.loadElderPebbleCheckpoint();
       this.elder = new ml.CpuOracleGenerator(manifest.config, weights, tokenizer);
     } else {
-      const [context, { manifest, weights }] = await Promise.all([ml.GpuContext.create(), ml.loadElderCheckpoint('/assets/elder_preset_s.bin')]);
+      const [context, { manifest, weights }] = await Promise.all([this.getSpeechGpu(), ml.loadElderCheckpoint('/assets/elder_preset_s.bin')]);
       this.elder = new ml.GpuKvModel(context, manifest.config, weights, tokenizer);
     }
     return this.elder;
@@ -1383,7 +1473,7 @@ export class NeuroArenaGame {
       React.createElement(OracleModal, {
         isOpen: this.isOracleOpen,
         models: [
-          ...this.playerModels.map((m) => ({ id: m.id, name: m.name, detail: this.describeModel(m), mine: true })),
+          ...this.playerModels.map((m) => ({ id: m.id, name: m.imported ? `${m.name} (friend)` : m.name, detail: this.describeModel(m), mine: true })),
           { id: ELDER_ID, name: 'The Elder', detail: this.isCompatibilityMode() ? '270k weights, made by the game (287 KB download)' : '941k weights, trained on 40 plays, made by the game', mine: false }
         ],
         activeModelId: speakingElder ? ELDER_ID : this.oracleModelId,
@@ -1396,23 +1486,16 @@ export class NeuroArenaGame {
           if (model) this.renameModel(model, name);
         },
         onExportModel: (id: string) => {
-          const model = this.playerModels.find((m) => m.id === id);
-          if (!model) return;
-          const link = document.createElement('a');
-          link.href = URL.createObjectURL(new Blob([encodePlayerModel(model) as Uint8Array<ArrayBuffer>]));
-          link.download = `${model.name.replace(/[^\w-]+/g, '_')}.napm`;
-          link.click();
-          URL.revokeObjectURL(link.href);
+          this.saveModelFile(id);
         },
         onImportModel: async (file: File) => {
-          try {
-            const model = { ...decodePlayerModel(new Uint8Array(await file.arrayBuffer())), trainedAt: Date.now() };
-            await savePlayerModel(model);
-            this.playerGenerators.delete(model.id);
-            this.adoptModels([model, ...this.playerModels.filter((m) => m.id !== model.id)], true);
-          } catch (err) {
-            this.hud.say('Oracle', err instanceof Error ? err.message : 'That file could not be read.');
-          }
+          this.oracleModelId = await this.loadModelFile(file);
+          this.renderOracle();
+        },
+        onDeleteModel: (id: string) => {
+          this.forgetGenerator(id);
+          void deletePlayerModel(id).catch((err) => console.warn('Could not delete the model:', err));
+          this.adoptModels(this.playerModels.filter((m) => m.id !== id), this.oracleModelId === id);
         },
         onClose: () => this.toggleOracle(false),
         onOpenCodex: (entryId?: string) => this.toggleCodex(true, entryId as CodexConceptId),
@@ -1450,6 +1533,85 @@ export class NeuroArenaGame {
       });
     }
     this.renderLoom();
+  }
+
+  private setArtStyle(id: ArtStyleId): void {
+    this.world.setArtStyle(id);
+    try { localStorage.setItem(ART_STYLE_KEY, id); } catch {}
+    this.renderLumenSubtitles();
+  }
+
+  private nextArtStyle(): void {
+    const next = ART_STYLES[(ART_STYLES.findIndex((s) => s.id === this.world.artStyle) + 1) % ART_STYLES.length];
+    this.setArtStyle(next.id);
+    this.audio.playUITick();
+    this.showRegionBanner(next.label, 'Art style');
+  }
+
+  public toggleLab(open = !this.isLabOpen, tab?: LabTab): void {
+    if (open !== this.isLabOpen) {
+      if (open) {
+        this.closeAllModals();
+        this.audio.playUIOpen();
+      } else this.audio.playUIClose();
+    }
+    this.isLabOpen = open;
+    this.labTab = tab;
+    if (open && !this.shippedValTokens) void this.shippedAssetsReady.then(() => { if (this.isLabOpen) this.renderLab(); });
+    this.renderLab();
+  }
+
+  private loadLabModel = async () => {
+    const ml = await import('@na/ml-core');
+    // The Lab's lines are cut with the shipped tokenizer, so only models that speak it can take part.
+    const mine = this.ownModels.find((m) => m.tokenizerId === SHIPPED_TOKENIZER_ID);
+    if (mine) return { model: ml.toTinyGPT(mine), name: mine.name, mine: true };
+    const { manifest, weights } = await ml.loadElderPebbleCheckpoint();
+    const model = new ml.TinyGPT(manifest.config, 1);
+    model.params.set(weights);
+    return { model, name: 'Pebble', mine: false };
+  };
+
+  private renderLab(): void {
+    if (!this.labRoot) {
+      if (!this.isLabOpen) return;
+      const container = document.createElement('div');
+      container.id = 'app-lab-container';
+      this.uiContainer.appendChild(container);
+      this.labRoot = ReactDOM.createRoot(container);
+    }
+    this.labRoot.render(
+      React.createElement(LabModal, {
+        isOpen: this.isLabOpen,
+        initialTab: this.labTab,
+        onClose: () => this.toggleLab(false),
+        tokenizer: this.shippedBpe,
+        unseen: this.shippedValTokens,
+        loadModel: this.loadLabModel,
+        worldPages: this.shardWorld.worldState.shards,
+        models: this.playerModels,
+        battle: {
+          models: [
+            ...this.playerModels.map((m) => ({ id: m.id, name: m.name, loss: m.bestValLoss, tokenizerId: m.tokenizerId, imported: m.imported })),
+            { id: ELDER_ID, name: 'The Elder' }
+          ],
+          onSpeak: (id: string, prompt: string, seed: number) => this.continueLine(id, prompt, seed),
+          onLoadFriend: (file: File) => this.loadModelFile(file),
+          onSaveModel: (id: string) => this.saveModelFile(id)
+        },
+        onStationDone: (_id, all) => {
+          if (all) this.audio.playTrainingSuccess();
+          else this.audio.playCodexDiscovery();
+          this.characters.companion.emit({ type: 'checkpoint_saved' });
+        },
+        onGo: (where) => {
+          this.toggleLab(false);
+          if (where === 'workbench') this.openWorkbench();
+          else if (where === 'oracle') this.toggleOracle(true);
+          else if (where === 'observatory') this.openObservatory();
+        }
+      })
+    );
   }
 
   private renderLoom(): void {
@@ -1507,7 +1669,7 @@ export class NeuroArenaGame {
       case 'scholar_teal': return true;
       case 'ridge_amber': return done.includes('tutorial_cache_sweep');
       case 'hollow_violet': return done.includes('fen_observatory_unlocked') || this.hasOpenedObservatory;
-      case 'fen_sage': return this.playerModels.some((m) => m.bigramLoss !== undefined && m.bestValLoss < m.bigramLoss);
+      case 'fen_sage': return this.ownModels.some((m) => m.bigramLoss !== undefined && m.bestValLoss < m.bigramLoss);
       case 'shore_coral': return new LeakQuestManager().getState().completed;
       case 'verdict_gold': return localStorage.getItem('na_verdict_history_v1') !== null;
     }
@@ -1525,6 +1687,7 @@ export class NeuroArenaGame {
         director: this.director,
         compact: this.panelWasOpen || this.isCampActive,
         onExportTelemetry: () => this.director.getTelemetry().downloadTelemetryReport(),
+        artStyles: { value: this.world.artStyle, options: ART_STYLES, onPick: (id: string) => this.setArtStyle(id as ArtStyleId) },
         looks: {
           value: this.activePlayerPalette,
           options: Object.values(PLAYER_PALETTES).map((p) => ({ id: p.id, label: p.label, hint: p.unlockHint, unlocked: this.isPaletteUnlocked(p.id) })),
@@ -1618,7 +1781,7 @@ export class NeuroArenaGame {
     );
   }
 
-  private showRegionBanner(regionName: string): void {
+  private showRegionBanner(regionName: string, kicker = 'Entering region'): void {
     if (!this.regionBannerEl) {
       this.regionBannerEl = document.createElement('div');
       this.regionBannerEl.style.cssText = `
@@ -1645,7 +1808,7 @@ export class NeuroArenaGame {
         box-shadow: 0 12px 32px var(--na-overlay, rgba(0, 0, 0, 0.6));
       ">
         <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--na-accent-cool, #4FB3A9); font-family: var(--na-font-mono, monospace);">
-          ENTERING REGION
+          ${kicker}
         </div>
         <div style="font-family: var(--na-font-display, serif); font-size: 19px; font-weight: 600; color: var(--na-text, #E8E4DA); margin-top: 2px;">
           ${regionName}
@@ -1687,7 +1850,7 @@ export class NeuroArenaGame {
       else if (this.activeNearbyTerminal) prompt = { key: 'E', text: `Open ${this.activeNearbyTerminal.title}` };
     }
 
-    const newest = this.playerModels[0];
+    const newest = this.ownModels[0];
     this.hud.update({
       place: atClearing ? 'The Clearing' : inside ? region.name : 'The Wilds',
       placeDetail: partOfDay,
@@ -1801,7 +1964,9 @@ export class NeuroArenaGame {
       const nowMs = performance.now();
       if (this.campScene.shouldRenderFrame(nowMs)) {
         this.campScene.update(dt);
-        this.world.renderer.render(this.campScene.scene, this.campScene.camera);
+        const post = this.world.environment.postProcessing;
+        if (post.isStyled) post.renderScene(this.campScene.scene, this.campScene.camera);
+        else this.world.renderer.render(this.campScene.scene, this.campScene.camera);
         this.renderedFrames++;
         if (overlayDue) this.renderCampOverlay();
       }

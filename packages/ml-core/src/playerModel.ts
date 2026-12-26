@@ -30,6 +30,10 @@ export interface PlayerModelInfo {
   bigramLoss?: number;
   trigramLoss?: number;
   trainedAt: number;
+  /** Random id of the player who trained it (see getPlayerId). */
+  owner?: string;
+  /** Trained by someone else. */
+  imported?: boolean;
 }
 
 export interface PlayerModel extends PlayerModelInfo {
@@ -38,6 +42,8 @@ export interface PlayerModel extends PlayerModelInfo {
 
 /** What both the WebGPU and the WASM generator provide. */
 export interface TextGenerator {
+  /** Frees graphics memory; the WASM generator has none. */
+  destroy?(): void;
   generate(
     prompt: string,
     options: { temperature?: number; topK?: number; topP?: number; repetitionPenalty?: number; maxTokens?: number; seed?: number; signal?: AbortSignal }
@@ -46,8 +52,17 @@ export interface TextGenerator {
 
 const DB_NAME = 'neuroarena_models';
 const STORE = 'models';
-const KEEP = 12;
 const MAGIC = 0x4d50414e; // "NAPM"
+
+const PLAYER_KEY = 'na_player_id';
+let playerId = '';
+/** A random id that says nothing about the player. It travels with save files, so restored models stay theirs. */
+export function getPlayerId(): string {
+  try { playerId = localStorage.getItem(PLAYER_KEY) || playerId; } catch { /* private window */ }
+  if (!playerId) playerId = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+  try { localStorage.setItem(PLAYER_KEY, playerId); } catch { /* kept for this session */ }
+  return playerId;
+}
 
 /** Used when IndexedDB is unavailable (private windows, Node). */
 const memory = new Map<string, PlayerModel>();
@@ -80,7 +95,15 @@ async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore
 /** Newest first. */
 export async function listPlayerModels(): Promise<PlayerModel[]> {
   const all = await transact<PlayerModel[]>('readonly', (s) => s.getAll(), () => [...memory.values()]);
-  return all.sort((a, b) => b.trainedAt - a.trainedAt);
+  return all.filter((m) => {
+    try {
+      assertComplete(m);
+      return true;
+    } catch (err) {
+      console.warn(`[PlayerModel] Skipping stored model ${m?.id}:`, err);
+      return false;
+    }
+  }).sort((a, b) => b.trainedAt - a.trainedAt);
 }
 
 export async function savePlayerModel(model: PlayerModel): Promise<void> {
@@ -89,11 +112,28 @@ export async function savePlayerModel(model: PlayerModel): Promise<void> {
     memory.set(model.id, model);
     return model.id;
   });
-  for (const old of (await listPlayerModels()).slice(KEEP)) await deletePlayerModel(old.id);
 }
 
 export async function deletePlayerModel(id: string): Promise<void> {
   await transact<undefined>('readwrite', (s) => s.delete(id), () => void memory.delete(id));
+}
+
+/** Says what is wrong with a model's description, or returns null. Screens format these fields without checking. */
+function describeInfoProblem(info: Partial<PlayerModelInfo>): string | null {
+  for (const key of ['id', 'name', 'tokenizerJson', 'tokenizerId'] as const) {
+    if (typeof info[key] !== 'string' || info[key] === '') return `${key} is missing`;
+  }
+  for (const key of ['params', 'bestValLoss', 'bestStep', 'steps', 'trainTokens', 'pages', 'trainedAt'] as const) {
+    if (!Number.isFinite(info[key])) return `${key} is missing`;
+  }
+  for (const key of ['bigramLoss', 'trigramLoss'] as const) {
+    if (info[key] !== undefined && !Number.isFinite(info[key])) return `${key} is not a number`;
+  }
+  for (const key of ['vocabSize', 'dModel', 'nLayers', 'nHeads', 'dFF', 'contextLen'] as const) {
+    const value = info.config?.[key];
+    if (!Number.isInteger(value) || value! < 1) return `config.${key} is missing`;
+  }
+  return null;
 }
 
 /** Rejects weights that do not fit their architecture or never trained, before anything loads them. */
@@ -105,6 +145,15 @@ export function assertUsable(model: PlayerModel): void {
   let energy = 0;
   for (let i = 0; i < model.weights.length; i++) energy += Math.abs(model.weights[i]);
   if (!Number.isFinite(energy) || energy === 0) throw new Error('Model weights are empty or not finite.');
+}
+
+/** Everything a screen or generator relies on: description, tokenizer and weights. */
+function assertComplete(model: PlayerModel): void {
+  const problem = describeInfoProblem(model);
+  if (problem) throw new Error(`This model file is incomplete: ${problem}.`);
+  if (ByteBPE.fromJSON(model.tokenizerJson).vocabSize > model.config.vocabSize) throw new Error('This model file is damaged: its tokenizer does not fit its network.');
+  if (!(model.weights instanceof Float32Array)) throw new Error('This model file is damaged: its weights are missing.');
+  assertUsable(model);
 }
 
 export function encodePlayerModel(model: PlayerModel): Uint8Array {
@@ -130,16 +179,16 @@ export function decodePlayerModel(bytes: Uint8Array): PlayerModel {
   const info = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + headerLength))) as PlayerModelInfo;
   const weights = new Float32Array(bytes.slice(8 + headerLength).buffer);
   const model = { ...info, weights };
-  assertUsable(model);
+  assertComplete(model);
   return model;
 }
 
-/** WebGPU KV-cache generator when a device is available, single-thread WASM otherwise. */
-export async function createPlayerGenerator(model: PlayerModel, preferCpu = false): Promise<TextGenerator> {
+/** WebGPU KV-cache generator when a device is available, single-thread WASM otherwise. Pass `gpu` to share one device between models. */
+export async function createPlayerGenerator(model: PlayerModel, preferCpu = false, gpu: () => Promise<GpuContext> = () => GpuContext.create()): Promise<TextGenerator> {
   const tokenizer = ByteBPE.fromJSON(model.tokenizerJson);
   if (!preferCpu && typeof navigator !== 'undefined' && (navigator as Navigator & { gpu?: unknown }).gpu) {
     try {
-      return new GpuKvModel(await GpuContext.create(), model.config, model.weights, tokenizer);
+      return new GpuKvModel(await gpu(), model.config, model.weights, tokenizer);
     } catch (err) {
       console.warn('[PlayerModel] WebGPU generator unavailable, using WASM:', err);
     }

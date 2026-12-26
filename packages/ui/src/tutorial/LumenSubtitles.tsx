@@ -27,6 +27,8 @@ export interface LumenSubtitlesProps {
   performanceSettings?: PerformanceSettingsProps;
   /** Suit colours, some still locked. */
   looks?: { value: string; options: Array<{ id: string; label: string; hint: string; unlocked: boolean }>; onPick: (id: string) => void };
+  /** Ways to draw the world. */
+  artStyles?: { value: string; options: ReadonlyArray<{ id: string; label: string; hint: string }>; onPick: (id: string) => void };
   /** A panel is open: shrink to one line along the bottom so the instruction stays readable. */
   compact?: boolean;
 }
@@ -47,7 +49,7 @@ const Chips = <T extends string>({ label, value, options, onPick }: { label: str
   </fieldset>
 );
 
-export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onExportTelemetry, performanceSettings: perf, looks, compact = false }) => {
+export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onExportTelemetry, performanceSettings: perf, looks, artStyles, compact = false }) => {
   const [state, setState] = useState<TutorialState>(() => director.getState());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [minimised, setMinimised] = useState(false);
@@ -73,7 +75,7 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onExpo
         <div className="na-hud-panel na-lumen-settings">
           {perf && (
             <>
-              <Chips label="Graphics" value={perf.overrideMode} options={QUALITY} onPick={perf.onChangeOverride} />
+              <Chips label="Quality" value={perf.overrideMode} options={QUALITY} onPick={perf.onChangeOverride} />
               {perf.onChangeTrainerOverride && <Chips label="Train on" value={perf.trainerOverride ?? 'auto'} options={TRAINER} onPick={perf.onChangeTrainerOverride} />}
               {(perf.trainingBackend !== 'webgpu' || perf.trainerOverride === 'cpu') && (
                 <p data-testid="settings-compatibility-mode-banner">
@@ -81,6 +83,12 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onExpo
                 </p>
               )}
             </>
+          )}
+          {artStyles && (
+            <fieldset>
+              <legend>Art style</legend>
+              {artStyles.options.map((o) => <button key={o.id} className="na-chip" aria-pressed={artStyles.value === o.id} title={o.hint} onClick={() => artStyles.onPick(o.id)}>{o.label}</button>)}
+            </fieldset>
           )}
           {looks && (
             <fieldset>

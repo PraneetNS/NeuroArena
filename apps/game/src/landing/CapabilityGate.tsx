@@ -12,6 +12,7 @@ import {
   resetGameData,
   StorageEstimateInfo
 } from './dataSafety.js';
+import { DUEL_ROUNDS, Duel, scoreOf } from '@na/ui/lab/duelLink.js';
 import { FeedbackModal } from './feedbackExport.js';
 import './landing.css';
 
@@ -30,13 +31,18 @@ export interface CapabilityAudit {
 }
 
 export interface CapabilityGateProps {
+  /** A friend's challenge from the link that opened the page. */
+  duel?: Duel | null;
+  onAcceptDuel?: () => void;
   onLaunchGame: () => void;
   onOpenDiagnostics?: () => void;
 }
 
 export const CapabilityGate: React.FC<CapabilityGateProps> = ({
   onLaunchGame,
-  onOpenDiagnostics
+  onOpenDiagnostics,
+  duel,
+  onAcceptDuel
 }) => {
   const [audit, setAudit] = useState<CapabilityAudit | null>(null);
   const [storage, setStorage] = useState<StorageEstimateInfo | null>(null);
@@ -154,8 +160,8 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
   const handleExport = async () => {
     setStatus('Preparing your save file…');
     try {
-      await exportSaveFile();
-      setStatus('Save file downloaded.');
+      const missing = await exportSaveFile();
+      setStatus(missing.length === 0 ? 'Save file downloaded.' : `Save file downloaded, but it is missing ${missing.join(', ')}, which could not be read.`);
     } catch (err) {
       setStatus(`The save file could not be created: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -186,13 +192,20 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
       <div className="na-title-shade">
         <main>
           <h1>NeuroArena</h1>
+          {duel && (
+            <section className="challenge" aria-label="Challenge">
+              <h2>{duel.name} challenges you</h2>
+              <p>Guess the hidden word in eight lines from plays. {duel.name} got {scoreOf(duel.hits)} of {DUEL_ROUNDS}. It takes about two minutes.</p>
+              <button className="enter" onClick={onAcceptDuel} autoFocus>Accept the challenge</button>
+            </section>
+          )}
           <p className="lead">Walk an open world made of words. Collect its pages, throw out the junk, and train a language model that is entirely your own.</p>
           <ol>
             <li><b>Collect.</b> Every glowing page is real text. Some of it is damaged, copied or worthless.</li>
             <li><b>Train.</b> A small GPT learns from your pages, on this computer, in about a minute.</li>
             <li><b>Talk.</b> Give it a first line and hear what it learned from what you fed it.</li>
           </ol>
-          <button className="enter" onClick={onLaunchGame} autoFocus>{hasSave ? 'Continue' : 'Enter the world'}</button>
+          <button className="enter" onClick={onLaunchGame} autoFocus={!duel} data-quiet={Boolean(duel)}>{hasSave ? 'Continue' : 'Enter the world'}</button>
           {audit && !audit.webgpu && (
             <p className="under" data-testid="compatibility-mode-notice">
               This browser has no WebGPU, so training will use the processor with a smaller model. Everything else works the same.
