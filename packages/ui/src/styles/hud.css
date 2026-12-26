@@ -89,7 +89,7 @@
 .na-camp-sample { position: absolute; left: 16px; bottom: 62px; width: min(400px, 90vw); padding: 12px 16px; }
 .na-camp-sample span { font-size: 11px; color: var(--na-muted); }
 .na-camp-sample p { margin: 4px 0 0; font-family: var(--na-font-display); line-height: 1.5; white-space: pre-line; }
-.na-camp-controls { position: absolute; right: 16px; bottom: 56px; display: flex; gap: 6px; padding: 8px; }
+.na-camp-controls { position: absolute; right: 16px; bottom: 56px; max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 8px; }
 .na-camp-done { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(14, 17, 22, 0.6); }
 .na-camp-done section { width: min(580px, 92vw); padding: 28px 32px; background: var(--na-surface); border: 1px solid var(--na-line-strong); border-radius: var(--na-radius-lg); box-shadow: var(--na-elevation-3); }
 .na-camp-done h2 { margin: 0 0 16px; font-family: var(--na-font-display); font-size: var(--na-text-2xl); font-weight: 600; }

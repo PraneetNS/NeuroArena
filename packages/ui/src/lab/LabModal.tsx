@@ -285,8 +285,8 @@ const Attention: React.FC<{ kit: Kit }> = ({ kit }) => {
       <div className="na-lab-tokens na-lab-tokens--big">
         {ids.map((id, i) => (
           <button
-            key={i} aria-pressed={i === position} onClick={() => look(i)}
-            style={{ background: i <= position ? `color-mix(in srgb, var(--na-accent) ${Math.round((weights[i] / peak) * 75)}%, var(--na-raised))` : undefined, opacity: i > position ? 0.4 : 1 }}
+            key={i} aria-pressed={i === position} data-later={i > position} onClick={() => look(i)}
+            style={{ background: i <= position ? `color-mix(in srgb, var(--na-accent) ${Math.round((weights[i] / peak) * 75)}%, var(--na-raised))` : undefined }}
           >
             {show(kit.bpe.decode([id]))}{i <= position && <small>{percent(weights[i])}</small>}
           </button>
@@ -445,7 +445,7 @@ export const LabModal: React.FC<LabModalProps> = (props) => {
             <h3>{title}</h3>
             <button className="na-button na-button--ghost na-button--sm" onClick={onClose}>Close</button>
           </header>
-          {Station && error && !ready && <p>{error}</p>}
+          {Station && error && !ready && <p role="alert">{error}</p>}
           {Station && !ready && !error && <p role="status">Setting up the station…</p>}
           {Station && ready && (
             <Station

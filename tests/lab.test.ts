@@ -9,7 +9,7 @@ import { createWorldState } from '../packages/game-core/src/index.ts';
 import { JUNK_KINDS, OneSentenceTrainer, TOKEN_CHALLENGE, attentionAt, junkPages, labGoals, makeGuessRound, nearestWords, nextExperiment, nextLogits, softmax, trainOnMix, wordToken, worstExcerpt } from '../packages/ui/src/lab/labCore.ts';
 
 const bpe = ByteBPE.fromJSON(readFileSync('apps/game/public/data/bpe_1024.json', 'utf8'));
-const unseen = Uint16Array.from(bpe.encode(readFileSync('apps/game/public/data/starter_val_text.txt', 'utf8').slice(0, 160_000)));
+const unseen = Uint16Array.from(bpe.encode(readFileSync('apps/game/public/data/starter_val_text.txt', 'utf8').replace(/\r\n/g, '\n').slice(0, 160_000)));
 const pebble = unpackInt8BlockCheckpoint(new Uint8Array(readFileSync('apps/game/public/assets/elder_pebble_int8.bin')));
 const model = new TinyGPT(pebble.manifest.config, 1);
 model.params.set(pebble.weights);

@@ -29,7 +29,7 @@ const DuelPage: React.FC<{ duel: Duel; onEnterWorld: () => void; onClose: () => 
     <div className="na-duel-page">
       <main className="na-lab-body">
         <header>
-          <h3>{duel.name} challenges you</h3>
+          <h1>{duel.name} challenges you</h1>
           <button className="na-button na-button--ghost na-button--sm" onClick={onClose}>Leave</button>
         </header>
         <p>Eight lines from plays, each with one word hidden. Guess it, and see whether you know language better than {duel.name}. Pebble, a small language model, shows what it would have said.</p>

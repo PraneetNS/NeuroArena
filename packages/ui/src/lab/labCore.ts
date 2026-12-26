@@ -79,7 +79,14 @@ export function makeGuessRound(model: TinyGPT, bpe: ByteBPE, unseen: ArrayLike<n
     if (!words.has(answer) || /^[A-Za-z]/.test(after)) continue;
     const ids = Array.from({ length }, (_, i) => unseen[at + i]);
     const probs = softmax(nextLogits(model, ids));
-    const others = topTokens(probs, 60).filter((t) => t.id !== answer && words.has(t.id)).slice(0, 3);
+    // "Lord" and "lord" are different tokens but the same choice to a reader.
+    const taken = new Set([bpe.decode([answer]).toLowerCase()]);
+    const others = topTokens(probs, 60).filter((t) => {
+      const text = bpe.decode([t.id]).toLowerCase();
+      if (!words.has(t.id) || taken.has(text)) return false;
+      taken.add(text);
+      return true;
+    }).slice(0, 3);
     if (others.length < 3) continue;
     const options = [{ id: answer, p: probs[answer] }, ...others].map((o) => ({ ...o, text: bpe.decode([o.id]).trim() }));
     for (let i = options.length - 1; i > 0; i--) {

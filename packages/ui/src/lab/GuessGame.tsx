@@ -1,5 +1,5 @@
 /** "Guess the next word", alone or against a friend, and the box that turns a finished game into a link. */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ByteBPE, TinyGPT, Xoshiro128StarStar } from '@na/ml-core';
 import { GuessRound, makeGuessRound, openDuelRound } from './labCore.js';
 import { DUEL_ROUNDS, Duel, cleanName, corpusFingerprint, duelUrl, isLocalAddress, savePlayerName, savedPlayerName, scoreOf } from './duelLink.js';
@@ -41,7 +41,8 @@ export const ShareDuel: React.FC<{ rounds: GuessRound[]; hits: boolean[]; unseen
         <button className="na-button na-button--primary na-button--md" onClick={() => void copy()}>{copied === 'yes' ? 'Copied' : 'Copy challenge'}</button>
       </div>
       <input ref={field} className="na-lab-input na-duel-link" data-testid="duel-link" readOnly value={url} aria-label="Challenge link" onFocus={(e) => e.target.select()} />
-      <p className="na-lab-note">
+      <p className="na-lab-note" role="status">
+        {copied === 'yes' ? 'Copied. Paste it into a message to your friend. ' : ''}
         {copied === 'by hand' ? 'The browser did not allow copying. The link is selected: press Ctrl+C. ' : ''}
         The link holds the lines, the name you typed and your score. Nothing is uploaded.
       </p>
@@ -65,6 +66,13 @@ export const GuessGame: React.FC<GuessGameProps> = ({ kit, duel, onFinished, end
     duel ? openDuelRound(kit.model, kit.bpe, kit.unseen, duel.rounds[index]) : makeGuessRound(kit.model, kit.bpe, kit.unseen, rng.current);
   const [rounds, setRounds] = useState<GuessRound[]>(() => [deal(0)].filter((r): r is GuessRound => r !== null));
   const [picks, setPicks] = useState<number[]>([]);
+  const firstOption = useRef<HTMLButtonElement>(null);
+  // The button that was pressed is gone after "Next line", so hand keyboard players the new choices.
+  const dealt = useRef(rounds[0]);
+  useEffect(() => {
+    if (rounds.at(-1) !== dealt.current) firstOption.current?.focus();
+    dealt.current = rounds.at(-1)!;
+  }, [rounds]);
   const round = rounds.at(-1);
   if (!round) return <p>No line could be prepared. Close the Lab and try again.</p>;
 
@@ -100,9 +108,9 @@ export const GuessGame: React.FC<GuessGameProps> = ({ kit, duel, onFinished, end
       </div>
       <blockquote className="na-lab-page">{round.context} <mark>{picked === null ? '?' : kit.bpe.decode([round.answer]).trim()}</mark></blockquote>
       <div className="na-lab-options" data-testid="lab-guess-options">
-        {round.options.map((o) => (
+        {round.options.map((o, i) => (
           <button
-            key={o.id} className="na-lab-option" disabled={answered} onClick={() => pick(o.id)}
+            key={o.id} ref={i === 0 ? firstOption : undefined} className="na-lab-option" aria-disabled={answered} onClick={() => pick(o.id)}
             data-state={picked === null ? undefined : o.id === round.answer ? 'right' : o.id === picked ? 'wrong' : undefined}
           >
             {o.text}

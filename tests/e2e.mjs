@@ -252,11 +252,16 @@ try {
     await click('.na-lab nav button', 'Guess the next word');
     const sent = [];
     for (let i = 0; i < 8; i++) {
-      await until(`document.querySelector('[data-testid="lab-guess-options"] button:not(:disabled)')`, 20, `line ${i + 1} is dealt`);
+      await until(`document.querySelector('[data-testid="lab-guess-options"] button[aria-disabled="false"]')`, 20, `line ${i + 1} is dealt`);
       const options = await optionTexts();
       await click('[data-testid="lab-guess-options"] button');
       sent.push({ options, answer: await answerShown(), hit: options[0] === (await answerShown()) });
+      if (i === 0) check('keyboard focus stays on the chosen word', await evaluate(`document.activeElement.className === 'na-lab-option'`));
       if (i < 7) await click('.na-lab main button', '^Next line$');
+      if (i === 0) {
+        await sleep(100);
+        check('keyboard focus moves to the next choices', await evaluate(`document.activeElement === document.querySelector('[data-testid="lab-guess-options"] button')`));
+      }
     }
     const score = sent.filter((l) => l.hit).length;
     await click('.na-duel-share input');
@@ -277,7 +282,7 @@ try {
     await click('button', '^Accept the challenge$');
     const same = [];
     for (let i = 0; i < 8; i++) {
-      await until(`document.querySelector('[data-testid="lab-guess-options"] button:not(:disabled)')`, 30, `the friend gets line ${i + 1}`);
+      await until(`document.querySelector('[data-testid="lab-guess-options"] button[aria-disabled="false"]')`, 30, `the friend gets line ${i + 1}`);
       same.push(JSON.stringify(await optionTexts()) === JSON.stringify(sent[i].options));
       await click('[data-testid="lab-guess-options"] button', `^${sent[i].answer}$`);
       if (i < 7) await click('main button', '^Next line$');
