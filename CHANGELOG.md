@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Play with friends (December 2026)
+
+**Added**
+- **Challenge links.** Finish "Guess the next word" and send the same eight lines to a friend. The link holds the lines, a name and the score; there is no server. A friend can play it from the title screen without loading the 3D world, then send a score back.
+- **Model battles.** Load a friend's model file in the Lab, let both models continue the same five lines, and vote without knowing which is which. Friends' models stay marked as theirs and do not count towards goals.
+- `pnpm test:e2e --duel` plays both between two players.
+
 ### Learn by doing, in any style, on any PC (December 2026)
 
 **Added**

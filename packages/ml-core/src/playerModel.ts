@@ -30,6 +30,8 @@ export interface PlayerModelInfo {
   bigramLoss?: number;
   trigramLoss?: number;
   trainedAt: number;
+  /** Trained by someone else and loaded for a battle. */
+  imported?: boolean;
 }
 
 export interface PlayerModel extends PlayerModelInfo {

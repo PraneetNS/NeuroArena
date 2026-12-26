@@ -3,6 +3,7 @@
  * run on their own pages and their own model. No DOM in here, so the tests run it in Node.
  */
 import { ByteBPE, NGramEngine, TinyGPT, Xoshiro128StarStar } from '@na/ml-core';
+import { DUEL_CONTEXT, DuelRound } from './duelLink.js';
 
 type Rng = { nextFloat(): number };
 
@@ -36,6 +37,8 @@ export const TOKEN_CHALLENGE = { letters: 20, tokens: 5, example: 'what shall th
 // ---------------------------------------------------------------- Guess the next token
 
 export interface GuessRound {
+  /** Where the line starts in the unseen text, so the same round can be sent to a friend. */
+  at: number;
   context: string;
   options: Array<{ id: number; text: string; p: number }>;
   answer: number;
@@ -67,7 +70,7 @@ function wholeWordTokens(bpe: ByteBPE, text: ArrayLike<number>): Set<number> {
 
 /** A line the model never trained on, its true next word, and three words the model finds plausible. */
 export function makeGuessRound(model: TinyGPT, bpe: ByteBPE, unseen: ArrayLike<number>, rng: Rng): GuessRound | null {
-  const length = Math.min(28, model.config.contextLen);
+  const length = DUEL_CONTEXT;
   const words = wholeWordTokens(bpe, unseen);
   for (let attempt = 0; attempt < 60; attempt++) {
     const at = Math.floor(rng.nextFloat() * (unseen.length - length - 2));
@@ -84,11 +87,22 @@ export function makeGuessRound(model: TinyGPT, bpe: ByteBPE, unseen: ArrayLike<n
       [options[i], options[j]] = [options[j], options[i]];
     }
     return {
-      context: bpe.decode(ids).replace(/^\S*\s+/, ''), options, answer,
+      at, context: bpe.decode(ids).replace(/^\S*\s+/, ''), options, answer,
       modelPick: options.reduce((a, b) => (b.p > a.p ? b : a)).id
     };
   }
   return null;
+}
+
+/** Rebuilds a friend's round, with this player's own model giving its opinion. */
+export function openDuelRound(model: TinyGPT, bpe: ByteBPE, unseen: ArrayLike<number>, round: DuelRound): GuessRound {
+  const ids = Array.from({ length: DUEL_CONTEXT }, (_, i) => unseen[round.at + i]);
+  const probs = softmax(nextLogits(model, ids));
+  const options = round.options.map((id) => ({ id, p: probs[id] ?? 0, text: bpe.decode([id]).trim() }));
+  return {
+    at: round.at, context: bpe.decode(ids).replace(/^\S*\s+/, ''), options, answer: unseen[round.at + DUEL_CONTEXT],
+    modelPick: options.reduce((a, b) => (b.p > a.p ? b : a)).id
+  };
 }
 
 // ---------------------------------------------------------------- What junk does to a model
@@ -276,6 +290,8 @@ export interface LabModelInfo {
   bigramLoss?: number;
   trainedAt: number;
   tokenizerId: string;
+  /** Came from a friend: usable, but not the player's own achievement. */
+  imported?: boolean;
 }
 
 export interface Goal {
@@ -284,7 +300,8 @@ export interface Goal {
   done: boolean;
 }
 
-export function labGoals(models: LabModelInfo[], stations: StationId[]): Goal[] {
+export function labGoals(all: LabModelInfo[], stations: StationId[]): Goal[] {
+  const models = all.filter((m) => !m.imported);
   const byAge = [...models].sort((a, b) => a.trainedAt - b.trainedAt);
   const improved = byAge.some((m, i) => byAge.slice(0, i).some((o) => o.tokenizerId === m.tokenizerId && m.bestValLoss < o.bestValLoss - 0.02));
   return [
@@ -298,7 +315,7 @@ export function labGoals(models: LabModelInfo[], stations: StationId[]): Goal[] 
 
 /** What to try next, read from how the last run went. */
 export function nextExperiment(models: LabModelInfo[]): string {
-  const last = [...models].sort((a, b) => b.trainedAt - a.trainedAt)[0];
+  const last = models.filter((m) => !m.imported).sort((a, b) => b.trainedAt - a.trainedAt)[0];
   if (!last) return 'Collect about 50 pages, then train at the Workbench. Your results will appear here.';
   if (last.bestStep < last.steps * 0.5) {
     return `${last.name} was at its best at step ${last.bestStep.toLocaleString('en-US')} of ${last.steps.toLocaleString('en-US')} and then started memorising. It needs more pages, not more steps.`;

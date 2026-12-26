@@ -40,6 +40,17 @@ Eight stations, each something to do rather than read. The numbers are computed 
 
 "Guess the next word" also fills the wait while your own model trains.
 
+### Play with friends
+
+No accounts and no server: everything travels in a link or a file.
+
+- **Challenge link.** Finish eight rounds of "Guess the next word" in the Lab and copy the challenge. Your friend gets the same lines and the same choices, plays them straight from the title screen, and can send a score back.
+- **Model battle.** Save your model as a file and swap it with a friend. Both models continue the same five lines, and you vote before the names are revealed.
+
+![A friend's challenge on the title screen](docs/screenshots/play/challenge.jpg)
+
+Links work for other people only once the game is online, not while it runs on your own computer. Scores are not proof of anything: a link can be edited by whoever sends it.
+
 ### Six art styles
 
 Press `T` to redraw the same world. Every style works on every quality level.
@@ -74,9 +85,10 @@ pnpm dev:game        # http://localhost:3000
 
 | Command | What it does |
 | --- | --- |
-| `pnpm test` | Unit tests: terrain, light, tutorial, models, training, the Loom, the Lab (about 4 seconds) |
+| `pnpm test` | Unit tests: terrain, light, tutorial, models, training, the Loom, the Lab, challenge links (about 5 seconds) |
 | `pnpm build` | Type-checks and builds the production site into `apps/game/dist` |
 | `pnpm test:e2e` | Plays the production build from an empty profile to a trained model with real mouse and keyboard input (needs Chrome and a build; `--cpu` trains on the processor) |
+| `pnpm test:e2e --duel` | Plays a challenge link and a model battle between two players |
 | `pnpm test:e2e --perf` | Measures uncapped frame rates for every quality level and draws every art style. Add `--igpu` (integrated graphics, Windows), `--lowend` (no WebGPU, processor slowed 4x) or `--software` (no graphics card) |
 | `pnpm verify`, `pnpm results` | Reproduce the machine-learning measurements |
 

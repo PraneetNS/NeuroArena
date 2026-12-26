@@ -6,13 +6,14 @@
  * then lazy-loads the 3D game engine and shaders with a real-progress loading screen.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import '@na/ui/styles';
 import { GlobalErrorBoundary } from './landing/ErrorBoundary.js';
 import { CapabilityGate } from './landing/CapabilityGate.js';
 import { LoadingScreen } from './landing/LoadingScreen.js';
 import { exportSaveFile } from './landing/dataSafety.js';
+import { Duel, duelFromHash } from '@na/ui/lab/duelLink.js';
 import { CapabilityReportModal } from './capability.js';
 
 const isDirectLaunch = () => {
@@ -26,8 +27,14 @@ const isDirectLaunch = () => {
   );
 };
 
+const DuelPage = React.lazy(() => import('@na/ui/lab/DuelPage.js'));
+
+/** Forgets the challenge so a reload does not start it again. */
+const clearDuel = () => history.replaceState(null, '', window.location.pathname + window.location.search);
+
 export const AppRoot: React.FC = () => {
-  const [appState, setAppState] = useState<'gate' | 'loading' | 'running'>(
+  const [duel, setDuel] = useState<Duel | null>(() => duelFromHash(window.location.hash));
+  const [appState, setAppState] = useState<'gate' | 'loading' | 'running' | 'duel'>(
     isDirectLaunch() ? 'loading' : 'gate'
   );
   const [loadProgress, setLoadProgress] = useState(10);
@@ -47,7 +54,23 @@ export const AppRoot: React.FC = () => {
     }
   }, []);
 
+  useEffect(() => {
+    // Pasting a challenge into an open tab changes only the part after the #, which does not reload the page.
+    const onHash = () => {
+      const next = duelFromHash(window.location.hash);
+      if (!next) return;
+      if (appState === 'gate' || appState === 'duel') {
+        setDuel(next);
+        setAppState('gate');
+      } else if (window.confirm(`Leave the world to play ${next.name}'s challenge? Your pages and finished models are saved; a model still in training is not.`)) window.location.reload();
+      else clearDuel();
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [appState]);
+
   const launchEngine = async () => {
+    if (duelFromHash(window.location.hash)) clearDuel();
     setAppState('loading');
     setLoadProgress(15);
     setLoadStepLabel('Loading');
@@ -107,8 +130,16 @@ export const AppRoot: React.FC = () => {
       {appState === 'gate' && (
         <CapabilityGate
           onLaunchGame={launchEngine}
+          duel={duel}
+          onAcceptDuel={() => setAppState('duel')}
           onOpenDiagnostics={handleOpenDiagnostics}
         />
+      )}
+
+      {appState === 'duel' && duel && (
+        <Suspense fallback={<LoadingScreen progress={40} stepLabel="Fetching the challenge" />}>
+          <DuelPage duel={duel} onEnterWorld={launchEngine} onClose={() => { clearDuel(); setDuel(null); setAppState('gate'); }} />
+        </Suspense>
       )}
 
       {appState === 'loading' && (

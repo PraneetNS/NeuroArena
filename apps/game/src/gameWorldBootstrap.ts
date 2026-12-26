@@ -836,7 +836,7 @@ export class NeuroArenaGame {
     this.closeAllModals();
     this.director.handleEvent(tutorialEvents.observatoryEntered());
     this.hasOpenedObservatory = true;
-    const mine = this.playerModels.find((m) => m.id === this.oracleModelId) ?? this.playerModels[0];
+    const mine = this.playerModels.find((m) => m.id === this.oracleModelId) ?? this.ownModels[0];
     this.audio.playUIOpen();
     this.isObservatoryOpen = true;
 
@@ -1351,13 +1351,46 @@ export class NeuroArenaGame {
   private adoptModels(models: PlayerModel[], selectNewest = this.playerModels.length === 0): void {
     this.playerModels = models.filter((m, i) => models.findIndex((o) => o.id === m.id) === i);
     if (selectNewest && this.playerModels.length > 0) this.oracleModelId = this.playerModels[0].id;
-    this.characters.companion.emit({ type: 'evolve', stage: this.playerModels.length === 0 ? 'pebble' : this.playerModels.some((m) => m.bigramLoss && m.bestValLoss < m.bigramLoss) ? 'elder_s' : 'scout' });
+    this.characters.companion.emit({ type: 'evolve', stage: this.ownModels.length === 0 ? 'pebble' : this.ownModels.some((m) => m.bigramLoss && m.bestValLoss < m.bigramLoss) ? 'elder_s' : 'scout' });
     if (this.isOracleOpen) this.renderOracle();
     if (this.isLabOpen) this.renderLab();
   }
 
-  private getSpeakingGenerator(): Promise<TextGenerator> {
-    const mine = this.playerModels.find((m) => m.id === this.oracleModelId);
+  /** Models this player trained; friends' models can speak but never count as progress. */
+  private get ownModels(): PlayerModel[] {
+    return this.playerModels.filter((m) => !m.imported);
+  }
+
+  private saveModelFile(id: string): void {
+    const model = this.playerModels.find((m) => m.id === id);
+    if (!model) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([encodePlayerModel(model) as Uint8Array<ArrayBuffer>]));
+    link.download = `${model.name.replace(/[^\w-]+/g, '_')}.napm`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  /** Loads a friend's file for a battle. A file of the player's own model just selects that model. */
+  private async loadFriendModel(file: File): Promise<string> {
+    const model = { ...decodePlayerModel(new Uint8Array(await file.arrayBuffer())), imported: true };
+    const known = this.playerModels.find((m) => m.id === model.id);
+    if (known && !known.imported) return known.id;
+    await savePlayerModel(model);
+    this.forgetGenerator(model.id);
+    this.adoptModels([...this.playerModels.filter((m) => m.id !== model.id), model], false);
+    return model.id;
+  }
+
+  private async continueLine(modelId: string, prompt: string, seed: number): Promise<string> {
+    const generator = await this.getSpeakingGenerator(modelId);
+    let text = '';
+    for await (const t of generator.generate(prompt, { temperature: 0.8, topK: 40, topP: 0.92, maxTokens: 36, seed })) text += t.token;
+    return text;
+  }
+
+  private getSpeakingGenerator(modelId = this.oracleModelId): Promise<TextGenerator> {
+    const mine = this.playerModels.find((m) => m.id === modelId);
     if (!mine) return this.getElderGenerator();
     let generator = this.playerGenerators.get(mine.id);
     if (!generator) {
@@ -1439,7 +1472,7 @@ export class NeuroArenaGame {
       React.createElement(OracleModal, {
         isOpen: this.isOracleOpen,
         models: [
-          ...this.playerModels.map((m) => ({ id: m.id, name: m.name, detail: this.describeModel(m), mine: true })),
+          ...this.playerModels.map((m) => ({ id: m.id, name: m.imported ? `${m.name} (friend)` : m.name, detail: this.describeModel(m), mine: true })),
           { id: ELDER_ID, name: 'The Elder', detail: this.isCompatibilityMode() ? '270k weights, made by the game (287 KB download)' : '941k weights, trained on 40 plays, made by the game', mine: false }
         ],
         activeModelId: speakingElder ? ELDER_ID : this.oracleModelId,
@@ -1452,13 +1485,7 @@ export class NeuroArenaGame {
           if (model) this.renameModel(model, name);
         },
         onExportModel: (id: string) => {
-          const model = this.playerModels.find((m) => m.id === id);
-          if (!model) return;
-          const link = document.createElement('a');
-          link.href = URL.createObjectURL(new Blob([encodePlayerModel(model) as Uint8Array<ArrayBuffer>]));
-          link.download = `${model.name.replace(/[^\w-]+/g, '_')}.napm`;
-          link.click();
-          URL.revokeObjectURL(link.href);
+          this.saveModelFile(id);
         },
         onImportModel: async (file: File) => {
           const model = { ...decodePlayerModel(new Uint8Array(await file.arrayBuffer())), trainedAt: Date.now() };
@@ -1538,7 +1565,7 @@ export class NeuroArenaGame {
   private loadLabModel = async () => {
     const ml = await import('@na/ml-core');
     // The Lab's lines are cut with the shipped tokenizer, so only models that speak it can take part.
-    const mine = this.playerModels.find((m) => m.tokenizerId === SHIPPED_TOKENIZER_ID);
+    const mine = this.ownModels.find((m) => m.tokenizerId === SHIPPED_TOKENIZER_ID);
     if (mine) return { model: ml.toTinyGPT(mine), name: mine.name, mine: true };
     const { manifest, weights } = await ml.loadElderPebbleCheckpoint();
     const model = new ml.TinyGPT(manifest.config, 1);
@@ -1564,6 +1591,15 @@ export class NeuroArenaGame {
         loadModel: this.loadLabModel,
         worldPages: this.shardWorld.worldState.shards,
         models: this.playerModels,
+        battle: {
+          models: [
+            ...this.playerModels.map((m) => ({ id: m.id, name: m.name, loss: m.bestValLoss, tokenizerId: m.tokenizerId, imported: m.imported })),
+            { id: ELDER_ID, name: 'The Elder' }
+          ],
+          onSpeak: (id: string, prompt: string, seed: number) => this.continueLine(id, prompt, seed),
+          onLoadFriend: (file: File) => this.loadFriendModel(file),
+          onSaveModel: (id: string) => this.saveModelFile(id)
+        },
         onStationDone: (_id, all) => {
           if (all) this.audio.playTrainingSuccess();
           else this.audio.playCodexDiscovery();
@@ -1634,7 +1670,7 @@ export class NeuroArenaGame {
       case 'scholar_teal': return true;
       case 'ridge_amber': return done.includes('tutorial_cache_sweep');
       case 'hollow_violet': return done.includes('fen_observatory_unlocked') || this.hasOpenedObservatory;
-      case 'fen_sage': return this.playerModels.some((m) => m.bigramLoss !== undefined && m.bestValLoss < m.bigramLoss);
+      case 'fen_sage': return this.ownModels.some((m) => m.bigramLoss !== undefined && m.bestValLoss < m.bigramLoss);
       case 'shore_coral': return new LeakQuestManager().getState().completed;
       case 'verdict_gold': return localStorage.getItem('na_verdict_history_v1') !== null;
     }
@@ -1815,7 +1851,7 @@ export class NeuroArenaGame {
       else if (this.activeNearbyTerminal) prompt = { key: 'E', text: `Open ${this.activeNearbyTerminal.title}` };
     }
 
-    const newest = this.playerModels[0];
+    const newest = this.ownModels[0];
     this.hud.update({
       place: atClearing ? 'The Clearing' : inside ? region.name : 'The Wilds',
       placeDetail: partOfDay,

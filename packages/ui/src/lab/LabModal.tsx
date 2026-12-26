@@ -5,12 +5,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ByteBPE, TinyGPT, Xoshiro128StarStar } from '@na/ml-core';
 import {
-  GuessRound, JUNK_KINDS, JunkKind, LabModelInfo, MixResult, OneSentenceTrainer, STATIONS, StationId, TOKEN_CHALLENGE,
-  attentionAt, junkPages, labGoals, loadLabProgress, makeGuessRound, nearestWords, nextExperiment, nextLogits, saveLabProgress,
+  JUNK_KINDS, JunkKind, LabModelInfo, MixResult, OneSentenceTrainer, STATIONS, StationId, TOKEN_CHALLENGE,
+  attentionAt, junkPages, labGoals, loadLabProgress, nearestWords, nextExperiment, nextLogits, saveLabProgress,
   softmax, topTokens, trainOnMix, wordToken, worstExcerpt
 } from './labCore.js';
+import { Battle, BattleProps } from './Battle.js';
+import { GuessGame, Takeaway, percent } from './GuessGame.js';
 
-export type LabTab = StationId | 'models';
+export type LabTab = StationId | 'models' | 'battle';
 
 export interface LabModalProps {
   isOpen: boolean;
@@ -24,6 +26,8 @@ export interface LabModalProps {
   loadModel: () => Promise<{ model: TinyGPT; name: string; mine: boolean }>;
   worldPages: ReadonlyArray<{ tag: string; text: string }>;
   models: LabModelInfo[];
+  /** Model battles against a friend's file or the game's own model. */
+  battle: BattleProps;
   onStationDone?: (id: StationId, all: boolean) => void;
   onGo?: (where: 'workbench' | 'oracle' | 'observatory' | 'world') => void;
 }
@@ -40,7 +44,6 @@ interface Kit {
   onGo?: LabModalProps['onGo'];
 }
 
-const percent = (p: number): string => (p >= 0.995 ? '>99%' : p < 0.01 ? '<1%' : `${Math.round(p * 100)}%`);
 const show = (token: string): string => token.replace(/\n/g, '↵').replace(/ /g, '·');
 
 const Bar: React.FC<{ label: React.ReactNode; value: number; text: string; tone?: string }> = ({ label, value, text, tone }) => (
@@ -50,8 +53,6 @@ const Bar: React.FC<{ label: React.ReactNode; value: number; text: string; tone?
     <em>{text}</em>
   </div>
 );
-
-const Takeaway: React.FC<{ children: React.ReactNode }> = ({ children }) => <p className="na-lab-takeaway" role="status">{children}</p>;
 
 // ------------------------------------------------------------------ 1. Pages
 
@@ -164,53 +165,19 @@ const Tokens: React.FC<{ kit: Kit }> = ({ kit }) => {
 
 // ------------------------------------------------------------------ 4. Guess
 
-const ROUNDS = 8;
-const Guess: React.FC<{ kit: Kit }> = ({ kit }) => {
-  const rng = useRef(new Xoshiro128StarStar(Date.now() >>> 0));
-  const deal = (): GuessRound | null => makeGuessRound(kit.model, kit.bpe, kit.unseen, rng.current);
-  const [round, setRound] = useState<GuessRound | null>(deal);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [score, setScore] = useState({ played: 0, you: 0, model: 0 });
-  if (!round) return <p>No line could be prepared. Close the Lab and try again.</p>;
-  const over = score.played >= ROUNDS;
-  const pick = (id: number): void => {
-    if (picked !== null) return;
-    setPicked(id);
-    const next = { played: score.played + 1, you: score.you + Number(id === round.answer), model: score.model + Number(round.modelPick === round.answer) };
-    setScore(next);
-    if (next.played === ROUNDS) kit.finish();
-  };
-  const next = (): void => {
-    if (over) setScore({ played: 0, you: 0, model: 0 });
-    setPicked(null);
-    setRound(deal());
-  };
-  const best = Math.max(...round.options.map((o) => o.p), 1e-9);
-  return (
-    <>
-      <p>This is the whole job of a language model: guess what comes next. Play against {kit.mine ? kit.modelName : 'the game\'s small model'}. Neither of you has read this play.</p>
-      <div className="na-lab-score"><span>You <b>{score.you}</b></span><span>{kit.modelName} <b>{score.model}</b></span><span>Round {Math.min(ROUNDS, score.played + Number(picked === null))} of {ROUNDS}</span></div>
-      <blockquote className="na-lab-page">{round.context} <mark>{picked === null ? '?' : kit.bpe.decode([round.answer]).trim()}</mark></blockquote>
-      <div className="na-lab-options" data-testid="lab-guess-options">
-        {round.options.map((o) => (
-          <button
-            key={o.id} className="na-lab-option" disabled={picked !== null} onClick={() => pick(o.id)}
-            data-state={picked === null ? undefined : o.id === round.answer ? 'right' : o.id === picked ? 'wrong' : undefined}
-          >
-            {o.text}
-            {picked !== null && <><i style={{ width: `${(o.p / best) * 100}%` }} /><small>model: {percent(o.p)}{o.id === round.modelPick ? ', its pick' : ''}</small></>}
-          </button>
-        ))}
-      </div>
-      {picked !== null && <button className="na-button na-button--primary na-button--md" onClick={next}>{over ? 'Play again' : 'Next line'}</button>}
-      {over && (
+const Guess: React.FC<{ kit: Kit }> = ({ kit }) => (
+  <>
+    <p>This is the whole job of a language model: guess what comes next. Play against {kit.mine ? kit.modelName : 'the game\'s small model'}. Neither of you has read this play.</p>
+    <GuessGame
+      kit={kit} onFinished={kit.finish}
+      ending={(you, model) => (
         <Takeaway>
-          You {score.you}, {kit.modelName} {score.model}. {score.you > score.model ? 'You know what words mean; it only knows which ones tend to follow.' : 'It has no idea what the line means, and it still kept up by knowing which words tend to follow.'} During training, every wrong guess adjusts its weights a little.
+          You {you}, {kit.modelName} {model}. {you > model ? 'You know what words mean; it only knows which ones tend to follow.' : 'It has no idea what the line means, and it still kept up by knowing which words tend to follow.'} During training, every wrong guess adjusts its weights a little.
         </Takeaway>
       )}
-    </>
-  );
-};
+    />
+  </>
+);
 
 // ------------------------------------------------------------------ 5. Learn
 
@@ -392,7 +359,7 @@ const Models: React.FC<{ models: LabModelInfo[]; done: StationId[]; onGo?: LabMo
       <p>{nextExperiment(models)}</p>
       {byAge.map((m) => (
         <Bar
-          key={m.id} label={<>{m.name}<small>{m.pages} pages, {Math.round(m.trainTokens / 1000)}k tokens</small></>} value={(chance - m.bestValLoss) / (chance - 3.5)}
+          key={m.id} label={<>{m.name}{m.imported ? ' (friend)' : ''}<small>{m.pages} pages, {Math.round(m.trainTokens / 1000)}k tokens</small></>} value={(chance - m.bestValLoss) / (chance - 3.5)}
           text={m.bestValLoss.toFixed(2)} tone={m.bigramLoss !== undefined && m.bestValLoss < m.bigramLoss ? 'var(--na-success)' : 'var(--na-accent)'}
         />
       ))}
@@ -418,7 +385,7 @@ const VIEW: Record<StationId, { title: string; Station: React.FC<{ kit: Kit }> }
 };
 
 export const LabModal: React.FC<LabModalProps> = (props) => {
-  const { isOpen, onClose, initialTab, tokenizer, unseen, loadModel, worldPages, models, onStationDone, onGo } = props;
+  const { isOpen, onClose, initialTab, tokenizer, unseen, loadModel, worldPages, models, battle, onStationDone, onGo } = props;
   const [done, setDone] = useState<StationId[]>(loadLabProgress);
   const [tab, setTab] = useState<LabTab>('pages');
   const [loaded, setLoaded] = useState<Awaited<ReturnType<LabModalProps['loadModel']>> | null>(null);
@@ -452,8 +419,9 @@ export const LabModal: React.FC<LabModalProps> = (props) => {
     onStationDone?.(id, next.length === STATIONS.length);
   };
   const ready = tokenizer && unseen && loaded;
-  const following: LabTab | null = tab === 'models' ? null : tab === 'speak' ? 'models' : STATIONS[STATIONS.indexOf(tab) + 1];
-  const Station = tab === 'models' ? null : VIEW[tab].Station;
+  const following: LabTab | null = tab === 'models' || tab === 'battle' ? null : tab === 'speak' ? 'models' : STATIONS[STATIONS.indexOf(tab) + 1];
+  const Station = tab === 'models' || tab === 'battle' ? null : VIEW[tab].Station;
+  const title = tab === 'models' ? 'Your models and goals' : tab === 'battle' ? 'Battle a friend\'s model' : VIEW[tab].title;
 
   return (
     <div className="na-modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -470,10 +438,11 @@ export const LabModal: React.FC<LabModalProps> = (props) => {
             ))}
           </ol>
           <button aria-current={tab === 'models'} onClick={() => setTab('models')}>Your models and goals</button>
+          <button aria-current={tab === 'battle'} onClick={() => setTab('battle')}>Battle a friend's model</button>
         </nav>
-        <main>
+        <main className="na-lab-body">
           <header>
-            <h3>{tab === 'models' ? 'Your models and goals' : VIEW[tab].title}</h3>
+            <h3>{title}</h3>
             <button className="na-button na-button--ghost na-button--sm" onClick={onClose}>Close</button>
           </header>
           {Station && error && !ready && <p>{error}</p>}
@@ -488,7 +457,8 @@ export const LabModal: React.FC<LabModalProps> = (props) => {
               }}
             />
           )}
-          {!Station && <Models models={models} done={done} onGo={onGo} />}
+          {tab === 'battle' && <Battle {...battle} />}
+          {tab === 'models' && <Models models={models} done={done} onGo={onGo} />}
           {following && done.includes(tab as StationId) && (
             <footer><button className="na-button na-button--primary na-button--md" onClick={() => setTab(following)}>Next: {following === 'models' ? 'your models and goals' : VIEW[following].title.toLowerCase()}</button></footer>
           )}
