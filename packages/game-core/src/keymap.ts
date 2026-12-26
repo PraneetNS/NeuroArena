@@ -138,6 +138,22 @@ export const KEYMAP: Record<string, KeyBinding> = {
     description: 'Commune with the Oracle Stone',
     category: 'interface'
   },
+  lab: {
+    action: 'lab',
+    code: 'KeyK',
+    keyLabel: 'K',
+    gamepadGlyph: '(D-Pad Up)',
+    description: 'Open the Lab: how a language model is built',
+    category: 'interface'
+  },
+  art_style: {
+    action: 'art_style',
+    code: 'KeyT',
+    keyLabel: 'T',
+    gamepadGlyph: '(D-Pad Right)',
+    description: 'Draw the world in the next art style',
+    category: 'interface'
+  },
 
   camp_exit: {
     action: 'camp_exit',
@@ -179,6 +195,8 @@ export function formatLumenDialogue(template: string, isGamepad = false): string
     .replace(/\{KEY_WORKBENCH\}/g, getKeyGlyph('workbench', isGamepad))
     .replace(/\{KEY_CODEX\}/g, getKeyGlyph('codex', isGamepad))
     .replace(/\{KEY_ORACLE\}/g, getKeyGlyph('oracle', isGamepad))
+    .replace(/\{KEY_LAB\}/g, getKeyGlyph('lab', isGamepad))
+    .replace(/\{KEY_ART_STYLE\}/g, getKeyGlyph('art_style', isGamepad))
     .replace(/\{KEY_LOOM\}/g, getKeyGlyph('loom', isGamepad))
     .replace(/\{KEY_OBSERVATORY\}/g, getKeyGlyph('observatory', isGamepad))
     .replace(/\{KEY_CAMP_EXIT\}/g, getKeyGlyph('camp_exit', isGamepad));

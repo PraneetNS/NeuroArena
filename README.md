@@ -16,9 +16,35 @@ Everything runs in the browser: the 3D world, the training and the finished mode
 2. **Clean.** The Lens measures each page. The Sweep Net gathers a whole area but takes only what your Lens rule allows. What slips through is yours to discard.
 3. **Train.** The Workbench turns your vault into tokens and trains a small GPT on your graphics card (WebGPU) or your processor (WebAssembly). The first run takes about a minute.
 4. **Talk.** Name your model, give it a first line at the Oracle, and see every alternative it considered. Download it as a file or load one from a friend.
-5. **Go further.** Compare it with plain word-pair counting at the Loom, look at its attention in the Observatory, find out which pages hurt it, and ask for a sealed Verdict on plays it has never seen.
+5. **Understand.** The Lab (`K`) takes you through every step of building a language model with your own hands. See below.
+6. **Go further.** Compare it with plain word-pair counting at the Loom, look at its attention in the Observatory, find out which pages hurt it, and ask for a sealed Verdict on plays it has never seen.
 
 Lumen, a small floating light, guides you through all of it. You can wander off at any time: anything you do early still counts.
+
+### The Lab: how a language model is built
+
+Eight stations, each something to do rather than read. The numbers are computed live in your browser, never scripted.
+
+![Playing "guess the next word" against a model](docs/screenshots/play/lab.jpg)
+
+| Station | What you do | What it teaches |
+| --- | --- | --- |
+| Choose the pages | Keep or throw away six pages | A model knows only what is in its data |
+| See what junk does | Swap good pages for junk, train, compare | Quality matters, not just quantity |
+| Cut text into tokens | Fit 20 characters into 5 tokens | Models read numbers, not letters |
+| Guess the next word | Play eight rounds against a model | Prediction is the whole job |
+| Learn from mistakes | Press the button that trains a new network | Loss, step size and memorising |
+| Turn words into numbers | Compare neighbours before and after training | Meaning emerges from use |
+| Look back | Click a word to see its attention | How context is used |
+| Say something | Draw words at different temperatures | How text is generated |
+
+"Guess the next word" also fills the wait while your own model trains.
+
+### Six art styles
+
+Press `T` to redraw the same world. Every style works on every quality level.
+
+![Diorama, Watercolour, Comic, Sketchbook, Pixel and Synapse](docs/screenshots/play/styles.jpg)
 
 ### What to expect from your model
 
@@ -34,6 +60,7 @@ These are tiny models, about 450,000 weights, trained on what one person can pic
 | `Q` | Lens | `L` | Loom |
 | `F` | Sweep Net | `O` | Observatory |
 | `N` | Map | `J` | Codex |
+| `T` | Next art style | `K` | Lab |
 | `M` | Sound | `H` | All controls |
 
 ## Run it
@@ -47,26 +74,28 @@ pnpm dev:game        # http://localhost:3000
 
 | Command | What it does |
 | --- | --- |
-| `pnpm test` | Unit tests: terrain, light, tutorial, models, training, the Loom (about 3 seconds) |
+| `pnpm test` | Unit tests: terrain, light, tutorial, models, training, the Loom, the Lab (about 4 seconds) |
 | `pnpm build` | Type-checks and builds the production site into `apps/game/dist` |
 | `pnpm test:e2e` | Plays the production build from an empty profile to a trained model with real mouse and keyboard input (needs Chrome and a build; `--cpu` trains on the processor) |
-| `pnpm test:e2e --perf` | Measures uncapped frame rates for every quality tier |
+| `pnpm test:e2e --perf` | Measures uncapped frame rates for every quality level and draws every art style. Add `--igpu` (integrated graphics, Windows), `--lowend` (no WebGPU, processor slowed 4x) or `--software` (no graphics card) |
 | `pnpm verify`, `pnpm results` | Reproduce the machine-learning measurements |
 
 The site is static. `vercel.json` sets the two headers that multi-threaded CPU training needs; see [docs/DEPLOY.md](docs/DEPLOY.md) for other hosts.
 
 ## Performance
 
-Uncapped frame rates at four places and times of day, 1366 by 768, Chrome on Windows, NVIDIA RTX 3050 Laptop GPU, WebGPU (26 December 2026, `pnpm test:e2e --perf`):
+Uncapped frames per second at four places and times of day, 1366 by 768, Chrome on Windows (26 December 2026, `pnpm test:e2e --perf`). Each range is the slowest to the fastest place:
 
-| Quality | Frames per second | Draw calls | Triangles |
+| Quality | RTX 3050 Laptop | AMD integrated graphics | No WebGPU, processor slowed 4x |
 | --- | ---: | ---: | ---: |
-| Very low | 510 to 814 | 42 to 86 | 103k to 155k |
-| Low | 565 to 892 | 46 to 92 | 183k to 233k |
-| Medium | 387 to 488 | 75 to 125 | 429k to 481k |
-| High | 232 to 271 | 187 to 261 | 939k to 1.0M |
+| Very low | 215 to 714 | 142 to 227 | 73 to 77 |
+| Low | 492 to 625 | 166 to 218 | 72 to 110 |
+| Medium | 257 to 279 | 101 to 191 | 41 to 62 |
+| High | 126 to 183 | 126 to 149 | 22 to 37 |
 
-The game picks a level for your hardware and adjusts it while you play. Older integrated graphics have not been re-measured since the rendering rework.
+The last column simulates a weak processor but still draws on the RTX 3050, through WebGL 2. The whole game, training included, also passes its playthrough in that mode.
+
+The game picks a level for your hardware and adjusts it while you play. If the lowest level is still too slow, it lowers the resolution too. A computer with no usable graphics hardware at all reaches only 7 to 10 frames per second, which is too slow to enjoy.
 
 ## How it is built
 

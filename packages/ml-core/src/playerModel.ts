@@ -38,6 +38,8 @@ export interface PlayerModel extends PlayerModelInfo {
 
 /** What both the WebGPU and the WASM generator provide. */
 export interface TextGenerator {
+  /** Frees graphics memory; the WASM generator has none. */
+  destroy?(): void;
   generate(
     prompt: string,
     options: { temperature?: number; topK?: number; topP?: number; repetitionPenalty?: number; maxTokens?: number; seed?: number; signal?: AbortSignal }
@@ -46,7 +48,6 @@ export interface TextGenerator {
 
 const DB_NAME = 'neuroarena_models';
 const STORE = 'models';
-const KEEP = 12;
 const MAGIC = 0x4d50414e; // "NAPM"
 
 /** Used when IndexedDB is unavailable (private windows, Node). */
@@ -80,7 +81,11 @@ async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore
 /** Newest first. */
 export async function listPlayerModels(): Promise<PlayerModel[]> {
   const all = await transact<PlayerModel[]>('readonly', (s) => s.getAll(), () => [...memory.values()]);
-  return all.sort((a, b) => b.trainedAt - a.trainedAt);
+  return all.filter((m) => {
+    const problem = describeInfoProblem(m);
+    if (problem) console.warn(`[PlayerModel] Skipping stored model ${m.id}: ${problem}`);
+    return !problem;
+  }).sort((a, b) => b.trainedAt - a.trainedAt);
 }
 
 export async function savePlayerModel(model: PlayerModel): Promise<void> {
@@ -89,11 +94,28 @@ export async function savePlayerModel(model: PlayerModel): Promise<void> {
     memory.set(model.id, model);
     return model.id;
   });
-  for (const old of (await listPlayerModels()).slice(KEEP)) await deletePlayerModel(old.id);
 }
 
 export async function deletePlayerModel(id: string): Promise<void> {
   await transact<undefined>('readwrite', (s) => s.delete(id), () => void memory.delete(id));
+}
+
+/** Says what is wrong with a model's description, or returns null. Screens format these fields without checking. */
+function describeInfoProblem(info: Partial<PlayerModelInfo>): string | null {
+  for (const key of ['id', 'name', 'tokenizerJson', 'tokenizerId'] as const) {
+    if (typeof info[key] !== 'string' || info[key] === '') return `${key} is missing`;
+  }
+  for (const key of ['params', 'bestValLoss', 'bestStep', 'steps', 'trainTokens', 'pages', 'trainedAt'] as const) {
+    if (!Number.isFinite(info[key])) return `${key} is missing`;
+  }
+  for (const key of ['bigramLoss', 'trigramLoss'] as const) {
+    if (info[key] !== undefined && !Number.isFinite(info[key])) return `${key} is not a number`;
+  }
+  for (const key of ['vocabSize', 'dModel', 'nLayers', 'nHeads', 'dFF', 'contextLen'] as const) {
+    const value = info.config?.[key];
+    if (!Number.isInteger(value) || value! < 1) return `config.${key} is missing`;
+  }
+  return null;
 }
 
 /** Rejects weights that do not fit their architecture or never trained, before anything loads them. */
@@ -128,18 +150,21 @@ export function decodePlayerModel(bytes: Uint8Array): PlayerModel {
   const headerLength = view.getUint32(4, true);
   if (8 + headerLength > bytes.length) throw new Error('Model file is cut short.');
   const info = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + headerLength))) as PlayerModelInfo;
+  const problem = describeInfoProblem(info);
+  if (problem) throw new Error(`This model file is incomplete: ${problem}.`);
+  if (ByteBPE.fromJSON(info.tokenizerJson).vocabSize > info.config.vocabSize) throw new Error('This model file is damaged: its tokenizer does not fit its network.');
   const weights = new Float32Array(bytes.slice(8 + headerLength).buffer);
   const model = { ...info, weights };
   assertUsable(model);
   return model;
 }
 
-/** WebGPU KV-cache generator when a device is available, single-thread WASM otherwise. */
-export async function createPlayerGenerator(model: PlayerModel, preferCpu = false): Promise<TextGenerator> {
+/** WebGPU KV-cache generator when a device is available, single-thread WASM otherwise. Pass `gpu` to share one device between models. */
+export async function createPlayerGenerator(model: PlayerModel, preferCpu = false, gpu: () => Promise<GpuContext> = () => GpuContext.create()): Promise<TextGenerator> {
   const tokenizer = ByteBPE.fromJSON(model.tokenizerJson);
   if (!preferCpu && typeof navigator !== 'undefined' && (navigator as Navigator & { gpu?: unknown }).gpu) {
     try {
-      return new GpuKvModel(await GpuContext.create(), model.config, model.weights, tokenizer);
+      return new GpuKvModel(await gpu(), model.config, model.weights, tokenizer);
     } catch (err) {
       console.warn('[PlayerModel] WebGPU generator unavailable, using WASM:', err);
     }

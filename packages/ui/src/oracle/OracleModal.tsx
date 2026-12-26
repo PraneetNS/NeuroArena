@@ -42,7 +42,9 @@ export interface OracleModalProps {
   onSelectModel?: (id: string) => void;
   onRenameModel?: (id: string, name: string) => void;
   onExportModel?: (id: string) => void;
-  onImportModel?: (file: File) => void;
+  /** Rejects with a readable message when the file cannot be used. */
+  onImportModel?: (file: File) => Promise<void>;
+  onDeleteModel?: (id: string) => void;
   onPrompted?: () => void;
   isOpen: boolean;
   onClose: () => void;
@@ -81,6 +83,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
   onRenameModel,
   onExportModel,
   onImportModel,
+  onDeleteModel,
   onPrompted
 }) => {
   const activeModel = models.find((m) => m.id === activeModelId);
@@ -263,7 +266,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
         onPrompted?.();
       }
     } catch (err) {
-      setGenerationError(err instanceof Error ? err.message : String(err));
+      setGenerationError(`Generation stopped: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setIsGenerating(false);
       abortControllerRef.current = null;
@@ -474,6 +477,13 @@ export const OracleModal: React.FC<OracleModalProps> = ({
                   Rename
                 </button>
                 <button className="na-button na-button--secondary na-button--sm" onClick={() => onExportModel?.(activeModel.id)}>Download model</button>
+                <button
+                  className="na-button na-button--ghost na-button--sm"
+                  disabled={isGenerating}
+                  onClick={() => window.confirm(`Delete “${activeModel.name}”? This cannot be undone. Download it first if you may want it back.`) && onDeleteModel?.(activeModel.id)}
+                >
+                  Delete
+                </button>
               </>
             )}
             <button className="na-button na-button--secondary na-button--sm" onClick={() => importRef.current?.click()}>Load model file</button>
@@ -484,7 +494,10 @@ export const OracleModal: React.FC<OracleModalProps> = ({
               hidden
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) onImportModel?.(file);
+                if (file) {
+                  setGenerationError(null);
+                  onImportModel?.(file).catch((err) => setGenerationError(`That model could not be loaded: ${err instanceof Error ? err.message : String(err)}`));
+                }
                 e.target.value = '';
               }}
             />
@@ -497,7 +510,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
         )}
         {generationError && (
           <div role="alert" style={{ padding: 'var(--na-space-2) var(--na-space-6)', fontSize: 'var(--na-text-xs)', color: 'var(--na-danger)' }}>
-            Generation stopped: {generationError}
+            {generationError}
           </div>
         )}
 
