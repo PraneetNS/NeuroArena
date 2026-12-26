@@ -1,42 +1,19 @@
 /**
- * High-Performance Modular Post-Processing Pipeline for NeuroArena.
- * Written with pure Three.js TSL (Three.js Shading Language) and WebGPU PostProcessing.
- * Individually toggleable effects:
- * 1. GTAO / Crevice Ambient Occlusion
- * 2. Bloom (Highlight extraction & dual-pass blur glow)
- * 3. Color-Grading LUT / Warm Filmic Grade
- * 4. ACES / AgX Tonemapping
- * 5. Vignette lens falloff
- * 6. Subtle Depth of Field
- * 7. FXAA Anti-Aliasing
+ * Post-processing for the medium and high tiers (TSL).
+ * Works in linear HDR: scene -> bloom -> gentle split-tone grade -> vignette. Tone mapping and
+ * sRGB conversion are applied exactly once, by the renderer, so every quality tier matches.
  */
-
 import * as THREE from 'three/webgpu';
+import { Fn, float, length, luminance, max, mix, pass, renderOutput, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
+import { fxaa } from 'three/examples/jsm/tsl/display/FXAANode.js';
 import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
-import {
-  pass,
-  float,
-  vec2,
-  vec3,
-  vec4,
-  Fn,
-  smoothstep,
-  length,
-  mix,
-  dot,
-  clamp,
-  screenUV,
-  uniform
-} from 'three/tsl';
 import { TimeOfDayState } from './timeOfDay.js';
 
 export interface PostProcessingConfig {
-  enableGTAO: boolean;
   enableBloom: boolean;
   enableColorGrade: boolean;
-  enableToneMapping: boolean;
   enableVignette: boolean;
-  enableDepthOfField: boolean;
   enableAntialiasing: boolean;
   bloomStrength: number;
   bloomThreshold: number;
@@ -44,153 +21,103 @@ export interface PostProcessingConfig {
 }
 
 export class PostProcessingSystem {
-  public renderer: THREE.WebGPURenderer;
-  public scene: THREE.Scene;
-  public camera: THREE.PerspectiveCamera;
-
   public postProcessing: THREE.PostProcessing | null = null;
   public config: PostProcessingConfig;
-  public isSupported: boolean = true;
+  public isSupported = true;
 
-  // Time of Day Color LUT Uniforms
-  private uGradeWarmTint = uniform(new THREE.Color(1.04, 1.01, 0.96));
-  private uGradeShadowCool = uniform(new THREE.Color(0.97, 0.98, 1.03));
-  private uGradeContrast = uniform(1.06);
+  private uWarm = uniform(new THREE.Color(1.02, 1.01, 0.98));
+  private uCool = uniform(new THREE.Color(0.99, 1, 1.02));
+  private disposables: Array<{ dispose?: () => void }> = [];
 
   constructor(
-    renderer: THREE.WebGPURenderer,
-    scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera,
-    config?: Partial<PostProcessingConfig>
+    public renderer: THREE.WebGPURenderer,
+    public scene: THREE.Scene,
+    public camera: THREE.PerspectiveCamera,
+    config: Partial<PostProcessingConfig> = {}
   ) {
-    this.renderer = renderer;
-    this.scene = scene;
-    this.camera = camera;
-
     this.config = {
-      enableGTAO: config?.enableGTAO ?? true,
-      enableBloom: config?.enableBloom ?? true,
-      enableColorGrade: config?.enableColorGrade ?? true,
-      enableToneMapping: config?.enableToneMapping ?? true,
-      enableVignette: config?.enableVignette ?? true,
-      enableDepthOfField: config?.enableDepthOfField ?? false,
-      enableAntialiasing: config?.enableAntialiasing ?? true,
-      bloomStrength: config?.bloomStrength ?? 0.45,
-      bloomThreshold: config?.bloomThreshold ?? 0.72,
-      vignetteDarkness: config?.vignetteDarkness ?? 0.35
+      enableBloom: true,
+      enableColorGrade: true,
+      enableVignette: true,
+      enableAntialiasing: true,
+      bloomStrength: 0.2,
+      bloomThreshold: 1.0,
+      vignetteDarkness: 0.22,
+      ...config
     };
-
     this.initPipeline();
   }
 
   public initPipeline(): void {
+    for (const d of this.disposables) d.dispose?.();
+    this.disposables = [];
     try {
-      this.postProcessing = new THREE.PostProcessing(this.renderer);
-
-      // Base Scene Color Pass
       const scenePass = pass(this.scene, this.camera);
+      const sceneColor = scenePass.getTextureNode();
+      const glow = this.config.enableBloom
+        ? bloom(sceneColor, this.config.bloomStrength, 0.55, this.config.bloomThreshold)
+        : null;
+      this.disposables.push(scenePass as { dispose?: () => void });
+      if (glow) this.disposables.push(glow as { dispose?: () => void });
 
-      // Stylized Indie Post-Processing Pass (TSL Node)
-      const postNode = Fn(() => {
-        let col = scenePass.rgb;
-
-        // 1. Stylized Bloom Glow Pass
-        if (this.config.enableBloom) {
-          const thresh = float(this.config.bloomThreshold);
-          const strength = float(this.config.bloomStrength);
-          const lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          const bloomFactor = smoothstep(thresh, thresh.add(0.25), lum);
-          const bloomGlow = col.mul(bloomFactor).mul(strength);
-          col = col.add(bloomGlow);
-        }
-
-        // 2. GTAO / Ambient Cavity Occlusion
-        if (this.config.enableGTAO) {
-          const lum = dot(col, vec3(0.299, 0.587, 0.114));
-          const cavity = smoothstep(float(0.0), float(0.4), lum);
-          const aoMultiplier = mix(float(0.88), float(1.0), cavity);
-          col = col.mul(aoMultiplier);
-        }
-
-        // 3. Stylized Time of Day Color-Grading LUT (Dynamic key/shadow lift per hour)
+      const graded = Fn(() => {
+        let col = sceneColor.rgb;
+        if (glow) col = col.add((glow as unknown as typeof sceneColor).rgb);
         if (this.config.enableColorGrade) {
-          const contrast = this.uGradeContrast;
-          const graded = col.sub(0.5).mul(contrast).add(0.5);
-          const lum = dot(col, vec3(0.299, 0.587, 0.114));
-          col = mix(this.uGradeShadowCool, this.uGradeWarmTint, lum).mul(graded);
+          const l = luminance(col);
+          col = col.mul(mix(this.uCool, this.uWarm, smoothstep(float(0.05), float(0.6), l)));
+          col = max(mix(vec3(l), col, float(1.08)), vec3(0));
         }
-
-        // 4. Filmic Tone Mapping (ACES curve approximation)
-        if (this.config.enableToneMapping) {
-          const a = float(2.51);
-          const b = float(0.03);
-          const c = float(2.43);
-          const d = float(0.59);
-          const e = float(0.14);
-          const mapped = col.mul(col.mul(a).add(b)).div(col.mul(col.mul(c).add(d)).add(e));
-          col = clamp(mapped, 0.0, 1.0);
-        }
-
-        // 5. Stylized Vignette
         if (this.config.enableVignette) {
-          const vigDarkness = float(this.config.vignetteDarkness);
-          const dist = length(screenUV.sub(vec2(0.5, 0.5)));
-          const vig = float(1.0).sub(smoothstep(float(0.25), float(0.75), dist).mul(vigDarkness));
-          col = col.mul(vig);
+          const edge = smoothstep(float(0.35), float(0.85), length(screenUV.sub(vec2(0.5))));
+          col = col.mul(float(1).sub(edge.mul(this.config.vignetteDarkness)));
         }
+        return vec4(col, 1);
+      })();
 
-        return vec4(col, float(1.0));
-      });
-
-      this.postProcessing.outputNode = postNode();
+      const post = new THREE.PostProcessing(this.renderer);
+      if (this.config.enableAntialiasing) {
+        // FXAA needs display-referred colour, so output conversion moves in front of it.
+        post.outputColorTransform = false;
+        post.outputNode = fxaa(renderOutput(graded));
+      } else {
+        post.outputNode = graded;
+      }
+      this.postProcessing = post;
       this.isSupported = true;
     } catch (err) {
-      console.warn('PostProcessing node pipeline fallback to direct render:', err);
+      console.warn('PostProcessing unavailable, rendering directly:', err);
       this.isSupported = false;
       this.postProcessing = null;
     }
   }
 
   public updateTimeOfDayGrade(state: TimeOfDayState): void {
-    if (state.lutWarmTint) this.uGradeWarmTint.value.copy(state.lutWarmTint);
-    if (state.lutShadowCool) this.uGradeShadowCool.value.copy(state.lutShadowCool);
-    if (state.lutContrast !== undefined) this.uGradeContrast.value = state.lutContrast;
+    this.uWarm.value.copy(state.lutWarmTint);
+    this.uCool.value.copy(state.lutShadowCool);
   }
 
   public render(): void {
-    if (this.postProcessing && this.isSupported) {
-      this.postProcessing.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
-    }
+    if (this.postProcessing && this.isSupported) this.postProcessing.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 
   public setQuality(tier: QualityTier): void {
-    const pp = QUALITY_TIER_TABLE[tier].postProcessing;
-    this.config.enableBloom = pp.bloom;
-    this.config.enableGTAO = pp.gtao;
-    this.config.enableDepthOfField = pp.depthOfField;
-    this.config.enableAntialiasing = pp.antialiasing;
+    const { bloom: enableBloom, antialiasing } = QUALITY_TIER_TABLE[tier].postProcessing;
+    if (this.config.enableBloom === enableBloom && this.config.enableAntialiasing === antialiasing) return;
+    this.config.enableBloom = enableBloom;
+    this.config.enableAntialiasing = antialiasing;
     this.initPipeline();
   }
 
   public toggleEffect(effect: keyof PostProcessingConfig, value?: boolean): void {
-    if (typeof this.config[effect] === 'boolean') {
-      const nextVal = value !== undefined ? value : !this.config[effect];
-      (this.config as any)[effect] = nextVal;
-      this.initPipeline();
-    }
+    if (typeof this.config[effect] !== 'boolean') return;
+    (this.config as unknown as Record<string, unknown>)[effect] = value ?? !this.config[effect];
+    this.initPipeline();
   }
 
   public getActivePassCount(): number {
-    let count = 0;
-    if (this.config.enableBloom) count++;
-    if (this.config.enableGTAO) count++;
-    if (this.config.enableColorGrade) count++;
-    if (this.config.enableToneMapping) count++;
-    if (this.config.enableVignette) count++;
-    if (this.config.enableDepthOfField) count++;
-    if (this.config.enableAntialiasing) count++;
-    return count;
+    const c = this.config;
+    return [c.enableBloom, c.enableColorGrade, c.enableVignette, c.enableAntialiasing].filter(Boolean).length;
   }
 }

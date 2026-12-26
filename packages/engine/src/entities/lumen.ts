@@ -35,7 +35,7 @@ export class LumenCompanion {
     this.group = new THREE.Group();
 
     // 1. Inner radiant flame core
-    const coreGeo = new THREE.SphereGeometry(0.22, 16, 16);
+    const coreGeo = new THREE.IcosahedronGeometry(0.17, 1);
     const coreMat = new THREE.MeshBasicMaterial({
       color: 0x4FB3A9,
       transparent: true,
@@ -45,18 +45,20 @@ export class LumenCompanion {
     this.group.add(this.coreMesh);
 
     // 2. Ornate lantern cage / rings (brass/obsidian aesthetic)
-    const cageGeo = new THREE.IcosahedronGeometry(0.35, 1);
+    const cageGeo = new THREE.IcosahedronGeometry(0.29, 1);
     const cageMat = new THREE.MeshStandardMaterial({
-      color: 0x151A21,
-      metalness: 0.85,
-      roughness: 0.3,
-      wireframe: true
+      color: 0xffe9b8,
+      emissive: 0xffd58a,
+      emissiveIntensity: 0.35,
+      roughness: 0.4,
+      transparent: true,
+      opacity: 0.28
     });
     this.cageMesh = new THREE.Mesh(cageGeo, cageMat);
     this.group.add(this.cageMesh);
 
     // 3. Orbiting halo
-    const haloGeo = new THREE.TorusGeometry(0.48, 0.015, 8, 32);
+    const haloGeo = new THREE.TorusGeometry(0.42, 0.012, 6, 32);
     const haloMat = new THREE.MeshBasicMaterial({
       color: 0x4FB3A9,
       transparent: true,

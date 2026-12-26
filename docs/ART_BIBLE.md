@@ -52,14 +52,23 @@ Every color below carries **one fixed meaning** across the 3D world, companion *
 
 ---
 
-## 4. Per-Tier Shading & Lighting
+## 4. Per-Tier Rendering
 
-| Tier | Ramp Bands | Rim Light | Character Outline | Dynamic Shadows | Post-Processing |
-|---|---|---|---|---|---|
-| `ultra-low` | 3-band analytic step | Off | Off | Off (baked vertex AO) | None |
-| `low` | 3-band smoothstep | Off | Off | Baked / minimal | None |
-| `medium` | 4-band smoothstep | On (biome-tinted Fresnel) | Off | Cascaded 1024px | Bloom + AA |
-| `high` | 4-band smoothstep | On (stronger Fresnel) | On (inverted-hull, chars only) | Cascaded 2048px | Bloom + GTAO + DoF + AA |
+Source of truth: [`qualityTiers.ts`](../packages/engine/src/capability/qualityTiers.ts).
+
+| Tier | Grass radius | Full trees / silhouettes | Shadows | Post-processing |
+|---|---:|---:|---|---|
+| `ultra-low` | 26 m | 55 m / 190 m | Off | None |
+| `low` | 40 m | 80 m / 260 m | Off | None |
+| `medium` | 58 m | 120 m / 380 m | 1024 px | Bloom, grade, vignette, FXAA |
+| `high` | 76 m | 170 m / 560 m | 2048 px | Bloom, grade, vignette, FXAA |
+
+Rules that keep the picture honest:
+
+- **Tone mapping happens once**, in the renderer (Khronos Neutral, which keeps hues). Post effects work in linear light.
+- **One ground palette.** Terrain, distant hills, grass and the map all read `groundPalette.ts`.
+- **It is never too dark to play.** The moon takes over as key light; `tests/world.test.ts` enforces a minimum.
+- **No light is switched on or off at runtime.** Adding or removing a light recompiles every lit shader.
 
 ---
 

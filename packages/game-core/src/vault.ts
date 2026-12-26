@@ -10,9 +10,10 @@ import { Shard, VaultEntry, VaultStats, VaultState, CapacityTier, VAULT_CAPACITY
 import { VALIDATION_CORPUS_TEXT, WORLD_CORPUS_VERSION } from './data/corpus.js';
 import { BASELINES } from '@na/ml-core/baselines';
 
-const DB_NAME = `NeuroArenaVault-${WORLD_CORPUS_VERSION}`;
+export const VAULT_DB_NAME = `NeuroArenaVault-${WORLD_CORPUS_VERSION}`;
 const DB_VERSION = 1;
-const STORE_NAME = 'vault_entries';
+export const VAULT_STORE_NAME = 'vault_entries';
+const STORE_NAME = VAULT_STORE_NAME;
 
 /**
  * Computes deterministic 64-bit hexadecimal dataset fingerprint
@@ -49,6 +50,8 @@ export class VaultManager {
   private hasPerformedAutopsy = false;
   private bestValLoss = Infinity;
   private cachedStats: VaultStats | null = null;
+  private ids = new Set<string>();
+  private idSource: unknown = null;
   public worldVersionNotice: string | null = null;
 
   private invalidateCache(): void {
@@ -130,7 +133,7 @@ export class VaultManager {
     if (typeof indexedDB === 'undefined') return;
 
     try {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      const request = indexedDB.open(VAULT_DB_NAME, DB_VERSION);
 
       request.onupgradeneeded = (event) => {
         const db = (event.target as IDBOpenDBRequest).result;
@@ -213,8 +216,13 @@ export class VaultManager {
     };
   }
 
+  /** Called for every visible page each frame, so it must not scan the vault. */
   public hasShard(shardId: string): boolean {
-    return this.entries.some(e => e.shardId === shardId);
+    if (this.idSource !== this.entries || this.ids.size !== this.entries.length) {
+      this.idSource = this.entries;
+      this.ids = new Set(this.entries.map((e) => e.shardId));
+    }
+    return this.ids.has(shardId);
   }
 
   /**

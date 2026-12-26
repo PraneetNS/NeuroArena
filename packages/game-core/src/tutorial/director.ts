@@ -1,6 +1,6 @@
 /**
  * Tutorial Director: Non-blocking data-driven state machine for the FTUE.
- * Progress is saved in IndexedDB, skippable per section, and replayable.
+ * Progress is saved in localStorage, skippable per section, and replayable.
  */
 
 import {
@@ -48,25 +48,18 @@ export class TutorialDirector {
   }
 
   private loadPersistedProgress(): TutorialProgress {
-    if (typeof localStorage !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('na_tutorial_progress');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed.currentStepId) return parsed;
-        }
-      } catch {}
-    }
-
-    return {
-      currentStepId: 'arrival',
-      completedStepIds: [],
-      skippedSections: [],
-      failedRunsCount: 0,
-      mentorCheckpointOffered: false,
-      mentorCheckpointClaimed: false,
-      lastUpdated: Date.now()
-    };
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('na_tutorial_progress') : null;
+      const parsed = saved ? JSON.parse(saved) : null;
+      if (parsed && this.steps.some((s) => s.id === parsed.currentStepId)) {
+        return {
+          currentStepId: parsed.currentStepId,
+          completedStepIds: this.steps.map((s) => s.id).filter((id) => parsed.completedStepIds?.includes(id)),
+          finished: Boolean(parsed.finished)
+        };
+      }
+    } catch {}
+    return { currentStepId: this.steps[0].id, completedStepIds: [], finished: false };
   }
 
   private persistProgress(): void {
@@ -92,16 +85,13 @@ export class TutorialDirector {
 
   public getState(): TutorialState {
     const step = this.getCurrentStep();
-    const lineKey = step.mentorLineKey;
-    const lineDef: LumenLine = LUMEN_DIALOGUE[lineKey] || {
-      text: 'Observe the world and listen to the murmuring weights.'
-    };
+    const lineDef: LumenLine = this.progress.finished ? LUMEN_DIALOGUE.finished : LUMEN_DIALOGUE[step.id];
 
     let rawText = lineDef.text;
     if (this.isHintActive && lineDef.hint) {
       rawText = lineDef.hint;
     } else if (lineDef.subtext) {
-      rawText = `${lineDef.text} ${lineDef.subtext}`;
+      rawText = `${lineDef.text}\n${lineDef.subtext}`;
     }
 
     const formattedSubtitles = this.formatGlyphsAndLineBreaks(rawText);
@@ -113,42 +103,21 @@ export class TutorialDirector {
       activeMentorText: lineDef.text,
       activeHintText: lineDef.hint,
       isHintActive: this.isHintActive,
-      activeHighlight: step.highlightTarget,
       activeSubtitles: formattedSubtitles,
       lumenMood: this.getLumenMood(step.id),
-      lumenTargetPos: step.highlightTarget?.position,
+      target: this.progress.finished ? undefined : step.target,
+      totalSteps: this.steps.length,
       isReplaying: this.isReplaying
     };
   }
 
   private getLumenMood(stepId: TutorialStepId): 'calm' | 'guiding' | 'alert' | 'success' {
-    if (stepId === 'camp_mentors_note') return 'alert';
-    if (stepId === 'reward_unlocked' || stepId === 'apply_fix_retrain') return 'success';
-    if (stepId === 'first_harvest' || stepId === 'open_workbench' || stepId === 'connect_nodes') return 'guiding';
-    return 'calm';
+    if (this.progress.finished || stepId === 'reward_unlocked' || stepId === 'fen_observatory_unlocked') return 'success';
+    return this.getCurrentStep().target ? 'guiding' : 'calm';
   }
 
   public formatGlyphsAndLineBreaks(text: string): string {
-    const isGamepad = this.accessibility.deviceType === 'gamepad';
-    let formatted = formatLumenDialogue(text, isGamepad);
-
-    // Ensure no line exceeds 14 words
-    const words = formatted.split(' ');
-    const lines: string[] = [];
-    let currentLine: string[] = [];
-
-    for (const w of words) {
-      currentLine.push(w);
-      if (currentLine.length >= 12) {
-        lines.push(currentLine.join(' '));
-        currentLine = [];
-      }
-    }
-    if (currentLine.length > 0) {
-      lines.push(currentLine.join(' '));
-    }
-
-    return lines.join('\n');
+    return formatLumenDialogue(text, this.accessibility.deviceType === 'gamepad');
   }
 
   public handleEvent(event: TutorialEvent): void {
@@ -157,66 +126,43 @@ export class TutorialDirector {
       this.isHintActive = false;
       this.notify();
     }
+    if (this.progress.finished) return;
 
-    const step = this.getCurrentStep();
-
-    // Check for failure tracking for 3h (mentor checkpoint safety net)
-    if (event.type === 'divergence_observed') {
-      this.progress.failedRunsCount++;
-      if (this.progress.failedRunsCount >= 2 && !this.progress.mentorCheckpointOffered) {
-        this.progress.mentorCheckpointOffered = true;
-        this.persistProgress();
-        this.notify();
-      }
+    const done = this.progress.completedStepIds;
+    const current = this.getCurrentStep();
+    let changed = false;
+    for (const step of this.steps) {
+      if (done.includes(step.id) || (step.celebrate && step !== current)) continue;
+      const triggers = Array.isArray(step.completeOn) ? step.completeOn : [step.completeOn];
+      if (!triggers.includes(event.type) || (step.when && !step.when(event.payload ?? {}))) continue;
+      done.push(step.id);
+      changed = true;
     }
-
-    if (event.type === 'mentor_checkpoint_claimed') {
-      this.progress.mentorCheckpointClaimed = true;
-      this.persistProgress();
-      this.advanceToStep('evaluator_inspection');
-      return;
-    }
-
-    // Validate completion condition
-    let isComplete = false;
-    if (step.validateCompletion) {
-      isComplete = step.validateCompletion(event, this.getState());
-    } else if (event.type === step.completionTrigger) {
-      isComplete = true;
-    }
-
-    if (isComplete) {
-      this.completeCurrentStep();
-    }
+    if (!changed) return;
+    if (done.includes(current.id)) this.moveOn();
+    else this.persistProgress();
   }
 
-  private completeCurrentStep(): void {
-    const step = this.getCurrentStep();
-    this.telemetry.recordStepEnd(step.id, true);
-
-    if (!this.progress.completedStepIds.includes(step.id)) {
-      this.progress.completedStepIds.push(step.id);
-    }
-
-    if (this.currentStepIndex < this.steps.length - 1) {
-      this.currentStepIndex++;
-      this.progress.currentStepId = this.steps[this.currentStepIndex].id;
-      this.stepStartTime = Date.now();
-      this.lastActivityTime = Date.now();
-      this.isHintActive = false;
-      this.telemetry.recordStepStart(this.getCurrentStep().id);
-    } else {
+  /** Goes to the next step that is not already done, or finishes the tutorial. */
+  private moveOn(): void {
+    this.telemetry.recordStepEnd(this.getCurrentStep().id, true);
+    let next = this.currentStepIndex + 1;
+    while (next < this.steps.length && this.progress.completedStepIds.includes(this.steps[next].id)) next++;
+    if (next >= this.steps.length) {
+      this.progress.finished = true;
       this.telemetry.recordSessionComplete();
+      this.persistProgress();
+      this.notify();
+    } else {
+      this.advanceToStep(this.steps[next].id);
     }
-
-    this.persistProgress();
-    this.notify();
   }
 
   public advanceToStep(stepId: TutorialStepId): void {
     const idx = this.findStepIndex(stepId);
     this.currentStepIndex = idx;
-    this.progress.currentStepId = stepId;
+    this.progress.finished = false;
+    this.progress.currentStepId = this.steps[idx].id;
     this.stepStartTime = Date.now();
     this.lastActivityTime = Date.now();
     this.isHintActive = false;
@@ -225,43 +171,18 @@ export class TutorialDirector {
     this.notify();
   }
 
+  /** Marks the rest of a section as done and continues after it. */
   public skipSection(sectionId: TutorialSectionId): void {
-    if (!this.progress.skippedSections.includes(sectionId)) {
-      this.progress.skippedSections.push(sectionId);
+    for (const step of this.steps) {
+      if (step.section === sectionId && !this.progress.completedStepIds.includes(step.id)) this.progress.completedStepIds.push(step.id);
     }
-
-    // Find first step that belongs to the next section
-    const nextIdx = this.steps.findIndex(
-      (s, idx) => idx > this.currentStepIndex && s.section !== sectionId
-    );
-    if (nextIdx >= 0) {
-      this.currentStepIndex = nextIdx;
-      this.progress.currentStepId = this.steps[nextIdx].id;
-    } else {
-      this.currentStepIndex = this.steps.length - 1;
-      this.progress.currentStepId = this.steps[this.currentStepIndex].id;
-    }
-
-    this.stepStartTime = Date.now();
-    this.lastActivityTime = Date.now();
-    this.isHintActive = false;
-    this.telemetry.recordStepStart(this.getCurrentStep().id);
-    this.persistProgress();
-    this.notify();
+    this.moveOn();
   }
 
   public replayTutorial(): void {
     this.isReplaying = true;
     this.progress.completedStepIds = [];
-    this.progress.skippedSections = [];
-    this.currentStepIndex = 0;
-    this.progress.currentStepId = this.steps[0].id;
-    this.stepStartTime = Date.now();
-    this.lastActivityTime = Date.now();
-    this.isHintActive = false;
-    this.telemetry.recordStepStart(this.steps[0].id);
-    this.persistProgress();
-    this.notify();
+    this.advanceToStep(this.steps[0].id);
   }
 
   private startInactivityTimer(): void {
@@ -273,9 +194,6 @@ export class TutorialDirector {
         this.isHintActive = true;
         const step = this.getCurrentStep();
         this.telemetry.recordStall(step.id, INACTIVITY_HINT_SEC);
-        if (step.fallbackTrigger) {
-          step.fallbackTrigger(this.getState());
-        }
         this.notify();
       }
     }, 2000);

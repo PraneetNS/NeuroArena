@@ -22,6 +22,10 @@ export interface SaveBundle {
   exportedAt: string;
   app: 'NeuroArena';
   data: Record<string, string>;
+  /** Collected pages (IndexedDB). Missing in version 1 files. */
+  vault?: unknown[];
+  /** Trained models in the portable .napm format, base64. */
+  models?: string[];
 }
 
 export const NA_STORAGE_PREFIXES = [
@@ -107,10 +111,36 @@ export async function requestStoragePersistence(): Promise<boolean> {
   return false;
 }
 
+/** Reads or replaces every collected page. Opening here must not create the database at a lower version. */
+async function vaultStore(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest | void): Promise<unknown> {
+  const { VAULT_DB_NAME, VAULT_STORE_NAME } = await import('@na/game-core');
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(VAULT_DB_NAME);
+    open.onupgradeneeded = () => {
+      const store = open.result.createObjectStore(VAULT_STORE_NAME, { keyPath: 'shardId' });
+      store.createIndex('status', 'status', { unique: false });
+      store.createIndex('collectedTime', 'collectedTime', { unique: false });
+    };
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction(VAULT_STORE_NAME, mode);
+      const request = run(tx.objectStore(VAULT_STORE_NAME));
+      tx.oncomplete = () => { open.result.close(); resolve(request?.result); };
+      tx.onerror = () => { open.result.close(); reject(tx.error); };
+    };
+  });
+}
+
+const toBase64 = (bytes: Uint8Array): string => {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
+
 /**
- * Package all player data into one JSON bundle and download it as a file.
+ * Downloads everything the player owns as one file: settings and progress, collected pages, models.
  */
-export function exportSaveFile(): void {
+export async function exportSaveFile(): Promise<void> {
   const saveMap: Record<string, string> = {};
 
   if (typeof localStorage !== 'undefined') {
@@ -122,15 +152,18 @@ export function exportSaveFile(): void {
     }
   }
 
+  const { listPlayerModels, encodePlayerModel } = await import('@na/ml-core');
   const bundle: SaveBundle = {
-    version: 1,
+    version: 2,
     worldVersion: WORLD_CORPUS_VERSION,
     exportedAt: new Date().toISOString(),
     app: 'NeuroArena',
-    data: saveMap
+    data: saveMap,
+    vault: (await vaultStore('readonly', (s) => s.getAll())) as unknown[],
+    models: (await listPlayerModels()).map((m) => toBase64(encodePlayerModel(m)))
   };
 
-  const jsonStr = JSON.stringify(bundle, null, 2);
+  const jsonStr = JSON.stringify(bundle);
   const blob = new Blob([jsonStr], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const dateStr = new Date().toISOString().slice(0, 10);
@@ -179,6 +212,21 @@ export async function importSaveFile(file: File): Promise<{ success: boolean; ke
             error: 'Storage quota exceeded while importing save. Free up space or export old checkpoints.'
           };
         }
+      }
+    }
+
+    if (Array.isArray(parsed.vault)) {
+      await vaultStore('readwrite', (store) => {
+        store.clear();
+        for (const entry of parsed.vault!) store.put(entry);
+      });
+      restoredCount += parsed.vault.length;
+    }
+    if (Array.isArray(parsed.models)) {
+      const { decodePlayerModel, savePlayerModel } = await import('@na/ml-core');
+      for (const encoded of parsed.models) {
+        await savePlayerModel(decodePlayerModel(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))));
+        restoredCount++;
       }
     }
 

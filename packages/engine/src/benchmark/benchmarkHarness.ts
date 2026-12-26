@@ -19,7 +19,7 @@
  *      * Document was hidden
  * 4. Feature Cost Table:
  *    - A/B difference measurement with each feature toggled off:
- *      grass, trees, rocks, water, shadows, post passes (bloom, gtao, colorGrade, toneMapping, vignette),
+ *      grass, trees, rocks, water, shadows, post passes (bloom, colorGrade, vignette),
  *      character, shards, particles, clouds and sky.
  *    - Reports: feature, diff ms, share of frame (%).
  *    - Explains what B1's 75k triangles and 56 draw calls grew into.
@@ -624,19 +624,9 @@ export class BenchmarkHarness {
         enable: () => { env.postProcessing.toggleEffect('enableBloom', true); }
       },
       {
-        name: 'gtao (post)',
-        disable: () => { env.postProcessing.toggleEffect('enableGTAO', false); },
-        enable: () => { env.postProcessing.toggleEffect('enableGTAO', true); }
-      },
-      {
         name: 'colorGrade (post)',
         disable: () => { env.postProcessing.toggleEffect('enableColorGrade', false); },
         enable: () => { env.postProcessing.toggleEffect('enableColorGrade', true); }
-      },
-      {
-        name: 'toneMapping (post)',
-        disable: () => { env.postProcessing.toggleEffect('enableToneMapping', false); },
-        enable: () => { env.postProcessing.toggleEffect('enableToneMapping', true); }
       },
       {
         name: 'vignette (post)',

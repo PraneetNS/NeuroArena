@@ -14,8 +14,10 @@
 @import '@fontsource/ibm-plex-mono/500.css';
 @import './components.css';
 @import './workbench.css';
+@import './hud.css';
 
 :root {
+  color-scheme: dark; /* scrollbars and form controls match the panels */
   /* Typography Families */
   --na-font-display: 'Fraunces', Georgia, serif;
   --na-font-ui: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  BASELINES,
   getTrainingBudget,
   MODEL_PRESETS,
   ModelPresetId,
@@ -645,9 +644,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: '15px', fontWeight: 700, color: 'var(--na-text)' }}>
-                  {((data.totalTokens ?? 350000) >= 1000000)
-                    ? `${((data.totalTokens ?? 350000) / 1000000).toFixed(2)}M tokens`
-                    : `${Math.round((data.totalTokens ?? 350000) / 1000).toLocaleString()}k tokens`}
+                  {((data.totalTokens ?? 0) >= 1000000)
+                    ? `${((data.totalTokens ?? 0) / 1000000).toFixed(2)}M tokens`
+                    : `${Math.round((data.totalTokens ?? 0) / 1000).toLocaleString()}k tokens`}
                 </div>
                 <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: '11px', color: 'var(--na-muted)' }}>
                   {(data.tokensPerParam ?? 12.5).toFixed(2)} tok/param
@@ -659,26 +658,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 <div
                   style={{
                     height: '100%',
-                    width: `${Math.min(100, (((data.totalTokens ?? 350000) / 1200000) * 100))}%`,
-                    backgroundColor: (data.totalTokens ?? 350000) < 100000 ? '#ef4444' : (data.totalTokens ?? 350000) < 400000 ? '#f59e0b' : '#10b981'
+                    width: `${Math.min(100, (((data.totalTokens ?? 0) / 1200000) * 100))}%`,
+                    backgroundColor: (data.totalTokens ?? 0) < 100000 ? '#ef4444' : (data.totalTokens ?? 0) < 400000 ? '#f59e0b' : '#10b981'
                   }}
                 />
               </div>
 
-              {/* Predicted Val Loss & Baseline Comparison */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '4px', borderTop: '1px solid var(--na-line)' }}>
-                <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Predicted Val Loss:</span>
-                <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '13px', fontWeight: 700, color: 'var(--na-accent)' }}>
-                  {(data.predictedValLoss ?? 3.118).toFixed(3)}
-                </span>
-              </div>
-              <div style={{ fontSize: '10px', color: 'var(--na-text)', fontWeight: 600 }}>
-                ● {data.baselineComparison || `Beats Bigram Baseline (${BASELINES.bigram})`}
-              </div>
-
               {/* One-line advice */}
               <div style={{ fontSize: '10.5px', color: 'var(--na-muted)', fontStyle: 'italic', backgroundColor: 'var(--na-ink)', padding: '4px 6px', borderRadius: '3px' }}>
-                "{data.scalingAdvice || ((data.totalTokens ?? 350000) < 400000 ? 'more data helps a lot here' : 'more steps help more than more data')}"
+                "{data.scalingAdvice || ((data.totalTokens ?? 0) < 400000 ? 'more data helps a lot here' : 'more steps help more than more data')}"
               </div>
             </div>
           </div>

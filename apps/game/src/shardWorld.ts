@@ -1,5 +1,5 @@
 /**
- * ShardWorld: Manages 3D instanced markers for the 5 collection regions,
+ * ShardWorld: Manages 3D instanced markers for the collection regions,
  * CPU height snapping, spatial hash culling, hold-E harvest interaction with pickup
  * dissolve animation, lens scanner visualization, and vault integration.
  */
@@ -17,7 +17,8 @@ import {
   evaluateLensRule,
   extractWord3Grams,
   setRuntimeTrainCorpus,
-  ShardGenerator
+  ShardGenerator,
+  SpatialHashGrid
 } from '@na/game-core';
 
 export interface SweepSummary {
@@ -58,7 +59,6 @@ interface RegionVisualConfig {
   name: string;
   color: number;
   colorHex: string;
-  createGeometry: () => THREE.BufferGeometry;
   fontSpec: string;
   phrases: [string, string, string, string];
 }
@@ -68,7 +68,6 @@ const REGION_CONFIGS: Record<string, RegionVisualConfig> = {
     name: 'Meadow of Verse',
     color: 0x6BBF7A, // Clean / Success Green
     colorHex: '#6BBF7A',
-    createGeometry: () => new THREE.CylinderGeometry(0.24, 0.44, 1.45, 8),
     fontSpec: '600 20px Fraunces, serif',
     phrases: ['Shall I compare thee', 'to a summer’s day?', 'rough winds do shake', 'the darling buds']
   },
@@ -76,7 +75,6 @@ const REGION_CONFIGS: Record<string, RegionVisualConfig> = {
     name: 'Weathered Archive',
     color: 0xE8A33D, // Accent Amber
     colorHex: '#E8A33D',
-    createGeometry: () => new THREE.DodecahedronGeometry(0.72, 0),
     fontSpec: '600 19px "IBM Plex Sans", sans-serif',
     phrases: ['Folio 1623 §4', 'Archival codex roll', 'Restored parchment', 'Historical record']
   },
@@ -84,7 +82,6 @@ const REGION_CONFIGS: Record<string, RegionVisualConfig> = {
     name: 'Echo Hollow',
     color: 0x8E9AAF, // Duplicate / Archival Slate
     colorHex: '#8E9AAF',
-    createGeometry: () => new THREE.CylinderGeometry(0.08, 0.62, 1.65, 6),
     fontSpec: '600 19px "IBM Plex Mono", monospace',
     phrases: ['» duplicate echo «', '« recurrent token »', 'shadow pattern', 'twin resonance']
   },
@@ -92,7 +89,6 @@ const REGION_CONFIGS: Record<string, RegionVisualConfig> = {
     name: 'Billboard Flats',
     color: 0xD9564A, // Contaminated / Danger Red
     colorHex: '#D9564A',
-    createGeometry: () => new THREE.BoxGeometry(1.25, 1.6, 0.25),
     fontSpec: '700 20px "IBM Plex Sans", sans-serif',
     phrases: ['ADVERTISEMENT', 'SPONSORED COLUMN', 'SUBSCRIBE TODAY', 'LEGAL NOTICE']
   },
@@ -100,7 +96,6 @@ const REGION_CONFIGS: Record<string, RegionVisualConfig> = {
     name: 'Foreign Shore',
     color: 0x4FB3A9, // Signal Teal
     colorHex: '#4FB3A9',
-    createGeometry: () => new THREE.OctahedronGeometry(0.72, 0),
     fontSpec: '600 19px "Segoe UI Symbol", monospace',
     phrases: ['∇W · L = softmax(z)', '∀x ∈ Ω: P(x) > 0', '᚛ᚉᚑᚅᚈ᚜ ᚨᚱᚲ', 'Ψ(r,t) = e^{i(k·r)}']
   },
@@ -108,11 +103,44 @@ const REGION_CONFIGS: Record<string, RegionVisualConfig> = {
     name: 'The Fen',
     color: 0x3dcf8e, // Moss green
     colorHex: '#3dcf8e',
-    createGeometry: () => new THREE.CylinderGeometry(0.35, 0.35, 1.5, 6),
     fontSpec: '600 19px "IBM Plex Mono", monospace',
     phrases: ['Warp & Weft', 'Count tables', 'Unseen context', 'N-Gram Loom']
   }
 };
+
+/** A softly curled sheet, both sides printed. Shared by every page in the world. */
+function createPageGeometry(): THREE.BufferGeometry {
+  const sheet = new THREE.PlaneGeometry(0.86, 1.18, 6, 4);
+  const p = sheet.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / 0.43;
+    const y = p.getY(i) / 0.59;
+    p.setZ(i, x * x * 0.1 - Math.max(0, x * y) * 0.12);
+  }
+  sheet.computeVertexNormals();
+  return sheet;
+}
+
+/** Warm paper with lines of ink; the region's colour arrives through the instance tint. */
+let pageTexture: THREE.CanvasTexture | null = null;
+function getPageTexture(): THREE.CanvasTexture {
+  if (pageTexture) return pageTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 176;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fffaf0';
+  ctx.fillRect(0, 0, 128, 176);
+  ctx.fillStyle = 'rgba(40, 44, 66, 0.72)';
+  ctx.fillRect(16, 16, 54, 7);
+  for (let y = 36; y < 160; y += 10) {
+    const indent = y % 40 === 36 ? 10 : 0;
+    ctx.fillRect(16 + indent, y, 96 - indent - ((y * 37) % 41), 3.5);
+  }
+  pageTexture = new THREE.CanvasTexture(canvas);
+  pageTexture.colorSpace = THREE.SRGBColorSpace;
+  return pageTexture;
+}
 
 /**
  * Builds a 4-card quad cluster orbiting the shard origin with distinct UV quadrants.
@@ -249,6 +277,12 @@ function createRegionGlyphAtlas(
   return tex;
 }
 
+/** Centre of the first sweep, just north of the clearing. */
+export const STARTER_CACHE = { x: -2, z: -36 };
+/** How much paper shows through the region's tint. */
+const PAPER_WHITENESS = 0.55;
+const HAND_PAGES: Array<[number, number]> = [[7, 1], [-8, -4], [3, -13]];
+
 export class ShardWorld {
   public group = new THREE.Group();
   public worldState: WorldState;
@@ -335,6 +369,7 @@ export class ShardWorld {
   private sweepRingMesh: THREE.Mesh;
 
   private onHarvestCallback?: (shard: Shard) => void;
+  public onSweepComplete?: (summary: SweepSummary) => void;
   public fullCorpusVerified = false;
 
   public isShardHarvestable(shard: Shard): boolean {
@@ -356,8 +391,9 @@ export class ShardWorld {
     this.vault = vault;
     this.onHarvestCallback = onHarvest;
 
-    // Generate deterministic 574 shards across 5 regions with seed 42
+    // The canonical 2,280-page world (seed 42): ids, tags and text never depend on terrain.
     this.worldState = createWorldState(42, groundSampler);
+    this.placeStarterCache(groundSampler);
 
     // Radial sweep pulse ring mesh
     const ringGeo = new THREE.RingGeometry(0.85, 1.0, 48);
@@ -374,6 +410,50 @@ export class ShardWorld {
     this.group.add(this.sweepRingMesh);
 
     this.createInstancedMeshes();
+  }
+
+  /**
+   * Moves sixty Meadow pages next to the arrival clearing: three to pick up by hand and a ring of
+   * fifty-seven for the first sweep, with enough bad ones to make the Lens worth using.
+   */
+  private placeStarterCache(ground: (x: number, z: number) => number): void {
+    const meadow = this.worldState.shards.filter((s) => s.regionId === 'meadow_of_verse');
+    const take = (tag: Shard['tag'], n: number) => meadow.filter((s) => s.tag === tag).slice(0, n);
+    const clean = take('clean', 44);
+    const bad = [...take('boilerplate', 6), ...take('ocr_noise', 5), ...take('duplicate', 5)];
+    const hand = [clean[0], bad[0], clean[1]];
+    const ring = [...clean.slice(2), ...bad.slice(1)].sort((a, b) => (Number(a.id.slice(6)) * 7919) % 997 - (Number(b.id.slice(6)) * 7919) % 997);
+
+    const move = (shard: Shard, x: number, z: number) => {
+      shard.position.x = x;
+      shard.position.z = z;
+      shard.position.y = ground(x, z) + 1.2;
+    };
+    HAND_PAGES.forEach(([x, z], i) => move(hand[i], x, z));
+    ring.forEach((shard, i) => {
+      const r = 2.2 * Math.sqrt(i + 1.5);
+      const a = i * 2.39996;
+      move(shard, STARTER_CACHE.x + Math.cos(a) * r, STARTER_CACHE.z + Math.sin(a) * r);
+    });
+
+    const grid = new SpatialHashGrid(50);
+    for (const shard of this.worldState.shards) grid.insert(shard);
+    this.worldState.spatialGrid = grid;
+  }
+
+  /** Closest page that can be collected right now, for Lumen's light and the map. */
+  public nearestPage(x: number, z: number): { x: number; z: number } | null {
+    for (const radius of [40, 160, 640, 2400]) {
+      let best: Shard | null = null;
+      let bestSq = Infinity;
+      for (const s of this.worldState.spatialGrid.queryRadius(x, z, radius)) {
+        if (!this.isShardHarvestable(s) || this.vault.hasShard(s.id)) continue;
+        const dSq = (s.position.x - x) ** 2 + (s.position.z - z) ** 2;
+        if (dSq < bestSq) [best, bestSq] = [s, dSq];
+      }
+      if (best) return best.position;
+    }
+    return null;
   }
 
   /**
@@ -425,13 +505,12 @@ export class ShardWorld {
       const count = regionShards.length;
       if (count === 0) continue;
 
-      const geometry = config.createGeometry();
-      const material = new THREE.MeshStandardMaterial({
-        color: config.color,
+      const geometry = createPageGeometry();
+      const material = new THREE.MeshLambertMaterial({
+        map: getPageTexture(),
         emissive: config.color,
-        emissiveIntensity: 0.45,
-        roughness: 0.25,
-        metalness: 0.75
+        emissiveIntensity: 0.32,
+        side: THREE.DoubleSide
       });
 
       const instancedMesh = new THREE.InstancedMesh(geometry, material, count);
@@ -465,7 +544,7 @@ export class ShardWorld {
         this.dummy.scale.set(1, 1, 1);
         this.dummy.updateMatrix();
         instancedMesh.setMatrixAt(i, this.dummy.matrix);
-        instancedMesh.setColorAt(i, new THREE.Color(config.color));
+        instancedMesh.setColorAt(i, new THREE.Color(config.color).lerp(new THREE.Color(0xffffff), PAPER_WHITENESS));
 
         this.glyphDummy.position.set(0, -9999, 0);
         this.glyphDummy.scale.set(0, 0, 0);
@@ -500,6 +579,9 @@ export class ShardWorld {
       const cullDist = CULL_RADIUS + radius;
       const cullDistSq = cullDist * cullDist;
 
+      // Matrices change every frame; three would cache the first bounding sphere and cull for good.
+      instancedMesh.frustumCulled = false;
+      glyphMesh.frustumCulled = false;
       this.scene.add(instancedMesh);
       this.scene.add(glyphMesh);
       this.regionMeshes.set(regionId, {
@@ -508,7 +590,7 @@ export class ShardWorld {
         clusterGeo,
         glyphTex,
         shards: regionShards,
-        baseColor: new THREE.Color(config.color),
+        baseColor: new THREE.Color(config.color).lerp(new THREE.Color(0xffffff), PAPER_WHITENESS),
         shardVisible: new Uint8Array(count),
         glyphVisible: new Uint8Array(count),
         bounds: { cx, cz, radius, cullDistSq },
@@ -884,6 +966,7 @@ export class ShardWorld {
             fingerprint: this.vault.getState().stats.fingerprint
           };
           this.sweepToastTimer = 5.0; // Display collection summary toast for 5 seconds
+          this.onSweepComplete?.(this.lastSweepSummary);
         }
       }
     }
@@ -920,7 +1003,7 @@ export class ShardWorld {
       playerPos.z,
       this.SWEEP_RADIUS
     ).filter(s => {
-      if (this.vault.hasShard(s.id)) return false;
+      if (this.vault.hasShard(s.id) || !this.isShardHarvestable(s)) return false;
       const dx = s.position.x - playerPos.x;
       const dz = s.position.z - playerPos.z;
       return (dx * dx + dz * dz) <= sweepRadiusSq;
@@ -973,9 +1056,11 @@ export class ShardWorld {
 
     // 2. Spawn pickup mesh with orbiting text fragment glyphs that flies to the player
     const config = REGION_CONFIGS[shard.regionId] || REGION_CONFIGS.meadow_of_verse;
-    const geom = config.createGeometry();
+    const geom = createPageGeometry();
     const mat = new THREE.MeshBasicMaterial({
-      color: config.color,
+      map: getPageTexture(),
+      color: new THREE.Color(config.color).lerp(new THREE.Color(0xffffff), PAPER_WHITENESS),
+      side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.95
     });
@@ -1040,7 +1125,7 @@ export class ShardWorld {
         this.scene.remove(p.mesh);
         p.mesh.traverse((child) => {
           if (child instanceof THREE.Mesh) {
-            child.geometry.dispose();
+            if (child === p.mesh) child.geometry.dispose(); // the glyph cluster geometry is shared
             if (Array.isArray(child.material)) {
               child.material.forEach((m) => m.dispose());
             } else if (child.material) {

@@ -181,7 +181,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     id: 'loss',
     title: 'Cross-Entropy Loss',
     category: 'Optimization // Metrics',
-    unlockedAtStep: 'first_run_risky',
+    unlockedAtStep: 'first_run',
     paragraphs: [
       'Loss measures how surprised the model was by what actually came next. If the model assigned high probability to the true next token, loss approaches zero. If it was confident in the wrong word, loss penalizes heavily.',
       'Cross-entropy loss directly reflects negative log likelihood. Minimizing loss forces the output probability distribution to align tightly with real world language distributions.'
@@ -194,7 +194,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     id: 'learning_rate',
     title: 'Learning Rate & Schedules',
     category: 'Optimization // Dynamics',
-    unlockedAtStep: 'camp_mentors_note',
+    unlockedAtStep: 'camp_watch',
     paragraphs: [
       'The learning rate determines the stride length taken down the loss landscape along calculated gradients. Too small a stride leaves the model frozen in place; too large a stride catapults the weights into numerical overflow.',
       'Scale-Invariance & Gradient Clipping in Adam: A common misconception is that gradient norm clipping will tame an excessively large learning rate under adaptive optimizers like Adam. In reality, Adam updates each coordinate by η · m̂ / (√v̂ + ε). When gradient clipping scales all gradients down by a factor α = C / ||g|| < 1, both the first moment estimate m̂ and the second moment root √v̂ scale proportionally by α after a few steps. The scale factor α cancels out in the numerator and denominator: (α g) / (α |g|) = sign(g). Thus, Adam’s effective per-coordinate update step remains approximately ±η regardless of gradient magnitude. While gradient clipping prevents numerical overflow in the float accumulators, it cannot stop an optimizer with excessive η from taking catastrophic strides across the loss landscape.'
@@ -207,7 +207,7 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     id: 'overfitting',
     title: 'Overfitting & Generalization Failure',
     category: 'Diagnostics // Failure Modes',
-    unlockedAtStep: 'apply_fix_retrain',
+    unlockedAtStep: 'model_ready',
     paragraphs: [
       'Evaluation of training dynamics tracks the gap between training loss and held-out validation loss. When capacity is exceeded or training runs for too many iterations on limited text, the network begins memorizing surface tokens rather than learning general grammatical rules.',
       'In empirical domain adaptation sweeps, four quantitative thresholds categorize performance: "improved" (target held-out loss drops by at least 0.10 nats), "negligible" (|change| under 0.03 nats), "overfitting" (target held-out loss begins climbing after reaching a global minimum), and "catastrophic forgetting" (pretraining validation loss rises by more than 0.10 nats).'

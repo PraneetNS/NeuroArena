@@ -1,5 +1,7 @@
 # NeuroArena — Art & World Delivery Status Report
 
+> **Historical.** This report describes the renderer before the December 2026 rework. See [ART_BIBLE.md](ART_BIBLE.md) for the current one.
+
 This status report catalogs every deliverable specified in the Art and Stylized World directives, verifying implementation status, exact source file paths, and physical hardware performance verification.
 
 ---

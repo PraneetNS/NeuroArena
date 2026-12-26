@@ -25,6 +25,7 @@ const REGION_COLORS: Record<string, string> = {
   echo_hollow: '#a855f7',
   billboard_flats: '#f43f5e',
   foreign_shore: '#06b6d4',
+  the_fen: '#6bbf7a',
   unknown: '#64748b'
 };
 
@@ -115,8 +116,7 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(5, 10, 20, 0.78)',
-        backdropFilter: 'blur(10px)',
+        backgroundColor: 'var(--na-overlay)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -130,13 +130,13 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
           <div className="na-panel__header" style={{ borderBottom: '1px solid var(--na-line)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-3)' }}>
               <h2 id="vault-panel-title" className="na-panel__title" style={{ fontSize: 'var(--na-text-lg)', margin: 0 }}>
-                Data Shard Vault
+                The Vault
               </h2>
               <Badge variant="neutral">
-                {stats.count} Shards Collected
+                {stats.count} pages
               </Badge>
               <Badge variant={stats.keptCount > 0 ? 'accent' : 'neutral'}>
-                {stats.keptCount} Active for Training
+                {stats.keptCount} will be trained on
               </Badge>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-2)' }}>
@@ -167,8 +167,8 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
                   ⚡ Fill Random 25
                 </Button>
               )}
-              <Button size="sm" variant="ghost" onClick={onClose} aria-label="Close Vault (Tab)">
-                Close [Tab]
+              <Button size="sm" variant="ghost" onClick={onClose} aria-label="Close Vault">
+                Close [V]
               </Button>
             </div>
           </div>
@@ -340,9 +340,9 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
                   fontSize: 'var(--na-text-sm)'
                 }}
               >
-                <option value="all">Status: All</option>
-                <option value="keep">Keep Only</option>
-                <option value="discard">Discarded Only</option>
+                <option value="all">Kept and discarded</option>
+                <option value="keep">Kept</option>
+                <option value="discard">Discarded</option>
               </select>
               <select
                 value={regionFilter}
@@ -357,12 +357,13 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
                   fontSize: 'var(--na-text-sm)'
                 }}
               >
-                <option value="all">Region: All</option>
+                <option value="all">All regions</option>
                 <option value="meadow_of_verse">Meadow of Verse</option>
                 <option value="weathered_archive">Weathered Archive</option>
                 <option value="echo_hollow">Echo Hollow</option>
                 <option value="billboard_flats">Billboard Flats</option>
                 <option value="foreign_shore">Foreign Shore</option>
+                <option value="the_fen">The Fen</option>
               </select>
             </div>
 
@@ -382,8 +383,8 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
             {filteredEntries.length === 0 ? (
               <div style={{ textAlign: 'center', padding: 'var(--na-space-8)', color: 'var(--na-muted)' }}>
                 {entries.length === 0
-                  ? 'Your Vault is empty. Explore the terrain and hold [E] near glowing markers to harvest shards.'
-                  : 'No shards match the selected search and filter criteria.'}
+                  ? 'Your vault is empty. Walk up to a glowing page and hold E to collect it.'
+                  : 'No pages match this search.'}
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
@@ -445,10 +446,10 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
                         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-2)' }}>
                           <Button
                             size="sm"
-                            variant={isKept ? 'primary' : 'secondary'}
+                            variant={isKept ? 'secondary' : 'primary'}
                             onClick={() => onToggleStatus(shard.shardId)}
                           >
-                            {isKept ? 'Keep for Training' : 'Discarded'}
+                            {isKept ? 'Discard' : 'Keep'}
                           </Button>
                           {onRemoveEntry && (
                             <Button

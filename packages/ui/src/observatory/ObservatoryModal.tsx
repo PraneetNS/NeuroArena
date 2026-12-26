@@ -45,6 +45,10 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
   const [selectedModelType, setSelectedModelType] = useState<'elder' | 'pebble' | 'custom'>(
     customModel ? 'custom' : compatibilityMode ? 'pebble' : 'elder'
   );
+  // The modal stays mounted between visits, so follow whichever model it is opened with.
+  useEffect(() => {
+    if (isOpen && customModel) setSelectedModelType('custom');
+  }, [isOpen, customModel]);
   const [pebbleData, setPebbleData] = useState<{
     manifest: ElderCheckpointManifest;
     weights: Float32Array;
@@ -85,41 +89,8 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
       })
       .catch((err) => {
         if (!cancelled) {
-          console.warn('Could not load Elder checkpoint from assets, instantiating fresh Preset S:', err);
-          // Fallback to fresh Preset S if asset not downloaded yet
-          try {
-            const fallbackModel = new TinyGPT(
-              {
-                vocabSize: 1024,
-                dModel: 128,
-                nLayers: 4,
-                nHeads: 4,
-                dFF: 512,
-                contextLen: 128
-              },
-              42
-            );
-            setElderData({
-              manifest: {
-                magic: 'NACP',
-                version: 1,
-                name: 'The Elder (Preset S Fallback)',
-                preset: 'S',
-                totalParams: fallbackModel.totalParams,
-                config: fallbackModel.config,
-                step: 12000,
-                trainLoss: 2.661013,
-                valLoss: 3.159841,
-                tokensSeen: 24576000,
-                trainedAt: '2026-12-01T14:21:01.972Z',
-                splitId: 'shakespeare-4play-v2'
-              },
-              weights: new Float32Array(fallbackModel.params),
-              model: fallbackModel
-            });
-          } catch (e: any) {
-            setElderError(e?.message || String(e));
-          }
+          console.warn('Could not load the Elder checkpoint:', err);
+          setElderError('The Elder checkpoint could not be downloaded. Check your connection and reopen the Observatory.');
           setIsLoadingElder(false);
         }
       });

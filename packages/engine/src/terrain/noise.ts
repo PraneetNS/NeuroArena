@@ -151,55 +151,115 @@ export function ridgedNoise(
   return total;
 }
 
+/** Water plane elevation shared by terrain carving, foliage placement and the water shader. */
+export const WATER_LEVEL = 7.5;
+
+/** Hermite step; tolerates e0 > e1 for falling ramps. */
+export function smooth(e0: number, e1: number, v: number): number {
+  const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+
 /**
- * Domain-Warped Noise: Evaluates coordinates perturbed by another noise field.
+ * Biome footprints. Mirrors REGIONS in @na/game-core (the engine cannot depend on game-core).
+ * Checked against that table by tests/world.test.ts.
  */
-export function domainWarpedFbm(x: number, y: number, warpStrength = 80.0): number {
-  // First warp layer q
-  const qx = fbm(x + 0.0, y + 0.0, 4);
-  const qy = fbm(x + 5.2, y + 1.3, 4);
+export const BIOME_FOOTPRINTS = [
+  { id: 'meadow_of_verse', x: -400, z: -350, radius: 350 },
+  { id: 'weathered_archive', x: 420, z: -380, radius: 340 },
+  { id: 'echo_hollow', x: -450, z: 380, radius: 340 },
+  { id: 'billboard_flats', x: 380, z: 360, radius: 340 },
+  { id: 'foreign_shore', x: 20, z: 620, radius: 340 },
+  { id: 'the_fen', x: -180, z: -120, radius: 260 }
+] as const;
 
-  // Second warp layer r
-  const rx = fbm(x + 4.0 * qx + 1.7, y + 4.0 * qy + 9.2, 4);
-  const ry = fbm(x + 4.0 * qx + 8.3, y + 4.0 * qy + 2.8, 4);
+/** Influence of biome footprint `i` at (x, z): 1 at its heart, fading to 0 just past its border. */
+export function biomeWeight(i: number, x: number, z: number): number {
+  const b = BIOME_FOOTPRINTS[i];
+  const dx = x - b.x;
+  const dz = z - b.z;
+  const d = Math.sqrt(dx * dx + dz * dz);
+  return d >= b.radius * 1.08 ? 0 : 1 - smooth(b.radius * 0.6, b.radius * 1.08, d);
+}
 
-  // Final warped coordinate
-  const wx = x + warpStrength * rx;
-  const wy = y + warpStrength * ry;
+/** Level clearings under authored landmarks so structures and NPCs never sit on a slope. */
+const CLEARINGS = [
+  { x: 0, z: 10, inner: 30, outer: 72 },
+  { x: -180, z: -120, inner: 16, outer: 46 },
+  { x: 176, z: -118, inner: 10, outer: 34 },
+  { x: 6, z: -56, inner: 9, outer: 30 }
+];
+const clearingHeights: number[] = [];
 
-  return fbm(wx, wy, 5);
+/** Natural landform before landmark clearings are levelled. */
+function naturalHeight(x: number, z: number): number {
+  const r = Math.sqrt(x * x + z * z);
+
+  // Broad, walkable land: ~600 m swells, ~160 m knolls, ~35 m undulation.
+  const swell = fbm(x * 0.0016 + 12.3, z * 0.0016 + 45.6, 2);
+  const knoll = simplex2D(x * 0.006 + 3.1, z * 0.006 + 8.7);
+  const undulation = simplex2D(x * 0.028, z * 0.028);
+  let h = 19 + swell * 11 + knoll * 3.4 + undulation * 0.45;
+
+  // Each biome has a landform you can recognise without reading the banner.
+  const archive = biomeWeight(1, x, z);
+  const hollow = biomeWeight(2, x, z);
+  const flats = biomeWeight(3, x, z);
+  const fen = biomeWeight(5, x, z);
+  if (fen > 0) h = mix(h, 9.4 + knoll * 1.9 + undulation * 0.7, fen * 0.8);
+  if (flats > 0) h = mix(h, 14 + knoll * 1.1 + undulation * 0.2, flats * 0.85);
+  const terrace = Math.max(archive * 0.55, hollow * 0.85);
+  if (terrace > 0) {
+    const stepHeight = 7;
+    const t = (h + hollow * knoll * 7) / stepHeight;
+    const level = Math.floor(t);
+    h = mix(h, (level + smooth(0.25, 0.75, t - level)) * stepHeight, terrace);
+  }
+
+  // Southern coast: dunes running down into open sea.
+  const shoreX = 1 - smooth(300, 520, Math.abs(x - 20));
+  const shore = shoreX * smooth(300, 520, z);
+  if (shore > 0) h = mix(h, 11.5 + knoll * 2 + undulation * 0.4, shore * 0.85);
+
+  // Inland massifs plus a mountain ring that closes the horizon at the world edge.
+  const ring = smooth(720, 1000, r) * (1 - shore);
+  const massif = smooth(0.12, 0.5, fbm(x * 0.0013 - 31, z * 0.0013 + 17, 2)) * smooth(190, 380, r) * (1 - shore) * (1 - flats);
+  if (ring > 0 || massif > 0) {
+    h += ridgedNoise(x * 0.0021 + 50, z * 0.0021 + 50, 3, 2.1, 0.32) * (massif * 17 + ring * 88);
+  }
+
+  // Meandering river, fordable everywhere (bed ~1.6 m below the surface).
+  const meander = Math.abs(simplex2D(x * 0.0014 + 77, z * 0.0014 - 21));
+  const river = (1 - smooth(0.012, 0.11, meander)) * (1 - ring) * smooth(60, 130, r);
+  if (river > 0 && h > WATER_LEVEL - 1.6) h = mix(h, WATER_LEVEL - 1.6, river);
+
+  const sea = smooth(850, 980, z + knoll * 24) * shoreX;
+  if (sea > 0) h = mix(h, 1.5, sea);
+
+  return Math.max(1.5, h);
 }
 
 /**
  * World Elevation Function (Analytical CPU Source of Truth).
- * World extends across 2 km x 2 km [-1000, 1000].
- * Combines domain-warped rolling hills, flat sand plains/riverbeds, and dramatic mountain peaks.
+ * World extends across 2 km x 2 km [-1000, 1000]. Gentle and walkable around spawn,
+ * six recognisable biome landforms, a fordable river and a closing ring of mountains.
  */
 export function getTerrainHeight(x: number, z: number): number {
-  // Scale down spatial coordinates for natural 2 km landscape scale
-  const sx = x * 0.0018;
-  const sz = z * 0.0018;
-
-  // 1. Continental / Biome Mask: decides where mountains vs plains occur
-  const biomeNoise = fbm(sx * 0.8 + 12.3, sz * 0.8 + 45.6, 3);
-  const mountainFactor = Math.pow(Math.max(0.0, biomeNoise * 0.5 + 0.5), 1.8);
-
-  // 2. Base rolling hills with domain warping
-  const baseHills = domainWarpedFbm(sx * 1.5, sz * 1.5, 0.4);
-  const hillsHeight = (baseHills * 0.5 + 0.5) * 32.0;
-
-  // 3. High sharp mountain ridges using ridged multifractal
-  const ridgeVal = ridgedNoise(sx * 2.5 + 50.0, sz * 2.5 + 50.0, 5, 2.1, 0.48);
-  const mountainHeight = ridgeVal * 95.0 * mountainFactor;
-
-  // 4. Lowland basin / sand beach smoothing near zero elevation
-  const rawHeight = hillsHeight + mountainHeight + 4.0;
-
-  // Edge falloff so world gracefully cradles towards edges
-  const distFromCenter = Math.sqrt(x * x + z * z);
-  const edgeFalloff = Math.max(0.0, 1.0 - Math.pow(distFromCenter / 1200.0, 4.0));
-
-  return Math.max(1.5, rawHeight * edgeFalloff);
+  let h = naturalHeight(x, z);
+  for (let i = 0; i < CLEARINGS.length; i++) {
+    const c = CLEARINGS[i];
+    const dx = x - c.x;
+    const dz = z - c.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= c.outer * c.outer) continue;
+    if (clearingHeights[i] === undefined) {
+      clearingHeights[i] = Math.max(WATER_LEVEL + 3, naturalHeight(c.x, c.z));
+    }
+    h = mix(h, clearingHeights[i] + (h - clearingHeights[i]) * 0.08, 1 - smooth(c.inner, c.outer, Math.sqrt(d2)));
+  }
+  return h;
 }
 
 /**

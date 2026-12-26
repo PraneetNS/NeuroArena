@@ -23,6 +23,8 @@ export class FogSystem {
   private shaftMesh: THREE.Mesh;
   private shaftMaterial: THREE.MeshBasicNodeMaterial;
   private sunScreenPos = new THREE.Vector2();
+  private readonly scratchDir = new THREE.Vector3();
+  private readonly scratchSun = new THREE.Vector3();
 
   // Atmospheric dust motes and drifting pollen
   public motePoints: THREE.Points;
@@ -47,13 +49,13 @@ export class FogSystem {
       const coord = uv();
       const delta = this.uSunPos.sub(coord);
       const dist = length(delta);
-      const radialGlow = clamp(float(1.0).sub(dist.mul(1.1)), 0.0, 1.0);
+      const radialGlow = clamp(float(1.0).sub(dist.mul(1.1)), 0.0, 1.0).pow(2.0);
 
       // Radial crepuscular god ray streaks
       const angle = delta.y.atan2(delta.x);
-      const streaks = angle.mul(14.0).sin().mul(0.35).add(0.65);
+      const streaks = angle.mul(14.0).sin().mul(0.08).add(0.92);
 
-      const alpha = radialGlow.mul(streaks).mul(this.uIntensity).mul(this.uSunVisible).mul(0.35);
+      const alpha = radialGlow.mul(streaks).mul(this.uIntensity).mul(this.uSunVisible).mul(0.16);
       return vec4(this.uSunColor, alpha);
     });
 
@@ -82,7 +84,7 @@ export class FogSystem {
     moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
 
     const moteMat = new THREE.PointsMaterial({
-      size: 0.16,
+      size: 0.05,
       color: 0xffedd5,
       transparent: true,
       opacity: 0.45,
@@ -118,22 +120,20 @@ export class FogSystem {
       this.shaftMesh.visible = true;
 
       // Position quad in front of camera view
-      const camDir = new THREE.Vector3();
+      const camDir = this.scratchDir;
       this.camera.getWorldDirection(camDir);
       this.shaftMesh.position.copy(this.camera.position).addScaledVector(camDir, 0.5);
       this.shaftMesh.quaternion.copy(this.camera.quaternion);
       this.shaftMesh.scale.set(1.4, 0.9, 1.0);
 
       // Calculate sun position in screen space
-      const sunWorldPos = this.camera.position.clone().add(
-        state.sunDirection.clone().multiplyScalar(500)
-      );
+      const sunWorldPos = this.scratchSun.copy(this.camera.position).addScaledVector(state.sunDirection, 500);
 
       // Check if sun is in front of camera
       const dotSun = camDir.dot(state.sunDirection);
 
       if (dotSun > 0.05) {
-        const proj = sunWorldPos.clone().project(this.camera);
+        const proj = sunWorldPos.project(this.camera);
         // Map from NDC [-1, 1] to UV [0, 1]
         this.sunScreenPos.set(proj.x * 0.5 + 0.5, proj.y * 0.5 + 0.5);
 
@@ -187,7 +187,7 @@ export class FogSystem {
       // Color tint from sun and time of day
       const moteMat = this.motePoints.material as THREE.PointsMaterial;
       moteMat.color.copy(state.sunColor);
-      moteMat.opacity = state.isGoldenHour ? 0.65 : 0.38;
+      moteMat.opacity = state.isGoldenHour ? 0.4 : 0.2;
     }
   }
 

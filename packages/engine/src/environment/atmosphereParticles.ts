@@ -58,16 +58,16 @@ export class AtmosphereParticles {
     // Adapt particle color and glow by time of day
     if (timeState.isGoldenHour) {
       this.material.color.setHex(0xfbbf24); // Warm golden honey motes
-      this.material.size = 0.22;
-      this.material.opacity = 0.75;
+      this.material.size = 0.07;
+      this.material.opacity = 0.55;
     } else if (timeState.timeHours >= 19.0 || timeState.timeHours < 5.5) {
       this.material.color.setHex(0x38bdf8); // Glowing bioluminescent cyan night spores
-      this.material.size = 0.24;
-      this.material.opacity = 0.7;
+      this.material.size = 0.11;
+      this.material.opacity = 0.8;
     } else {
       this.material.color.setHex(0xfef08a); // Subtle midday pollen
-      this.material.size = 0.16;
-      this.material.opacity = 0.45;
+      this.material.size = 0.05;
+      this.material.opacity = 0.3;
     }
 
     const halfX = this.bounds.x;

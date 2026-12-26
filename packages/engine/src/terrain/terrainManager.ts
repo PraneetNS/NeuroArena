@@ -5,8 +5,10 @@
 
 import * as THREE from 'three/webgpu';
 import { TerrainChunk } from './terrainChunk.js';
-import { createTerrainMaterial, TerrainTextures } from './terrainMaterial.js';
-import { buildChunkMesh, ChunkBuildRequest, ChunkBuildResponse } from './terrainWorker.js';
+import { createTerrainMaterial } from './terrainMaterial.js';
+import {
+  buildChunkMesh, buildVista, ChunkBuildRequest, ChunkBuildResponse, DEPTH_MAP_SIZE, VistaBuildRequest, VistaBuildResponse
+} from './terrainWorker.js';
 import { getTerrainHeight, getTerrainNormal, getTerrainSlope } from './noise.js';
 
 import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
@@ -53,8 +55,11 @@ export class TerrainManager {
   public worldSize = 2000; // 2 km x 2 km (-1000 to +1000)
 
   private chunks: Map<string, TerrainChunk> = new Map();
-  private material: THREE.MeshStandardNodeMaterial;
-  private textures: TerrainTextures;
+  private material: THREE.MeshLambertNodeMaterial;
+  private vistaMaterial: THREE.MeshLambertNodeMaterial;
+  private vistaMesh: THREE.Mesh | null = null;
+  /** Called once with the water depth map when the distant vista is ready. */
+  public onDepthMap: ((depth: THREE.DataTexture) => void) | null = null;
   private disposed = false;
   private qualityTier: QualityTier = 'high';
   private quality: QualityConfig = QUALITY_PRESETS.high;
@@ -66,43 +71,37 @@ export class TerrainManager {
   private pendingRequests: Map<string, TerrainChunk> = new Map();
   private requestId = 0;
 
-  constructor(textures: TerrainTextures, qualityTier: QualityTier = 'high') {
-
+  constructor(qualityTier: QualityTier = 'high') {
     this.qualityTier = qualityTier;
     this.quality = QUALITY_PRESETS[qualityTier];
 
     // 1. Initialize TSL Terrain Node Material
-    this.textures = textures;
-    this.material = createTerrainMaterial(textures);
+    this.material = createTerrainMaterial();
+    this.vistaMaterial = createTerrainMaterial({ vista: true });
 
     // 2. Initialize Web Worker for off-thread mesh generation
     this.initWorker();
+    const request: VistaBuildRequest = { vista: true, segments: 112, worldSize: this.worldSize };
+    if (this.worker) this.worker.postMessage(request);
+    else queueMicrotask(() => this.addVista(buildVista(request.segments, request.worldSize)));
   }
 
-  /**
-   * Updates terrain material with streamed high-resolution textures.
-   */
-  public updateTextures(textures: TerrainTextures): void {
-    if (this.disposed) {
-      for (const texture of Object.values(textures)) texture.dispose();
-      return;
-    }
-    const previousTextures = this.textures;
-    this.textures = textures;
-    const oldMaterial = this.material;
-    this.material = createTerrainMaterial(textures);
-    for (const chunk of this.chunks.values()) {
-      if (chunk.mesh) {
-        chunk.mesh.material = this.material;
-      }
-    }
-    try {
-      oldMaterial.dispose();
-    } catch {}
-    const retained = new Set(Object.values(textures));
-    for (const texture of Object.values(previousTextures)) {
-      if (!retained.has(texture)) texture.dispose();
-    }
+  private addVista(data: Omit<VistaBuildResponse, 'vista'>): void {
+    if (this.disposed || this.vistaMesh) return;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+    geometry.setAttribute('aGround', new THREE.BufferAttribute(data.colors, 4));
+    geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+    this.vistaMesh = new THREE.Mesh(geometry, this.vistaMaterial);
+    this.vistaMesh.name = 'terrain-vista';
+    this.vistaMesh.frustumCulled = false;
+    this.group.add(this.vistaMesh);
+
+    const depth = new THREE.DataTexture(data.depth as Uint8Array<ArrayBuffer>, DEPTH_MAP_SIZE, DEPTH_MAP_SIZE, THREE.RedFormat, THREE.UnsignedByteType);
+    depth.minFilter = depth.magFilter = THREE.LinearFilter;
+    depth.needsUpdate = true;
+    this.onDepthMap?.(depth);
   }
 
   private initWorker(): void {
@@ -111,8 +110,9 @@ export class TerrainManager {
         type: 'module'
       });
 
-      this.worker.onmessage = (event: MessageEvent<ChunkBuildResponse>) => {
-        this.onWorkerChunkReceived(event.data);
+      this.worker.onmessage = (event: MessageEvent<ChunkBuildResponse | VistaBuildResponse>) => {
+        if ('vista' in event.data) this.addVista(event.data);
+        else this.onWorkerChunkReceived(event.data);
       };
 
       this.worker.onerror = (err) => {
@@ -121,6 +121,7 @@ export class TerrainManager {
         this.worker = null;
         for (const chunk of this.pendingRequests.values()) chunk.isPending = false;
         this.pendingRequests.clear();
+        if (!this.vistaMesh) this.addVista(buildVista(112, this.worldSize));
       };
     } catch (err) {
       console.warn('Web Workers not available in this environment, using sync generation:', err);
@@ -139,7 +140,7 @@ export class TerrainManager {
     geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
-    geometry.setAttribute('aSplats', new THREE.BufferAttribute(data.splats, 4));
+    geometry.setAttribute('aGround', new THREE.BufferAttribute(data.colors, 4));
     geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
 
     chunk.setMesh(geometry, this.material, data.lod as 0 | 1 | 2, this.group);
@@ -167,9 +168,12 @@ export class TerrainManager {
    * Handles streaming chunks, LOD transitions, and culling.
    */
   public update(cameraPosition: THREE.Vector3, time?: number, playerPosition?: THREE.Vector3): void {
-    if (time !== undefined && this.material.userData.update) {
-      this.material.userData.update(time, playerPosition, cameraPosition);
+    if (time !== undefined) {
+      this.material.userData.update(time, playerPosition);
+      this.vistaMaterial.userData.update(time, playerPosition);
     }
+    // The vista sinks out of sight wherever real chunks are guaranteed to exist.
+    this.vistaMaterial.userData.uNear.value.set(cameraPosition.x, cameraPosition.z, this.quality.drawDistance - this.chunkSize);
 
     const cx = cameraPosition.x;
     const cz = cameraPosition.z;
@@ -277,7 +281,7 @@ export class TerrainManager {
       geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(mesh.normals, 3));
       geometry.setAttribute('uv', new THREE.BufferAttribute(mesh.uvs, 2));
-      geometry.setAttribute('aSplats', new THREE.BufferAttribute(mesh.splats, 4));
+      geometry.setAttribute('aGround', new THREE.BufferAttribute(mesh.colors, 4));
       geometry.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
 
       chunk.setMesh(geometry, this.material, lod, this.group);
@@ -356,8 +360,8 @@ export class TerrainManager {
       visibleChunks = Math.min(activeChunks, Math.max(1, Math.round(activeChunks * 0.11)));
     }
 
-    // Add estimated texture memory: 8 textures * 256 * 256 * 4 bytes ≈ 2 MB
-    const textureMemoryBytes = 8 * 256 * 256 * 4;
+    // Shared detail noise (256^2 RGBA with mips)
+    const textureMemoryBytes = 256 * 256 * 4 * 1.34;
     const totalMemoryMB = (totalBufferBytes + textureMemoryBytes) / (1024 * 1024);
 
     return {
@@ -381,7 +385,8 @@ export class TerrainManager {
     }
     this.chunks.clear();
     this.pendingRequests.clear();
+    this.vistaMesh?.geometry.dispose();
     this.material.dispose();
-    for (const texture of Object.values(this.textures)) texture.dispose();
+    this.vistaMaterial.dispose();
   }
 }

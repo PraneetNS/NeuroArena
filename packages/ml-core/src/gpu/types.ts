@@ -153,6 +153,9 @@ export interface FinishedEventData {
   finalLoss: number;
   finalValLoss?: number;
   elapsedSec: number;
+  /** Weights at the lowest validation loss (the final weights if validation never ran). */
+  bestWeights: Float32Array;
+  bestStep: number;
   runPayload?: any;
 }
 

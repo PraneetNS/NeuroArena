@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "game", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev:game"], "port": 3000 },
+    { "name": "bench", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev:bench"], "port": 3001 }
+  ]
+}

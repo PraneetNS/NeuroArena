@@ -10,7 +10,6 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn,
-  vec3,
   float,
   mix,
   dot,
@@ -238,8 +237,8 @@ export function createLuminousCharacterMaterial(tier: QualityTier): {
           .add(smoothstep(float(0.33), float(0.42), ndl).mul(0.30))
           .add(smoothstep(float(0.70), float(0.78), ndl).mul(0.28));
 
-    const litTint = mix(uAmbientColor, uSunColor, clamp(ndl.mul(1.15), 0.0, 1.0));
-    const matteColor = aColor.mul(mix(vec3(0.62, 0.65, 0.72), litTint, float(0.55))).mul(ramp);
+    // uAmbientColor / uSunColor carry the scene's sky and key light, so characters match the hour.
+    const matteColor = aColor.mul(uAmbientColor.mul(0.95).add(uSunColor.mul(ramp)));
 
     // Rim light on medium/high only (zero extra pass)
     const finalLit = isHighBand

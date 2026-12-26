@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { GENERATED_RESULTS, NGRAM_CANONICAL_GATES, NGramEngine, getValTokens, CORPUS_PROVENANCE, SHIPPED_TOKENIZER_ID } from '@na/ml-core';
+import { GENERATED_RESULTS, NGRAM_CANONICAL_GATES, NGramEngine, getBpeTokenizer, getValTokens, CORPUS_PROVENANCE, SHIPPED_TOKENIZER_ID } from '@na/ml-core';
 
 export interface LoomModalProps {
   isOpen: boolean;
@@ -117,8 +117,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
   const hasVaultTokens = Boolean(vaultTokens && vaultTokens.length >= 100);
   const [selectedDataSize, setSelectedDataSize] = useState<string>(hasVaultTokens ? 'vault' : 'full TRAIN');
   const [promptText, setPromptText] = useState<string>('To be, or not to be, that is the ');
-  const [generatedText, setGeneratedText] = useState<string>('');
-  const [isWeaving, setIsWeaving] = useState<boolean>(false);
+  const [generated, setGenerated] = useState<Array<{ text: string; frayed: boolean }>>([]);
   const [frayedEvent, setFrayedEvent] = useState<{ step: number; msg: string; order: number } | null>(null);
 
   useEffect(() => {
@@ -179,40 +178,38 @@ export const LoomModal: React.FC<LoomModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Weave trigger
-  const handleWeaveModel = () => {
-    setIsWeaving(true);
-    setTimeout(() => {
-      setIsWeaving(false);
-      // If Bigram selected and loss beats the vault unigram baseline, trigger quest event
-      const targetThreshold = unigramLoss ?? NGRAM_CANONICAL_GATES.unigram;
-      if (selectedOrder === 2 && activeStats.valLossTok < targetThreshold) {
-        onBeatBigramGate?.(activeStats.valLossTok);
-      }
-    }, 450);
-  };
-
-  // Generate / Typewriter continuation
+  // Continue the prompt from the player's own count tables, marking every token that had to fall
+  // back to a shorter context because its full context was never counted.
   const handleGeneratePrompt = () => {
-    setIsWeaving(true);
     setFrayedEvent(null);
+    if (!vaultTokens || vaultTokens.length < 100) {
+      setGenerated([{ text: 'Your vault is empty. Collect some pages, then come back and weave.', frayed: false }]);
+      return;
+    }
+    const tokenizer = getBpeTokenizer();
+    const engine = new NGramEngine(tokenizer, tokenizer.vocabSize);
+    engine.build(vaultTokens, Math.max(2, selectedOrder));
+    const promptLength = tokenizer.encode(promptText).length;
+    const { tokens, backoffEvents } = engine.generate(promptText, selectedOrder, 40, 0.8, 'kn');
+    const written = tokens.slice(promptLength).map((id, step) => ({
+      text: tokenizer.decode([id]),
+      frayed: selectedOrder > 1 && Boolean(backoffEvents[step]?.frayed)
+    }));
+    setGenerated(written);
 
-    // Simulate generation with real backoff detection
-    setTimeout(() => {
-      setIsWeaving(false);
-      if (promptText.toLowerCase().includes('shall never') || promptText.toLowerCase().includes('that is the') || selectedOrder >= 3) {
-        const frayed = {
-          step: 2,
-          msg: `${selectedOrder}-gram context unobserved in tables -> Frayed back to Order ${selectedOrder - 1} (α = 0.4)`,
-          order: selectedOrder - 1
-        };
-        setFrayedEvent(frayed);
-        onTrigramFrayed?.(promptText);
-        setGeneratedText(`${promptText}question:\nWhether 'tis nobler in the mind to suffer\nThe slings and arrows`);
-      } else {
-        setGeneratedText(`${promptText}question of our estate.`);
-      }
-    }, 400);
+    if (selectedOrder === 2 && activeStats.valLossTok < (unigramLoss ?? NGRAM_CANONICAL_GATES.unigram)) onBeatBigramGate?.(activeStats.valLossTok);
+
+    const first = written.findIndex((t) => t.frayed);
+    if (first >= 0) {
+      const frayedCount = written.filter((t) => t.frayed).length;
+      const order = backoffEvents[first].resolvedOrder as number;
+      setFrayedEvent({
+        step: first,
+        msg: `Your pages never contained the ${selectedOrder - 1} tokens before word piece ${first + 1}, so the Loom fell back to counting ${order === 1 ? 'single tokens' : `groups of ${order}`}. That happened for ${frayedCount} of ${written.length} pieces.`,
+        order
+      });
+      if (selectedOrder >= 3) onTrigramFrayed?.(promptText);
+    }
   };
 
   return (
@@ -511,7 +508,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                   <span style={{ fontSize: '18px' }}>⚠️</span>
                   <div>
                     <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--na-danger)' }}>
-                      Thread Frayed: Context Unseen in Training Corpus!
+                      The thread frayed
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--na-text)', fontFamily: 'var(--na-font-mono)', marginTop: '2px' }}>
                       {frayedEvent.msg}
@@ -526,7 +523,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                   type="text"
                   value={promptText}
                   onChange={(e) => setPromptText(e.target.value)}
-                  placeholder="Type a prompt to test n-gram continuation..."
+                  placeholder="Type a few words"
                   style={{
                     flex: 1,
                     padding: '10px 14px',
@@ -541,7 +538,6 @@ export const LoomModal: React.FC<LoomModalProps> = ({
 
                 <button
                   onClick={handleGeneratePrompt}
-                  disabled={isWeaving}
                   style={{
                     padding: '10px 20px',
                     backgroundColor: 'var(--na-accent)',
@@ -552,27 +548,12 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                     cursor: 'pointer'
                   }}
                 >
-                  {isWeaving ? 'Weaving...' : 'Weave Continuation'}
-                </button>
-
-                <button
-                  onClick={handleWeaveModel}
-                  style={{
-                    padding: '10px 18px',
-                    backgroundColor: 'var(--na-raised)',
-                    color: 'var(--na-text)',
-                    border: '1px solid var(--na-line)',
-                    borderRadius: 'var(--na-radius-sm)',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Re-Weave Model
+                  Weave
                 </button>
               </div>
 
               {/* Generated Text Output */}
-              {generatedText && (
+              {generated.length > 0 && (
                 <div
                   style={{
                     padding: '12px',
@@ -586,8 +567,12 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                     whiteSpace: 'pre-wrap'
                   }}
                 >
-                  <span style={{ color: 'var(--na-muted)' }}>Continuation Result:</span>
-                  <div style={{ marginTop: '4px' }}>{generatedText}</div>
+                  <span style={{ color: 'var(--na-muted)' }}>Woven from your pages. Wavy pieces had no matching context.</span>
+                  <div style={{ marginTop: '4px', whiteSpace: 'pre-wrap' }}>
+                    {generated.map((t, i) => (
+                      <span key={i} style={t.frayed ? { textDecoration: 'underline wavy var(--na-danger)', textUnderlineOffset: 4 } : undefined}>{t.text}</span>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

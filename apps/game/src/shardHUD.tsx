@@ -20,6 +20,8 @@ export interface ShardHUDProps {
   onSaveLensRule?: (rule: LensRule) => void;
   onSelectTool?: (toolId: string) => void;
   onToggleScan?: () => void;
+  /** Fired when the player marks a page as discarded or removes it. */
+  onDiscard?: () => void;
 }
 
 export const ShardHUD: React.FC<ShardHUDProps> = ({
@@ -38,7 +40,8 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
   onSetLensRule,
   onSaveLensRule,
   onSelectTool,
-  onToggleScan
+  onToggleScan,
+  onDiscard
 }) => {
   const {
     targetShard,
@@ -120,7 +123,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
             gap: '8px',
             background: 'rgba(10, 15, 25, 0.85)',
             backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(0, 243, 255, 0.35)',
+            border: '1px solid rgba(79, 179, 169, 0.35)',
             borderRadius: '12px',
             padding: '12px 20px',
             boxShadow: '0 8px 32px rgba(0, 0, 0, 0.6)',
@@ -131,7 +134,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
             value={holdProgress}
             size={56}
             strokeWidth={5}
-            color="#00f3ff"
+            color="var(--na-accent-cool)"
             showLabel={isHolding && holdProgress > 0}
           />
           <div style={{ textAlign: 'center' }}>
@@ -140,14 +143,14 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
                 fontSize: '11px',
                 fontWeight: 600,
                 letterSpacing: '1px',
-                color: '#00f3ff',
-                textTransform: 'uppercase'
+                color: 'var(--na-accent-cool)',
+                
               }}
             >
-              {isHolding ? 'HARVESTING DATA SHARD...' : 'HOLD [E] (0.6s) TO HARVEST'}
+              {isHolding ? 'Collecting…' : 'Hold E to collect'}
             </div>
             <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>
-              {targetShard.regionId.replace(/_/g, ' ').toUpperCase()} • {targetShard.id}
+              {targetShard.text.replace(/\s+/g, ' ').slice(0, 44)}…
             </div>
           </div>
         </div>
@@ -167,10 +170,10 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
             gap: '12px',
             background: 'rgba(6, 15, 30, 0.92)',
             backdropFilter: 'blur(14px)',
-            border: '2px solid #00f3ff',
+            border: '2px solid var(--na-accent-cool)',
             borderRadius: '16px',
             padding: '18px 28px',
-            boxShadow: '0 12px 40px rgba(0, 243, 255, 0.35)',
+            boxShadow: '0 12px 40px rgba(79, 179, 169, 0.35)',
             zIndex: 100
           }}
         >
@@ -178,21 +181,21 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
             value={sweepProgress}
             size={76}
             strokeWidth={6}
-            color="#00f3ff"
+            color="var(--na-accent-cool)"
             showLabel
           />
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: '14px', fontWeight: 700, letterSpacing: '1px', color: '#00f3ff' }}>
-              SWEEP NET ACTIVE — HARVESTING
+            <div style={{ fontSize: '14px', fontWeight: 700, letterSpacing: '1px', color: 'var(--na-accent-cool)' }}>
+              Sweeping
             </div>
             <div style={{ fontSize: '12px', color: '#e2e8f0', marginTop: '4px' }}>
               Scanning 18m Radius ({sweepCandidatesCount} target shards detected)
             </div>
-            <div style={{ fontSize: '11px', color: '#38bdf8', marginTop: '2px' }}>
+            <div style={{ fontSize: '11px', color: 'var(--na-accent-cool)', marginTop: '2px' }}>
               Lens Filter: <strong>{activeRule?.name || 'Default'}</strong>
             </div>
             <div style={{ fontSize: '10px', color: '#f43f5e', marginTop: '6px', fontWeight: 600 }}>
-              ⚠️ Keep still: Movement cancels channeling
+              Stand still. Moving cancels the sweep.
             </div>
           </div>
         </div>
@@ -200,10 +203,11 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
 
       {/* 3. Sweep Net Quick Controls & Lens Rule HUD Widget (Bottom-Right) */}
       <div
+        className="na-sweep-dock"
         style={{
           position: 'fixed',
-          bottom: '24px',
-          right: '24px',
+          bottom: '64px',
+          right: '16px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-end',
@@ -220,7 +224,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
             gap: '10px',
             background: 'rgba(10, 18, 32, 0.9)',
             backdropFilter: 'blur(12px)',
-            border: '1px solid rgba(0, 243, 255, 0.3)',
+            border: '1px solid rgba(79, 179, 169, 0.3)',
             borderRadius: '28px',
             padding: '6px 14px',
             boxShadow: '0 4px 18px rgba(0, 0, 0, 0.5)'
@@ -229,12 +233,12 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
           <button
             onClick={() => setIsToolWheelOpen(true)}
             style={{
-              background: 'rgba(0, 243, 255, 0.15)',
-              border: '1px solid rgba(0, 243, 255, 0.5)',
+              background: 'rgba(79, 179, 169, 0.15)',
+              border: '1px solid rgba(79, 179, 169, 0.5)',
               borderRadius: '50%',
               width: '28px',
               height: '28px',
-              color: '#00f3ff',
+              color: 'var(--na-accent-cool)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -242,7 +246,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
               fontSize: '12px',
               fontWeight: 700
             }}
-            title="Open Radial ToolWheel [Q]"
+            title="All instruments"
           >
             ⚙
           </button>
@@ -271,7 +275,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#38bdf8',
+              color: 'var(--na-accent-cool)',
               cursor: 'pointer',
               fontSize: '11px',
               textDecoration: 'underline'
@@ -289,7 +293,8 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
           style={{
             position: 'fixed',
             top: '24px',
-            right: '24px',
+            left: '50%',
+            transform: 'translateX(-50%)',
             minWidth: '320px',
             background: 'rgba(10, 22, 40, 0.95)',
             backdropFilter: 'blur(16px)',
@@ -304,28 +309,28 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
             <div style={{ fontSize: '12px', fontWeight: 700, color: '#10b981', letterSpacing: '0.5px' }}>
-              ✓ SWEEP NET COMPLETE
+              ✓ Sweep complete
             </div>
             <Badge variant="accent">
-              +{lastSweepSummary.collected} Harvested
+              +{lastSweepSummary.collected} pages
             </Badge>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: '#e2e8f0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#94a3b8' }}>Pages Harvested:</span>
-              <span style={{ fontWeight: 600, color: '#00f3ff' }}>{lastSweepSummary.collected}</span>
+              <span style={{ color: '#94a3b8' }}>Collected</span>
+              <span style={{ fontWeight: 600, color: 'var(--na-accent-cool)' }}>{lastSweepSummary.collected}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#94a3b8' }}>Filtered (Skipped by Rule):</span>
+              <span style={{ color: '#94a3b8' }}>Left behind by your rule</span>
               <span style={{ fontWeight: 600, color: '#f59e0b' }}>{lastSweepSummary.skipped}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#94a3b8' }}>Tokens Yield:</span>
+              <span style={{ color: '#94a3b8' }}>Tokens</span>
               <span style={{ fontWeight: 600, color: '#10b981' }}>~{lastSweepSummary.tokens.toLocaleString()}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px', paddingTop: '4px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
               <span style={{ color: '#94a3b8' }}>Dataset Fingerprint:</span>
-              <span style={{ fontFamily: 'monospace', color: '#38bdf8', fontSize: '11px' }}>
+              <span style={{ fontFamily: 'monospace', color: 'var(--na-accent-cool)', fontSize: '11px' }}>
                 {lastSweepSummary.fingerprint ? lastSweepSummary.fingerprint.slice(0, 12) : '000000000000'}
               </span>
             </div>
@@ -385,7 +390,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
               width: '520px',
               maxWidth: '92vw',
               background: '#0d1526',
-              border: '1px solid rgba(0, 243, 255, 0.4)',
+              border: '1px solid rgba(79, 179, 169, 0.4)',
               borderRadius: '16px',
               padding: '24px',
               boxShadow: '0 16px 48px rgba(0, 0, 0, 0.8)',
@@ -393,7 +398,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '16px', color: '#00f3ff' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', color: 'var(--na-accent-cool)' }}>
                 Lens Rules Filter Configuration
               </h3>
               <button
@@ -536,15 +541,15 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
               gap: '12px',
               background: 'rgba(5, 12, 22, 0.9)',
               backdropFilter: 'blur(12px)',
-              border: '1px solid rgba(6, 182, 212, 0.4)',
+              border: '1px solid rgba(79, 179, 169, 0.4)',
               borderRadius: '24px',
               padding: '6px 18px',
-              boxShadow: '0 4px 20px rgba(0, 243, 255, 0.15)',
+              boxShadow: '0 4px 20px rgba(79, 179, 169, 0.15)',
               zIndex: 90,
               pointerEvents: 'auto'
             }}
           >
-            <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '1px', color: '#00f3ff' }}>
+            <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '1px', color: 'var(--na-accent-cool)' }}>
               LENS SCANNER ACTIVE
             </div>
             <div style={{ height: '14px', width: '1px', background: 'rgba(255, 255, 255, 0.2)' }} />
@@ -562,7 +567,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
                   key={k}
                   onClick={() => onChangeSignalKey(k)}
                   style={{
-                    background: activeSignalKey === k ? '#00f3ff' : 'transparent',
+                    background: activeSignalKey === k ? 'var(--na-accent-cool)' : 'transparent',
                     color: activeSignalKey === k ? '#050c16' : '#94a3b8',
                     border: 'none',
                     borderRadius: '12px',
@@ -584,12 +589,12 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
             <div
               style={{
                 position: 'fixed',
-                top: '128px',
-                right: '24px',
+                top: '264px',
+                right: '16px',
                 width: '320px',
                 background: 'rgba(10, 15, 25, 0.92)',
                 backdropFilter: 'blur(14px)',
-                border: '1px solid rgba(0, 243, 255, 0.3)',
+                border: '1px solid rgba(79, 179, 169, 0.3)',
                 borderRadius: '12px',
                 padding: '16px',
                 boxShadow: '0 8px 32px rgba(0, 0, 0, 0.7)',
@@ -599,7 +604,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                 <div>
-                  <div style={{ fontSize: '10px', color: '#00f3ff', fontWeight: 700, letterSpacing: '0.5px' }}>
+                  <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)', fontWeight: 700, letterSpacing: '0.5px' }}>
                     TARGET ANALYSIS
                   </div>
                   <div style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
@@ -615,7 +620,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: '#94a3b8' }}>Surprise Score (Bigram NLL):</span>
-                  <span style={{ fontFamily: 'monospace', fontWeight: 600, color: '#38bdf8' }}>
+                  <span style={{ fontFamily: 'monospace', fontWeight: 600, color: 'var(--na-accent-cool)' }}>
                     {scanResult.signals.surpriseScore.toFixed(3)}
                   </span>
                 </div>
@@ -691,12 +696,18 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
         onClose={onCloseVault}
         vaultState={vaultState}
         worldVersionNotice={vault.worldVersionNotice}
-        onToggleStatus={(shardId) => vault.toggleStatus(shardId)}
-        onRemoveEntry={(shardId) => vault.removeEntry(shardId)}
+        onToggleStatus={(shardId) => {
+          vault.toggleStatus(shardId);
+          if (vault.getState().entries.find((e) => e.shardId === shardId)?.status === 'discard') onDiscard?.();
+        }}
+        onRemoveEntry={(shardId) => {
+          vault.removeEntry(shardId);
+          onDiscard?.();
+        }}
         onKeepAll={() => vault.keepAll()}
         onDiscardAll={() => vault.discardAll()}
         onRevealTags={() => vault.revealAllTags()}
-        onFillDebug={(count) => vault.fillRandomShards(count, worldState.shards)}
+        onFillDebug={(import.meta as any).env?.DEV ? (count) => vault.fillRandomShards(count, worldState.shards) : undefined}
         onImportJson={(json) => vault.importFromJson(json)}
       />
     </div>

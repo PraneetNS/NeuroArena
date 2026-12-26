@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   GraphNode as GraphNodeType,
   GraphEdge,
@@ -19,7 +19,7 @@ import {
   RunSummary,
   GraphValidationError
 } from './types.js';
-import { RealRuntime } from './runtime.js';
+import { RealRuntime } from './RealRuntime.js';
 import { CanvasGrid } from './components/CanvasGrid.js';
 import { InspectorPanel } from './components/InspectorPanel.js';
 import { BottomDock } from './components/BottomDock.js';
@@ -31,7 +31,7 @@ import { RunManagerModal } from './components/RunManagerModal.js';
 import { Button } from '../components/Button.js';
 import { Badge } from '../components/Badge.js';
 import { PlayIcon, PauseIcon, StopIcon } from '../icons/index.js';
-import { Finding, SuggestedFix } from '@na/ml-core';
+import { Finding, SuggestedFix, toTinyGPT } from '@na/ml-core';
 import { VaultManager } from '@na/game-core';
 
 export interface WorkbenchProps {
@@ -39,7 +39,11 @@ export interface WorkbenchProps {
   runtime?: WorkbenchRuntime;
   onClose?: () => void;
   onStartCamp?: (runtime: WorkbenchRuntime, graph: GraphState) => void;
-  onOpenObservatory?: (customModel?: any) => void;
+  /** Changes each time the Workbench is opened, so it re-reads the vault. */
+  openedAt?: number;
+  onOpenObservatory?: () => void;
+  /** Which kind of node the player just opened. */
+  onInspectNode?: (kind: string) => void;
 }
 
 // Educational Graph Validator
@@ -473,7 +477,7 @@ export function createDefaultGraph(): GraphState {
   };
 }
 
-export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onClose, onStartCamp, onOpenObservatory }) => {
+export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onClose, onStartCamp, onOpenObservatory, onInspectNode, openedAt }) => {
   // Graph state & history stack for Undo/Redo
   const [graph, setGraph] = useState<GraphState>(() => createDefaultGraph());
   const [historyPast, setHistoryPast] = useState<GraphState[]>([]);
@@ -513,6 +517,12 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
   const [telemetryHistory, setTelemetryHistory] = useState<TrainingStepStats[]>([]);
   const [sampleHistory, setSampleHistory] = useState<GeneratedSample[]>([]);
 
+  // Only used on the standalone /workbench page; in the game the world owns the Observatory.
+  const observedModel = useMemo(() => {
+    const model = isObservatoryOpen ? (runtimeRef.current as RealRuntime).playerModel : null;
+    return model ? toTinyGPT(model) : null;
+  }, [isObservatoryOpen]);
+
   // File input ref for loading JSON
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -537,22 +547,28 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
     });
   }, []);
 
-  // Initial Sync from Real Vault on Mount
+  // Read the vault every time the Workbench opens: the player has been collecting in between.
   useEffect(() => {
-    const r = runtimeRef.current as any;
-    if (r && typeof r.syncDataset === 'function') {
+    const r = runtimeRef.current as RealRuntime;
+    if (r.isRunning()) return;
+    void r.ready.then(() => {
       setGraph((prev) => {
-        const nextNodes = prev.nodes.map((n) => {
-          if (n.kind === 'dataset') {
-            const syncData = r.syncDataset(n);
-            return { ...n, data: syncData };
-          }
-          return n;
-        });
-        return { ...prev, nodes: nextNodes };
+        const nodes = prev.nodes.map((n) => ({ ...n }));
+        const find = (kind: NodeKind) => nodes.find((n) => n.kind === kind);
+        const [dataset, cleaner, tokenizer, model] = [find('dataset'), find('cleaner'), find('tokenizer'), find('model')];
+        if (dataset) r.syncDataset(dataset);
+        if (cleaner) r.applyCleaner(cleaner, dataset);
+        if (tokenizer) {
+          const kept = (cleaner?.data as CleanerNodeData | undefined)?.afterCount ?? 0;
+          const before = (cleaner?.data as CleanerNodeData | undefined)?.beforeCount ?? 0;
+          const tokens = (dataset?.data as DatasetNodeData | undefined)?.tokenCount ?? 0;
+          tokenizer.data = { ...tokenizer.data, totalTokens: before > 0 ? Math.round((tokens * kept) / before) : 0 } as TokenizerNodeData;
+        }
+        if (model) r.evaluateModelConfig(model, tokenizer);
+        return { ...prev, nodes };
       });
-    }
-  }, []);
+    });
+  }, [openedAt]);
 
   // Undo / Redo handlers
   const handleUndo = useCallback(() => {
@@ -757,6 +773,8 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
     } else {
       setSelectedNodeIds([id]);
       setActiveInspectorNodeId(id);
+      const kind = graph.nodes.find((n) => n.id === id)?.kind;
+      if (kind) onInspectNode?.(kind);
     }
   };
 
@@ -1096,9 +1114,13 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
   }, []);
 
   // Execution controls
-  const handleStartRun = async () => {
+  const handleStartRun = async (steps?: number) => {
+    const runGraph: GraphState = steps
+      ? { ...graph, nodes: graph.nodes.map((n) => (n.kind === 'trainer' ? { ...n, data: { ...n.data, maxSteps: steps } as TrainerNodeData } : n)) }
+      : graph;
+    if (steps) setGraph(runGraph);
     // 1. Run teaching validation rules
-    const errors = validateGraphForTeaching(graph);
+    const errors = validateGraphForTeaching(runGraph);
     setValidationErrors(errors);
 
     const fatalErrors = errors.filter((e) => e.type !== 'stale_upstream');
@@ -1108,10 +1130,11 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
     }
 
     try {
-      await runtimeRef.current.start(graph);
-      showToast('Training started on RealRuntime pipeline', 'success');
+      await runtimeRef.current.start(runGraph);
+      if (!runtimeRef.current.isRunning()) return; // the runtime already explained why
+      showToast('Training started', 'success');
       if (onStartCamp) {
-        onStartCamp(runtimeRef.current, graph);
+        onStartCamp(runtimeRef.current, runGraph);
       }
     } catch (err: any) {
       if (err.name === 'AssetValidationError' || err.message?.includes('AssetLoader') || err.message?.includes('HTML')) {
@@ -1138,28 +1161,6 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
   const handleStopRun = () => {
     runtimeRef.current.stop();
     showToast('Stopped training run', 'info');
-  };
-
-  const handleStartLongerRun = async () => {
-    setGraph((prev) => {
-      const updatedNodes = prev.nodes.map((n) => {
-        if (n.kind === 'trainer') {
-          return {
-            ...n,
-            data: {
-              ...n.data,
-              totalSteps: 3000
-            }
-          };
-        }
-        return n;
-      });
-      return { ...prev, nodes: updatedNodes };
-    });
-    setTimeout(() => {
-      handleStartRun();
-      showToast('Started 3,000-step extended run to observe empirical overfitting curve', 'info');
-    }, 50);
   };
 
   // Autopsy trigger
@@ -1271,13 +1272,10 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
       {/* Top Header & Toolbar */}
       <header className="na-workbench-header">
         <div className="na-workbench-brand">
-          <span className="na-workbench-title">NeuroArena // RealRuntime Workbench</span>
+          <span className="na-workbench-title">Workbench</span>
           <Badge variant={isRunning ? 'accent' : 'neutral'}>
-            {isRunning ? (isPaused ? 'PAUSED' : 'REAL GPU RUNNING') : 'STANDBY'}
+            {isRunning ? (isPaused ? 'Paused' : 'Training') : 'Ready'}
           </Badge>
-          <span style={{ fontSize: '12px', color: 'var(--na-muted)' }}>
-            {graph.nodes.length} nodes · {graph.edges.length} edges
-          </span>
         </div>
 
         {/* Central Controls */}
@@ -1288,19 +1286,18 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
                 variant="primary"
                 size="sm"
                 icon={<PlayIcon size={14} />}
-                onClick={handleStartRun}
-                title="Start training run on RealRuntime (600 steps)"
+                onClick={() => handleStartRun()}
+                title="Train with the settings shown in the Trainer box"
               >
-                Start Run
+                Start training
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={handleStartLongerRun}
-                title="Run longer (3,000 steps) to observe empirical overfitting on real validation curve"
-                style={{ borderColor: '#ec4899', color: '#ec4899' }}
+                onClick={() => handleStartRun(3000)}
+                title="Twice as long. On a small vault, watch for the validation loss turning back up."
               >
-                Run Longer (3,000 Steps)
+                Train longer (3,000 steps)
               </Button>
             </div>
           ) : (
@@ -1332,7 +1329,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
             onClick={() => handleOpenAutopsy()}
             title="Inspect trained weights against ground-truth tags"
           >
-            🔬 Autopsy
+            Autopsy
           </Button>
 
           <Button
@@ -1341,11 +1338,14 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
             onClick={handleOpenRunManager}
             title="Inspect and compare runs saved in OPFS"
           >
-            📁 Run Manager
+            Past runs
           </Button>
 
           <div style={{ width: '1px', height: '18px', backgroundColor: 'var(--na-line)', margin: '0 4px' }} />
 
+          <details className="na-workbench-more">
+            <summary>More</summary>
+            <div>
           <Button
             variant="ghost"
             size="sm"
@@ -1373,8 +1373,6 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
             Reset Pipeline
           </Button>
 
-          <div style={{ width: '1px', height: '18px', backgroundColor: 'var(--na-line)', margin: '0 4px' }} />
-
           <Button
             variant="ghost"
             size="sm"
@@ -1394,8 +1392,6 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
           >
             Redo
           </Button>
-
-          <div style={{ width: '1px', height: '18px', backgroundColor: 'var(--na-line)', margin: '0 4px' }} />
 
           <Button
             variant="ghost"
@@ -1421,20 +1417,13 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
             style={{ display: 'none' }}
             onChange={handleLoadGraphFile}
           />
-
-          {onClose && (
-            <Button variant="ghost" size="sm" onClick={onClose} style={{ marginLeft: '6px' }}>
-              ✕ Close
-            </Button>
-          )}
+            </div>
+          </details>
         </div>
 
-        {/* Right Info */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>
-            [Space] Palette · [Tab] Focus · [Del] Remove
-          </span>
-        </div>
+        {onClose && (
+          <Button variant="ghost" size="sm" onClick={onClose}>Close [B]</Button>
+        )}
       </header>
 
       {/* Validation Errors Teaching Banner */}
@@ -1487,10 +1476,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
           onMoveNode={handleMoveNode}
           onConnectPorts={handleConnectPorts}
           onOpenCodex={(node) => setCodexModalNode(node)}
-          onOpenObservatory={() => {
-            setIsObservatoryOpen(true);
-            onOpenObservatory?.((runtime as any)?.model);
-          }}
+          onOpenObservatory={() => (onOpenObservatory ? onOpenObservatory() : setIsObservatoryOpen(true))}
           onClearSelection={handleClearSelection}
         />
 
@@ -1500,10 +1486,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
           onUpdateNodeData={handleUpdateNodeData}
           onClose={() => setActiveInspectorNodeId(null)}
           onOpenCodex={(node) => setCodexModalNode(node)}
-          onOpenObservatory={() => {
-            setIsObservatoryOpen(true);
-            onOpenObservatory?.((runtime as any)?.model);
-          }}
+          onOpenObservatory={() => (onOpenObservatory ? onOpenObservatory() : setIsObservatoryOpen(true))}
           onRequestVerdict={handleRequestVerdict}
           verdictQuota={typeof (runtimeRef.current as any)?.getVerdictQuota === 'function' ? (runtimeRef.current as any).getVerdictQuota() : undefined}
           latestVerdict={latestVerdict}
@@ -1574,9 +1557,8 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
       <ObservatoryModal
         isOpen={isObservatoryOpen}
         onClose={() => setIsObservatoryOpen(false)}
-        customModel={(runtime as any)?.model}
-        customModelName="Active Trained Model"
-        bpeTokenizer={(runtime as any)?.bpe}
+        customModel={observedModel}
+        customModelName="Your latest model"
       />
 
       {/* Asset Integrity Violation Fullscreen Error Modal */}

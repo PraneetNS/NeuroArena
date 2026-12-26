@@ -41,6 +41,15 @@
   font-weight: 600;
   color: var(--na-text);
   letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.na-workbench-header .na-button { white-space: nowrap; }
+.na-workbench-more { position: relative; }
+.na-workbench-more summary { cursor: pointer; padding: 4px 10px; font-size: var(--na-text-sm); color: var(--na-text-secondary); list-style: none; }
+.na-workbench-more > div {
+  position: absolute; top: 34px; right: 0; z-index: 60; display: grid; min-width: 150px; padding: 6px;
+  background: var(--na-raised); border: 1px solid var(--na-line-strong); border-radius: var(--na-radius-md); box-shadow: var(--na-elevation-3);
 }
 
 .na-workbench-toolbar {
@@ -228,6 +237,7 @@
 
 /* --- Minimap --- */
 .na-workbench-minimap {
+  display: none; /* the canvas always fits the whole pipeline */
   position: absolute;
   bottom: 220px;
   right: var(--na-space-4);

@@ -58,15 +58,27 @@ export default defineConfig({
       'Cross-Origin-Embedder-Policy': 'require-corp'
     }
   },
+  // Reached only through a dynamic import: pre-bundle so the first load never dies on a mid-boot re-optimise.
+  optimizeDeps: {
+    include: [
+      'three/webgpu',
+      'three/tsl',
+      'three/examples/jsm/loaders/GLTFLoader.js',
+      'three/examples/jsm/tsl/display/BloomNode.js',
+      'three/examples/jsm/tsl/display/FXAANode.js'
+    ]
+  },
   resolve: {
     dedupe: ['three'],
-    alias: {
-      '@na/engine': path.resolve(__dirname, '../../packages/engine/src'),
-      '@na/ml-core': path.resolve(__dirname, '../../packages/ml-core/src'),
-      '@nа/ml-core': path.resolve(__dirname, '../../packages/ml-core/src'),
-      '@na/ui/styles': path.resolve(__dirname, '../../packages/ui/src/styles/theme.css'),
-      '@na/ui': path.resolve(__dirname, '../../packages/ui/src')
-    }
+    alias: [
+      // three's add-ons import the classic build; everything must share the one WebGPU build.
+      { find: /^three$/, replacement: 'three/webgpu' },
+      { find: '@na/engine', replacement: path.resolve(__dirname, '../../packages/engine/src') },
+      { find: '@na/ml-core', replacement: path.resolve(__dirname, '../../packages/ml-core/src') },
+      { find: '@nа/ml-core', replacement: path.resolve(__dirname, '../../packages/ml-core/src') },
+      { find: '@na/ui/styles', replacement: path.resolve(__dirname, '../../packages/ui/src/styles/theme.css') },
+      { find: '@na/ui', replacement: path.resolve(__dirname, '../../packages/ui/src') }
+    ]
   },
   build: {
     target: 'esnext',

@@ -64,14 +64,16 @@ export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
     return entropies;
   }, [probs, T]);
 
+  const arcsRef = useRef<SVGSVGElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
   // Track token element X coordinates for exact SVG curve anchor points
   const [tokenCoords, setTokenCoords] = useState<{ x: number; y: number }[]>([]);
 
   useEffect(() => {
-    if (!containerRef.current) return;
     const updateCoords = () => {
-      const containerRect = containerRef.current?.getBoundingClientRect();
-      if (!containerRect) return;
+      // Same origin as the paths: the SVG itself, with arcs standing on its lower edge.
+      const canvas = arcsRef.current?.getBoundingClientRect();
+      if (!canvas) return;
 
       const coords: { x: number; y: number }[] = [];
       for (let i = 0; i < T; i++) {
@@ -79,19 +81,25 @@ export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
         if (el) {
           const rect = el.getBoundingClientRect();
           coords.push({
-            x: rect.left + rect.width / 2 - containerRect.left,
-            y: rect.top - containerRect.top
+            x: rect.left + rect.width / 2 - canvas.left,
+            y: canvas.height - 2
           });
         } else {
-          coords.push({ x: i * 40 + 20, y: 150 });
+          coords.push({ x: i * 40 + 20, y: canvas.height - 2 });
         }
       }
       setTokenCoords(coords);
     };
 
     updateCoords();
-    window.addEventListener('resize', updateCoords);
-    return () => window.removeEventListener('resize', updateCoords);
+    const strip = stripRef.current;
+    strip?.addEventListener('scroll', updateCoords, { passive: true });
+    const observer = new ResizeObserver(updateCoords);
+    if (arcsRef.current) observer.observe(arcsRef.current);
+    return () => {
+      strip?.removeEventListener('scroll', updateCoords);
+      observer.disconnect();
+    };
   }, [T, inspection.tokens]);
 
   // Compute all arc beams for current head
@@ -398,6 +406,8 @@ export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
         {/* SVG Arcs Canvas */}
         <div style={{ flex: 1, position: 'relative', minHeight: '260px' }}>
           <svg
+            ref={arcsRef}
+            data-testid="attention-arcs"
             style={{
               position: 'absolute',
               inset: 0,
@@ -485,6 +495,7 @@ export const AttentionInstrument: React.FC<AttentionInstrumentProps> = ({
 
         {/* Horizontal Tokens Row */}
         <div
+          ref={stripRef}
           tabIndex={0}
           role="region"
           aria-label="Attention token strip. Use Left and Right arrow keys to navigate tokens."

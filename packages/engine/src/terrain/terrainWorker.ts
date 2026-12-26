@@ -1,9 +1,10 @@
 /**
  * Terrain Web Worker: Off-main-thread Chunk Geometry Builder with Skirts & 3 LOD Levels.
- * Generates positions, normals, UVs, splatting attributes, and indices, returning transferable ArrayBuffers.
+ * Generates positions, normals, UVs, ground colours, and indices, plus the one-off distant vista,, returning transferable ArrayBuffers.
  */
 
-import { getTerrainHeight, getTerrainNormal } from './noise.js';
+import { WATER_LEVEL, getTerrainHeight, getTerrainNormal } from './noise.js';
+import { writeGroundColor } from './groundPalette.js';
 
 export interface ChunkBuildRequest {
   chunkKey: string;
@@ -22,7 +23,7 @@ export interface ChunkBuildResponse {
   positions: Float32Array;
   normals: Float32Array;
   uvs: Float32Array;
-  splats: Float32Array; // (sand, grass, dirt, rock) weights
+  colors: Float32Array; // linear ground RGB + rockiness
   indices: Uint16Array | Uint32Array;
 }
 
@@ -38,7 +39,7 @@ export function buildChunkMesh(
   positions: Float32Array;
   normals: Float32Array;
   uvs: Float32Array;
-  splats: Float32Array;
+  colors: Float32Array;
   indices: Uint16Array | Uint32Array;
 } {
   const segments = LOD_SEGMENTS[lod] || 16;
@@ -53,7 +54,7 @@ export function buildChunkMesh(
   const positions = new Float32Array(totalVertCount * 3);
   const normals = new Float32Array(totalVertCount * 3);
   const uvs = new Float32Array(totalVertCount * 2);
-  const splats = new Float32Array(totalVertCount * 4);
+  const colors = new Float32Array(totalVertCount * 4);
 
   const startX = chunkX * chunkSize;
   const startZ = chunkZ * chunkSize;
@@ -86,48 +87,8 @@ export function buildChunkMesh(
       uvs[uvIdx + 0] = wx / 64.0;
       uvs[uvIdx + 1] = wz / 64.0;
 
-      // Surface splatting factors: slope & altitude
-      // norm[1] is cos(slope)
-      const slope = Math.acos(Math.min(1.0, Math.max(0.0, norm[1])));
-      const slopeDeg = (slope * 180.0) / Math.PI;
-
-      let sand = 0.0;
-      let grass = 0.0;
-      let dirt = 0.0;
-      let rock = 0.0;
-
-      // Low altitudes (beaches/basins): Sand
-      if (wy < 12.0) {
-        sand = Math.max(0.0, 1.0 - (wy - 4.0) / 8.0);
-      }
-
-      // Steep slopes: Rock
-      if (slopeDeg > 35.0) {
-        rock = Math.min(1.0, (slopeDeg - 35.0) / 12.0);
-      } else if (wy > 55.0) {
-        rock = Math.min(1.0, (wy - 55.0) / 25.0);
-      }
-
-      // Moderate slopes or mid altitude transition: Dirt
-      if (slopeDeg > 22.0 && slopeDeg <= 38.0) {
-        dirt = Math.min(1.0, (slopeDeg - 22.0) / 10.0);
-      }
-
-      // Gentle slopes at low-to-mid altitudes: Grass
-      if (slopeDeg < 28.0 && wy >= 8.0 && wy < 60.0) {
-        grass = 1.0 - Math.max(sand, rock);
-      }
-
-      // Normalize splat weights to sum to 1.0
-      let sum = sand + grass + dirt + rock;
-      if (sum < 1e-4) {
-        grass = 1.0;
-        sum = 1.0;
-      }
-      splats[sIdx + 0] = sand / sum;
-      splats[sIdx + 1] = grass / sum;
-      splats[sIdx + 2] = dirt / sum;
-      splats[sIdx + 3] = rock / sum;
+      const slopeDeg = (Math.acos(Math.min(1.0, Math.max(0.0, norm[1]))) * 180.0) / Math.PI;
+      colors[sIdx + 3] = writeGroundColor(wx, wz, wy, slopeDeg, colors, sIdx);
     }
   }
 
@@ -183,10 +144,10 @@ export function buildChunkMesh(
       uvs[sVIdx * 2 + 0] = uvs[originalVIdx * 2 + 0];
       uvs[sVIdx * 2 + 1] = uvs[originalVIdx * 2 + 1];
 
-      splats[sVIdx * 4 + 0] = splats[originalVIdx * 4 + 0];
-      splats[sVIdx * 4 + 1] = splats[originalVIdx * 4 + 1];
-      splats[sVIdx * 4 + 2] = splats[originalVIdx * 4 + 2];
-      splats[sVIdx * 4 + 3] = splats[originalVIdx * 4 + 3];
+      colors[sVIdx * 4 + 0] = colors[originalVIdx * 4 + 0];
+      colors[sVIdx * 4 + 1] = colors[originalVIdx * 4 + 1];
+      colors[sVIdx * 4 + 2] = colors[originalVIdx * 4 + 2];
+      colors[sVIdx * 4 + 3] = colors[originalVIdx * 4 + 3];
     }
 
     for (let k = 0; k < segments; k++) {
@@ -229,14 +190,82 @@ export function buildChunkMesh(
   // East Edge (i = segments, along z from 0 to segments)
   createSkirtEdge((k) => k * vertCount1D + segments, true);
 
-  return { positions, normals, uvs, splats, indices };
+  return { positions, normals, uvs, colors, indices };
+}
+
+export interface VistaBuildRequest {
+  vista: true;
+  segments: number;
+  worldSize: number;
+}
+
+export interface VistaBuildResponse {
+  vista: true;
+  positions: Float32Array;
+  normals: Float32Array;
+  colors: Float32Array;
+  indices: Uint16Array | Uint32Array;
+  /** DEPTH_MAP_SIZE^2 bytes: water depth, 0..DEPTH_MAP_RANGE metres mapped to 0..255. */
+  depth: Uint8Array;
+}
+
+export const DEPTH_MAP_SIZE = 256;
+export const DEPTH_MAP_RANGE = 6;
+
+/** Whole-world low-poly mesh for the horizon, and the water depth map used for shoreline foam. */
+export function buildVista(segments: number, worldSize: number): Omit<VistaBuildResponse, 'vista'> {
+  const n = segments + 1;
+  const positions = new Float32Array(n * n * 3);
+  const normals = new Float32Array(n * n * 3);
+  const colors = new Float32Array(n * n * 4);
+  const step = worldSize / segments;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const v = j * n + i;
+      const x = -worldSize / 2 + i * step;
+      const z = -worldSize / 2 + j * step;
+      const y = getTerrainHeight(x, z);
+      const norm = getTerrainNormal(x, z, step * 0.5);
+      positions.set([x, y, z], v * 3);
+      normals.set(norm, v * 3);
+      const slopeDeg = (Math.acos(Math.min(1, Math.max(0, norm[1]))) * 180) / Math.PI;
+      colors[v * 4 + 3] = writeGroundColor(x, z, y, slopeDeg, colors, v * 4);
+    }
+  }
+
+  const indices = n * n > 65535 ? new Uint32Array(segments * segments * 6) : new Uint16Array(segments * segments * 6);
+  let o = 0;
+  for (let j = 0; j < segments; j++) {
+    for (let i = 0; i < segments; i++) {
+      const a = j * n + i;
+      indices.set([a, a + n, a + 1, a + 1, a + n, a + n + 1], o);
+      o += 6;
+    }
+  }
+
+  const depth = new Uint8Array(DEPTH_MAP_SIZE * DEPTH_MAP_SIZE);
+  for (let j = 0; j < DEPTH_MAP_SIZE; j++) {
+    for (let i = 0; i < DEPTH_MAP_SIZE; i++) {
+      const x = ((i + 0.5) / DEPTH_MAP_SIZE - 0.5) * worldSize;
+      const z = ((j + 0.5) / DEPTH_MAP_SIZE - 0.5) * worldSize;
+      const d = (WATER_LEVEL - getTerrainHeight(x, z)) / DEPTH_MAP_RANGE;
+      depth[j * DEPTH_MAP_SIZE + i] = Math.min(1, Math.max(0, d)) * 255;
+    }
+  }
+  return { positions, normals, colors, indices, depth };
 }
 
 // Worker message listener if running inside Web Worker context
 if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'function' && typeof window === 'undefined') {
-  self.onmessage = (event: MessageEvent<ChunkBuildRequest>) => {
-
+  self.onmessage = (event: MessageEvent<ChunkBuildRequest | VistaBuildRequest>) => {
     const req = event.data;
+    if ('vista' in req) {
+      const vista = buildVista(req.segments, req.worldSize);
+      (self as unknown as Worker).postMessage({ vista: true, ...vista } satisfies VistaBuildResponse, [
+        vista.positions.buffer, vista.normals.buffer, vista.colors.buffer, vista.indices.buffer, vista.depth.buffer
+      ]);
+      return;
+    }
     const mesh = buildChunkMesh(req.chunkX, req.chunkZ, req.chunkSize, req.lod, req.skirtDepth);
 
     const response: ChunkBuildResponse = {
@@ -247,7 +276,7 @@ if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'functio
       positions: mesh.positions,
       normals: mesh.normals,
       uvs: mesh.uvs,
-      splats: mesh.splats,
+      colors: mesh.colors,
       indices: mesh.indices
     };
 
@@ -256,7 +285,7 @@ if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'functio
       mesh.positions.buffer,
       mesh.normals.buffer,
       mesh.uvs.buffer,
-      mesh.splats.buffer,
+      mesh.colors.buffer,
       mesh.indices.buffer
     ];
 

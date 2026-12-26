@@ -602,6 +602,7 @@ select:focus-visible,
 
 /* --- Modal --- */
 .na-modal-backdrop {
+  pointer-events: auto; /* modals can be mounted inside click-through HUD layers */
   position: fixed;
   inset: 0;
   background-color: var(--na-overlay);

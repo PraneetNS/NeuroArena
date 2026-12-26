@@ -2,20 +2,20 @@
  * 3D Open-World NeuroArena Scene, Environment, Camera, and Lighting.
  * Uses Three.js WebGPURenderer with automatic WebGL2 fallback.
  * Renders:
- * - 2 km x 2 km chunked streamed terrain with KTX2 splatting
+ * - 2 km x 2 km chunked streamed terrain plus a whole-world distant vista
  * - TSL Atmospheric Scattering Sky, Day/Night cycle, Sun & Moon disc, Starfield, and Drifting Clouds
  * - Exponential Height Fog & Volumetric Light Shafts
- * - 240,000+ GPU Instanced Grass Blades with Wind & Player Interaction
- * - Low-Poly CC0 Foliage (Trees, Pines, Boulders, Billboards) with spatial CPU collision queries
+ * - Streamed GPU-instanced grass and wildflowers with wind & player interaction
+ * - Low-poly trees, rocks and biome landmarks with spatial CPU collision queries
  * - Painterly Water Plane with shore foam, depth absorption & wave reflections
- * - Post-Processing Pipeline (GTAO, Bloom, Color-Grade LUT, Vignette, DOF, FXAA/TAA)
+ * - Post-Processing Pipeline (Bloom, colour grade, vignette, FXAA)
  */
 
+import './render/instancingFix.js';
 import * as THREE from 'three/webgpu';
 import { Player } from './player.js';
 import { TerrainManager, QualityTier } from './terrain/terrainManager.js';
 import { QUALITY_TIER_TABLE } from './capability/qualityTiers.js';
-import { loadTerrainTextures, createStarterTextures } from './terrain/textureLoader.js';
 import { FreeFlyCamera } from './camera/freeFlyCamera.js';
 import { EnvironmentManager, EnvironmentStats } from './environment/environmentManager.js';
 import { OracleStone } from './entities/oracleStone.js';
@@ -171,8 +171,8 @@ export class World {
     });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMapping = THREE.NeutralToneMapping; // keeps the painted palette's hues; ACES washed them out
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearColor(new THREE.Color(0x0e1116), 1.0);
@@ -240,13 +240,8 @@ export class World {
     try {
       const pw = 64, ph = 64;
       this.environment.update(0.016, 0.1, this.camera.position);
-      const rAny = this.renderer as any;
-      if (typeof rAny.renderAsync === 'function') {
-        await rAny.renderAsync(this.scene, this.camera);
-        await rAny.renderAsync(this.scene, this.camera);
-      } else {
-        this.environment.render();
-      }
+      // First pass compiles pipelines; its frame may still be incomplete.
+      await this.renderer.renderAsync(this.scene, this.camera);
       await dev.queue.onSubmittedWorkDone();
 
       const probeCanvas = document.createElement('canvas');
@@ -254,6 +249,8 @@ export class World {
       probeCanvas.height = ph;
       const pctx = probeCanvas.getContext('2d', { willReadFrequently: true });
       if (!pctx) return { meanLum: 0, std: 0, blank: true };
+      // A WebGPU canvas is cleared once the task that drew it ends, so draw and copy without awaiting.
+      this.renderer.render(this.scene, this.camera);
       pctx.drawImage(this.renderer.domElement, 0, 0, pw, ph);
       const data = pctx.getImageData(0, 0, pw, ph).data;
 
@@ -291,8 +288,8 @@ export class World {
     });
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMapping = THREE.NeutralToneMapping; // keeps the painted palette's hues; ACES washed them out
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearColor(new THREE.Color(0x0e1116), 1.0);
@@ -380,31 +377,12 @@ export class World {
     };
   }
 
-  /**
-   * Initializes the 2 km x 2 km procedural terrain with staged loading:
-   * Starter procedural textures load instantly so the player character is immediately
-   * controllable, while full KTX2 textures stream asynchronously in the background.
-   */
+  /** Creates the streamed 2 km x 2 km terrain. The ground around the player is ready within a few frames. */
   public async loadTerrain(qualityTier: QualityTier = 'high'): Promise<void> {
-    try {
-      const starterTextures = createStarterTextures();
-      this.terrain = new TerrainManager(starterTextures, qualityTier);
-      this.scene.add(this.terrain.group);
-      this.setQualityTier(qualityTier);
-
-      // Stream high-resolution KTX2 textures asynchronously in background
-      loadTerrainTextures(this.renderer)
-        .then((textures) => {
-          if (this.terrain) {
-            this.terrain.updateTextures(textures);
-          }
-        })
-        .catch((err) => {
-          console.warn('KTX2 texture stream notice:', err);
-        });
-    } catch (err) {
-      console.error('Failed to load terrain system:', err);
-    }
+    this.terrain = new TerrainManager(qualityTier);
+    this.terrain.onDepthMap = (depth) => this.environment.water.setDepthMap(depth);
+    this.scene.add(this.terrain.group);
+    this.setQualityTier(qualityTier);
   }
 
   private setupLighting(): void {
@@ -420,14 +398,16 @@ export class World {
     // Configure shadow map bounds for high-clarity terrain shadows
     this.sunLight.shadow.mapSize.width = 2048;
     this.sunLight.shadow.mapSize.height = 2048;
-    this.sunLight.shadow.camera.near = 50;
-    this.sunLight.shadow.camera.far = 1400;
-    this.sunLight.shadow.camera.left = -350;
-    this.sunLight.shadow.camera.right = 350;
-    this.sunLight.shadow.camera.top = 350;
-    this.sunLight.shadow.camera.bottom = -350;
-    this.sunLight.shadow.bias = -0.0004;
+    this.sunLight.shadow.camera.near = 20;
+    this.sunLight.shadow.camera.far = 520;
+    this.sunLight.shadow.camera.left = -90;
+    this.sunLight.shadow.camera.right = 90;
+    this.sunLight.shadow.camera.top = 90;
+    this.sunLight.shadow.camera.bottom = -90;
+    this.sunLight.shadow.bias = -0.0006;
+    this.sunLight.shadow.normalBias = 0.5;
 
+    this.scene.add(this.sunLight.target);
     this.scene.add(this.sunLight);
   }
 
@@ -462,7 +442,7 @@ export class World {
     this.onResize();
 
     this.sunLight.castShadow = spec.shadowQuality === 'cascaded';
-    this.renderer.shadowMap.enabled = spec.shadowQuality === 'cascaded';
+    // renderer.shadowMap stays enabled: toggling both switches left three with a half-built shadow node.
     if (this.terrain) {
       this.terrain.setQualityTier(tier);
       const config = this.terrain.getQualityConfig();
@@ -470,10 +450,6 @@ export class World {
       if (spec.shadowQuality === 'cascaded' && config.shadowResolution > 0) {
         this.sunLight.shadow.mapSize.width = config.shadowResolution;
         this.sunLight.shadow.mapSize.height = config.shadowResolution;
-        if (this.sunLight.shadow.map) {
-          this.sunLight.shadow.map.dispose();
-          this.sunLight.shadow.map = null as any;
-        }
       }
     }
 

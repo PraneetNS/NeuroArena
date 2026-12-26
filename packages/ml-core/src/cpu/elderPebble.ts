@@ -280,7 +280,7 @@ export class CpuOracleGenerator {
       // Entropy over full distribution
       let entropy = 0;
       for (let v = 0; v < V; v++) {
-        if (probs[v] > 1e-12) entropy -= probs[v] * Math.log(probs[v]);
+        if (probs[v] > 1e-12) entropy -= probs[v] * Math.log2(probs[v]);
       }
 
       // Top-K / Top-P sampling
@@ -306,7 +306,7 @@ export class CpuOracleGenerator {
         if (r <= 0) { pick = id; break; }
       }
 
-      const surprise = -Math.log(Math.max(1e-12, probs[pick]));
+      const surprise = -Math.log2(Math.max(1e-12, probs[pick]));
       ctx.push(pick);
       yield {
         token: this.tokenizer.decode([pick]),

@@ -41,11 +41,21 @@
         pointer-events: none;
         overflow: hidden;
       }
+      #app-shell {
+        position: relative;
+        z-index: 1000;
+        height: 100%;
+        overflow: auto;
+      }
+      #app-shell:empty {
+        display: none;
+      }
     </style>
   </head>
   <body>
     <div id="app-canvas-container"></div>
     <div id="app-ui-container"></div>
+    <div id="app-shell"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,10 +1,8 @@
 name: NeuroArena Production CI/CD Pipeline
 
-on:
-  push:
-    branches: [ main, release/** ]
-  pull_request:
-    branches: [ main ]
+# Checks the archived Unity / Colyseus prototype, whose folders now live under legacy/.
+# Manual only: it cannot pass from the repository root. The live game is checked by web-ci.yml.
+on: workflow_dispatch
 
 jobs:
   lint-and-format:

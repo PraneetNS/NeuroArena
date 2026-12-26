@@ -1,5 +1,4 @@
 import React, { useRef } from 'react';
-import { BASELINES } from '@na/ml-core';
 import { GraphNode as GraphNodeType, PortDefinition } from '../types.js';
 import { Badge } from '../../components/Badge.js';
 import {
@@ -174,12 +173,12 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
         );
 
       case 'model': {
-        const tokens = data.totalTokens || 350000;
-        const predVal = data.predictedValLoss ?? 3.12;
-        const chip = data.starvationChip || (tokens < 100000 ? 'severely-starved' : tokens < 400000 ? 'data-starved' : 'comfortable');
-        const chipColor = chip === 'starved' || chip === 'severely-starved' ? '#ef4444' : chip === 'workable' || chip === 'data-starved' ? '#f59e0b' : '#10b981';
-        const advice = data.scalingAdvice || (tokens < 400000 ? 'more data helps a lot here' : 'more steps help more than more data');
-        const baseline = data.baselineComparison || (predVal < BASELINES.trigram ? `Beats Trigram (${BASELINES.trigram})` : predVal < BASELINES.bigram ? `Beats Bigram (${BASELINES.bigram})` : 'Above Bigram');
+        const tokens = data.totalTokens || 0;
+        const [chipColor, advice] =
+          tokens === 0 ? ['var(--na-muted)', 'Waiting for pages']
+          : tokens < 100000 ? ['var(--na-warning)', 'Small vault: expect short memory']
+          : tokens < 400000 ? ['var(--na-accent-cool)', 'Good start. More pages still help']
+          : ['var(--na-success)', 'Plenty of text for this size'];
 
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
@@ -198,18 +197,7 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
                 </span>
               </span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ color: 'var(--na-muted)' }}>Pred Val:</span>
-              <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 600 }}>
-                {predVal.toFixed(3)}
-              </span>
-            </div>
-            <div style={{ fontSize: '9px', color: chipColor, fontWeight: 600, marginTop: '2px' }}>
-              ● {baseline}
-            </div>
-            <div style={{ fontSize: '8.5px', color: 'var(--na-muted)', fontStyle: 'italic', marginTop: '1px' }}>
-              "{advice}"
-            </div>
+            <div style={{ fontSize: '11px', color: chipColor, marginTop: '2px' }}>{advice}</div>
           </div>
         );
       }
