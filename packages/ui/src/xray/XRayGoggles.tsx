@@ -2,7 +2,7 @@
  * X-Ray Goggles: watch the model read a line one word at a time. Every attention head of every
  * layer is drawn as a row of the words read so far, brighter where that head is looking.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GateLock, LockReading } from './gateCore.js';
 
 export interface XRayGogglesProps {
@@ -21,6 +21,7 @@ const shown = (t: string): string => t.replace(/ /g, '·');
 export const XRayGoggles: React.FC<XRayGogglesProps> = ({ lock, lockIndex, reading, modelName, pace = 650, onDone, onClose }) => {
   const T = reading.tokens.length;
   const [at, setAt] = useState(pace === 0 ? T - 1 : 0);
+  const panel = useRef<HTMLDivElement>(null);
   const finished = at >= T - 1;
   useEffect(() => {
     if (finished) return;
@@ -29,7 +30,17 @@ export const XRayGoggles: React.FC<XRayGogglesProps> = ({ lock, lockIndex, readi
   }, [at, finished, pace]);
   useEffect(() => { if (finished) onDone(reading.open); }, [finished]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Tab' || !panel.current) return;
+      // Keep keyboard focus inside the goggles while they are on.
+      const stops = [...panel.current.querySelectorAll<HTMLElement>('button, [tabindex]:not([tabindex="-1"])')];
+      if (!stops.length) return;
+      const i = stops.indexOf(document.activeElement as HTMLElement);
+      const next = e.shiftKey ? (i <= 0 ? stops.length - 1 : i - 1) : (i + 1) % stops.length;
+      e.preventDefault();
+      stops[next].focus();
+    };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
@@ -43,8 +54,8 @@ export const XRayGoggles: React.FC<XRayGogglesProps> = ({ lock, lockIndex, readi
   const best = reading.guesses[0];
 
   return (
-    <div className="na-xray" role="dialog" aria-label="X-Ray Goggles" data-testid="xray">
-      <div className="na-xray-panel">
+    <div className="na-xray" role="dialog" aria-modal="true" aria-label="X-Ray Goggles" data-testid="xray">
+      <div className="na-xray-panel" ref={panel}>
         <header>
           <h3>X-Ray Goggles</h3>
           <span>Lock {lockIndex + 1} · {modelName} reads the line · needs {lock.within === 1 ? 'its first guess' : `its top ${lock.within} guesses`}</span>
@@ -61,7 +72,7 @@ export const XRayGoggles: React.FC<XRayGogglesProps> = ({ lock, lockIndex, readi
             <div key={l} className="na-xray-layer">
               <span>Layer {l + 1}</span>
               {layer.map((head, h) => (
-                <div key={h} className="na-xray-head" title={`Layer ${l + 1}, head ${h + 1}`}>
+                <div key={h} className="na-xray-head" title={`Layer ${l + 1}, head ${h + 1}`} role="img" aria-label={`Layer ${l + 1}, head ${h + 1}: looks most at “${reading.tokens[head[at].indexOf(Math.max(...head[at].slice(0, at + 1)))].trim()}”`}>
                   {head[at].slice(0, at + 1).map((v, k) => <i key={k} style={{ opacity: 0.12 + v * 0.88 }}>{k === head[at].indexOf(Math.max(...head[at].slice(0, at + 1))) ? shown(reading.tokens[k]) : ''}</i>)}
                 </div>
               ))}

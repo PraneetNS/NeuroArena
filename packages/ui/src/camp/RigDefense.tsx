@@ -15,10 +15,14 @@ export const RigDefense: React.FC<RigDefenseProps> = ({ tokensPerSec, running, o
   const latest = useRef({ tokensPerSec, running, onOverheat, onSound });
   latest.current = { tokensPerSec, running, onOverheat, onSound };
   const [, redraw] = useState(0);
+  const bump = (): void => redraw((n) => (n + 1) % 1e6);
+  /** Said once by screen readers when the rig overheats or recovers. */
+  const [announce, setAnnounce] = useState('');
 
   useEffect(() => {
     let last = performance.now();
     let frame = 0;
+    let drawn = 0;
     const tick = (now: number): void => {
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
@@ -26,8 +30,11 @@ export const RigDefense: React.FC<RigDefenseProps> = ({ tokensPerSec, running, o
       if (on && rig.current.update(dt, speed)) {
         latest.current.onOverheat(rig.current.overheated);
         latest.current.onSound?.(rig.current.overheated ? 'overheat' : 'cooled');
+        setAnnounce(rig.current.overheated ? 'The rig overheated. Training has slowed to a third of its speed.' : 'The rig has cooled. Training is back to full speed.');
+        drawn = 0;
       }
-      redraw((n) => (n + 1) % 1e6);
+      // The heat changes every frame, but ten redraws a second are enough for the gauge.
+      if (now - drawn > 100) { drawn = now; bump(); }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -35,7 +42,7 @@ export const RigDefense: React.FC<RigDefenseProps> = ({ tokensPerSec, running, o
       const t = e.target as HTMLElement | null;
       if (e.code !== 'Space' || (t && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName))) return;
       e.preventDefault();
-      if (rig.current.vent()) latest.current.onSound?.('vent');
+      if (rig.current.vent()) { latest.current.onSound?.('vent'); bump(); }
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -54,19 +61,19 @@ export const RigDefense: React.FC<RigDefenseProps> = ({ tokensPerSec, running, o
         <span data-testid="rig-temp">{r.celsius} °C</span>
       </header>
       <div className="na-rig-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label="Heat">
-        <i style={{ width: `${share * 100}%` }} />
+        <i style={{ width: `${share * 100}%`, backgroundSize: `${100 / Math.max(share, 0.01)}% 100%` }} />
       </div>
       <div className="na-rig-vents">
         {r.sparks.map((on, i) => (
           <button
-            key={i} className="na-rig-vent" data-spark={on} aria-label={on ? 'Clear the spark' : 'Vent'} tabIndex={on ? 0 : -1}
-            onClick={() => { if (r.clearSpark(i)) latest.current.onSound?.('spark'); }}
+            key={i} className="na-rig-vent" data-spark={on} aria-label={on ? `Clear the spark in vent ${i + 1}` : `Vent ${i + 1}, no spark`} aria-disabled={!on} tabIndex={on ? 0 : -1}
+            onClick={() => { if (r.clearSpark(i)) { latest.current.onSound?.('spark'); bump(); } }}
           >
             {on ? '✦' : ''}
           </button>
         ))}
       </div>
-      <button className="na-chip" disabled={r.ventReadyIn > 0} onClick={(e) => { (e.currentTarget as HTMLButtonElement).blur(); if (r.vent()) latest.current.onSound?.('vent'); }}>
+      <button className="na-chip" disabled={r.ventReadyIn > 0} onClick={(e) => { (e.currentTarget as HTMLButtonElement).blur(); if (r.vent()) { latest.current.onSound?.('vent'); bump(); } }}>
         {r.ventReadyIn > 0 ? `Vent ready in ${Math.ceil(r.ventReadyIn)} s` : 'Vent [Space]'}
       </button>
       <p>
@@ -74,6 +81,7 @@ export const RigDefense: React.FC<RigDefenseProps> = ({ tokensPerSec, running, o
           ? 'Overheated! The rig has slowed to a third of its speed to cool down, so training takes longer.'
           : `Training heats the rig. Click sparks in the vents, and vent it every ${VENT_COOLDOWN} s.`}
       </p>
+      <span className="na-sr-only" role="status" aria-live="polite">{announce}</span>
     </section>
   );
 };

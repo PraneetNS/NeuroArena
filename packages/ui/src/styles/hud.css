@@ -100,11 +100,12 @@
 .na-camp-done section > div { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* The GPU rig, while a model trains */
-.na-rig { position: absolute; left: 16px; top: 84px; width: 236px; padding: 12px 14px; display: grid; gap: 9px; font-size: var(--na-text-xs); }
+.na-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.na-rig { position: absolute; left: 16px; top: 84px; width: min(236px, calc(100vw - 32px)); padding: 12px 14px; display: grid; gap: 9px; font-size: var(--na-text-xs); }
 .na-rig header { display: flex; justify-content: space-between; align-items: baseline; } .na-rig header b { font-size: var(--na-text-sm); }
 .na-rig header span { font-family: var(--na-font-mono); font-size: var(--na-text-sm); font-variant-numeric: tabular-nums; }
 .na-rig-meter { height: 8px; overflow: hidden; background: var(--na-raised); border-radius: 4px; }
-.na-rig-meter i { display: block; height: 100%; background: linear-gradient(90deg, #4fb3a9, #e0b04a 60%, #d9564a); background-size: 236px 100%; transition: width 120ms linear; }
+.na-rig-meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--na-accent-cool), var(--na-warning) 60%, var(--na-danger)); transition: width 120ms linear; }
 .na-rig-vents { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .na-rig-vent { height: 38px; font-size: 20px; color: #ffcf6b; cursor: pointer; background: repeating-linear-gradient(0deg, #1d242d 0 4px, #10151b 4px 7px); border: 1px solid var(--na-line-strong); border-radius: var(--na-radius-base); }
 .na-rig-vent[data-spark='true'] { border-color: #ffb13d; box-shadow: 0 0 10px rgba(255, 160, 60, 0.6) inset; animation: na-rig-flicker 0.4s infinite alternate; }
