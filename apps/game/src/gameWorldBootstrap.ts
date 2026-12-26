@@ -31,7 +31,8 @@ import {
   ART_STYLE_KEY,
   ArtStyleId,
   ReactorArena,
-  ArenaEvent
+  ArenaEvent,
+  SentenceGate
 } from '@na/engine';
 import { ByteBPE, PlayerModel, TextGenerator, createPlayerGenerator, decodePlayerModel, deletePlayerModel, getPlayerId, GpuContext, encodePlayerModel, listPlayerModels, savePlayerModel, toTinyGPT, loadShippedBrowserAssets, fetchValidatedAsset, SHIPPED_TOKENIZER_ID, CORPUS_PROVENANCE, NGramEngine, NGRAM_CANONICAL_GATES, assertSameTokenizerForGate, resolveTrainerOverride, selectEffectiveTrainerBackend, getTrainingBudget, setTrainerOverride } from '@na/ml-core';
 import type { LabTab } from '@na/ui/lab/LabModal.js';
@@ -82,6 +83,8 @@ const OracleModal = lazyScreen(loadOracleModal);
 const loadLoomModal = () => import('@na/ui/loom/LoomModal.js').then(module => ({ default: module.LoomModal }));
 const LoomModal = lazyScreen(loadLoomModal);
 
+const loadXRay = () => import('@na/ui/xray/XRayGoggles.js').then(module => ({ default: module.XRayGoggles }));
+const XRayGoggles = lazyScreen(loadXRay);
 const loadForgeModal = () => import('@na/ui/forge/ForgeModal.js').then(module => ({ default: module.ForgeModal }));
 const ForgeModal = lazyScreen(loadForgeModal);
 const loadLabModal = () => import('@na/ui/lab/LabModal.js').then(module => ({ default: module.LabModal }));
@@ -221,6 +224,11 @@ export class NeuroArenaGame {
   public hauntings: Haunting[] = [];
   private hauntedBy: string | null = null;
   private wailIn = 0;
+  /** The Sentence Door near the clearing, opened by the player's own model. */
+  public readonly gate = new SentenceGate(30, 30, Math.atan2(-30, -20), (x, z) => getTerrainHeight(x, z));
+  private gateLocks: number[] = [];
+  private xrayRoot: ReactDOM.Root | null = null;
+  private isXrayOpen = false;
   private labTab: LabTab | undefined;
   private elder: TextGenerator | null = null;
   /** Trained by this player, newest first. */
@@ -434,11 +442,17 @@ export class NeuroArenaGame {
     this.mines = new DataMines(this.world.scene, (x, z) => getTerrainHeight(x, z), this.vaultManager, (id) => this.strikeCostIn(id));
     this.applyTokenizerWeight();
     this.world.scene.add(this.arena.group);
+    this.world.scene.add(this.gate.group);
+    void import('@na/ui/xray/gateCore.js').then(({ loadOpenLocks }) => {
+      this.gateLocks = loadOpenLocks();
+      this.gate.setOpenLocks(this.gateLocks.length);
+    });
     this.minimap = new Minimap(this.hud.root, this.shardWorld.worldState.regions, [
       ...MINES.map((m) => ({ x: m.x, z: m.z, label: m.name, color: m.hex })),
       { x: -180, z: -120, label: 'The Loom', color: '#6bbf7a' },
       { x: 12, z: 18, label: 'Oracle Stone', color: '#4fb3a9' },
       { x: 16, z: -4, label: 'Tokenizer Forge', color: '#ff8a3c' },
+      { x: 30, z: 30, label: 'Sentence Door', color: '#64ffc8' },
       { x: REACTOR_SITE.x, z: REACTOR_SITE.z, label: 'Attention Reactor', color: '#b58cff' },
       { x: 0, z: 0, label: 'The Forge', color: '#a78bfa' }
     ]);
@@ -499,6 +513,7 @@ export class NeuroArenaGame {
       (window as any).__getPhotoSpotStats = () => {
         return this.world.getFullStats();
       };
+      (window as any).__gate = () => ({ open: this.gateLocks, near: this.gate.isNear(this.player.position) });
       (window as any).__reactor = () => ({
         phase: this.arena.phase, round: this.arena.round, fighting: Boolean(this.fight), goal: this.arena.goal && { x: this.arena.goal.x, z: this.arena.goal.z },
         puzzle: this.fight && this.arena.puzzle, pylons: (this.arena as any).pylons?.map((q: any) => ({ x: q.base.x, z: q.base.z })),
@@ -672,7 +687,7 @@ export class NeuroArenaGame {
   private isPanelOpen(): boolean {
     return (
       this.capabilityModal.isOpen || this.isVaultOpen || this.isCodexOpen || this.isObservatoryOpen || this.isOracleOpen ||
-      this.isLoomOpen || this.isLabOpen || this.isForgeOpen || this.isWorkbenchOpen || this.isBenchmarkOpen || this.isCharacterDevOpen || this.hud.isHelpOpen
+      this.isLoomOpen || this.isLabOpen || this.isForgeOpen || this.isXrayOpen || this.isWorkbenchOpen || this.isBenchmarkOpen || this.isCharacterDevOpen || this.hud.isHelpOpen
     );
   }
 
@@ -702,6 +717,7 @@ export class NeuroArenaGame {
         [KEYMAP.observatory.code]: () => (this.isObservatoryOpen ? this.closeObservatory() : this.openObservatory()),
         [KEYMAP.loom.code]: () => this.toggleLoom(),
         [KEYMAP.lab.code]: () => this.toggleLab(),
+        [KEYMAP.xray.code]: () => (this.isXrayOpen ? this.closeXray() : this.openXray()),
         KeyH: () => {
           // Help lives inside the HUD, which is hidden behind panels and in the Camp.
           if (this.isCampActive) return;
@@ -821,6 +837,11 @@ export class NeuroArenaGame {
     }
 
     // Same order as the prompt on screen: a fight, a ghost, a person, a crystal, then places.
+    if (this.gate.isNear(this.player.position)) {
+      this.openXray();
+      return;
+    }
+
     const npc = this.characters.nearestNpc(this.player.position);
     if (npc) {
       const line = this.npcLine.get(npc.archetype) ?? 0;
@@ -1033,6 +1054,7 @@ export class NeuroArenaGame {
     this.director.handleEvent(tutorialEvents.trainingStarted());
 
     const modelNode = graph?.nodes?.find((n: any) => n.kind === 'model');
+    if (modelNode?.data?.preset === 'Pebble') this.director.handleEvent(tutorialEvents.sprintStarted());
     const nLayers = modelNode?.data?.nLayers ?? 3;
 
     if (this.campScene) {
@@ -1241,6 +1263,15 @@ export class NeuroArenaGame {
         trainLoss: this.latestStepStats?.trainLoss,
         valLoss: this.latestStepStats?.valLoss,
         etaSeconds: this.latestStepStats?.etaSeconds,
+        tokensPerSec: this.latestStepStats?.tokensPerSec,
+        onOverheat: (on: boolean) => this.activeRuntime?.setOverheated(on),
+        onRigSound: (kind: 'spark' | 'vent' | 'overheat' | 'cooled') => {
+          if (kind === 'spark' || kind === 'vent') this.director.handleEvent(tutorialEvents.rigTended());
+          if (kind === 'spark') this.audio.playCrystalStrike(false);
+          else if (kind === 'vent') this.audio.playForgeMelt();
+          else if (kind === 'overheat') this.audio.playErrorHum();
+          else this.audio.playCodexDiscovery();
+        },
         finalSample: this.latestSample || undefined,
         findings: this.campScene.mentorsNotes?.getFindings() || [],
         isCompleted: this.isTrainingCompleted,
@@ -1314,6 +1345,7 @@ export class NeuroArenaGame {
     }
     if (this.isLabOpen) this.toggleLab(false);
     if (this.isForgeOpen) this.toggleForge(false);
+    if (this.isXrayOpen) this.closeXray();
   }
 
   public setPhotoSpot(spotId: string, qualityTier?: QualityTier): void {
@@ -1775,6 +1807,65 @@ export class NeuroArenaGame {
     } else if (this.arena.group.visible) this.arena.stop();
   }
 
+  /** The player's own model tries the next lock while the goggles show its attention. */
+  public async openXray(): Promise<void> {
+    if (this.isXrayOpen) return;
+    if (!this.gate.isNear(this.player.position, 9)) {
+      this.hud.say('X-Ray Goggles', 'The goggles work at the Sentence Door, south-east of the clearing. Press N for the map.');
+      return;
+    }
+    const model = this.ownModels[0];
+    if (!model) {
+      this.hud.say('Sentence Door', 'The door answers only to a model you trained yourself. Collect pages and train one at the Workbench.');
+      return;
+    }
+    const [{ GATE_LOCKS, readLock }, ml] = await Promise.all([import('@na/ui/xray/gateCore.js'), import('@na/ml-core')]);
+    const index = GATE_LOCKS.findIndex((_, i) => !this.gateLocks.includes(i));
+    const lockIndex = index < 0 ? GATE_LOCKS.length - 1 : index; // an open door can be read again
+    const lock = GATE_LOCKS[lockIndex];
+    const reading = readLock(ml.toTinyGPT(model), ml.ByteBPE.fromJSON(model.tokenizerJson), lock);
+    this.closeAllModals();
+    this.isXrayOpen = true;
+    this.audio.playOracleCommune();
+    if (!this.xrayRoot) {
+      const container = document.createElement('div');
+      container.id = 'app-xray-container';
+      this.uiContainer.appendChild(container);
+      this.xrayRoot = ReactDOM.createRoot(container);
+    }
+    this.xrayRoot.render(React.createElement(XRayGoggles, {
+      key: `${lockIndex}-${model.id}-${Date.now()}`,
+      lock, lockIndex, reading, modelName: model.name,
+      pace: this.director.getAccessibilitySettings().reducedMotion ? 0 : 650,
+      onClose: () => this.closeXray(),
+      onDone: (open: boolean) => void this.lockTried(lockIndex, open)
+    }));
+  }
+
+  private async lockTried(lockIndex: number, open: boolean): Promise<void> {
+    this.director.handleEvent(tutorialEvents.gogglesUsed(open));
+    if (!open) {
+      this.audio.playErrorHum();
+      return;
+    }
+    if (this.gateLocks.includes(lockIndex)) return;
+    const { saveOpenLocks } = await import('@na/ui/xray/gateCore.js');
+    this.gateLocks = [...this.gateLocks, lockIndex];
+    saveOpenLocks(this.gateLocks);
+    this.gate.setOpenLocks(this.gateLocks.length);
+    this.mines.progress.ingots += 5;
+    saveMinesProgress(this.mines.progress);
+    if (this.gateLocks.length >= 3) this.audio.playGhostLayer(true);
+    else this.audio.playGhostLayer(false);
+  }
+
+  public closeXray(): void {
+    if (!this.isXrayOpen) return;
+    this.isXrayOpen = false;
+    this.xrayRoot?.render(null);
+    this.audio.playUIClose();
+  }
+
   public toggleForge(open = !this.isForgeOpen): void {
     if (open !== this.isForgeOpen) {
       if (open) {
@@ -2149,6 +2240,7 @@ export class NeuroArenaGame {
     if (!this.lastInteractionState.targetShard && !this.lastInteractionState.isSweeping && !this.isPanelOpen()) {
       const npc = this.characters.nearestNpc(this.player.position);
       if (this.arena.active || fightPrompt) prompt = fightPrompt ? { key: 'E', text: fightPrompt } : null;
+      else if (this.gate.isNear(this.player.position)) prompt = { key: 'X', text: this.gateLocks.length >= 3 ? 'The door is open. Look again with the X-Ray Goggles' : 'Put on the X-Ray Goggles and let your model try the lock' };
       else if (npc) prompt = { key: 'E', text: `Talk to ${npc.descriptor.name}` };
       else if (crystal) prompt = { key: 'E', text: crystal };
       else if (this.world.loomStructure?.isPlayerNearby) prompt = { key: 'E', text: 'Use the Loom' };
@@ -2190,6 +2282,7 @@ export class NeuroArenaGame {
       case 'forge': return { x: 16, z: -4 };
       case 'reactor': return REACTOR_SITE;
       case 'ghost': return MINES.find((m) => this.hauntingOf(m.id))?.arena ?? null;
+      case 'door': return { x: this.gate.x, z: this.gate.z };
       default: return null;
     }
   }
@@ -2285,8 +2378,9 @@ export class NeuroArenaGame {
         if (post.isStyled) post.renderScene(this.campScene.scene, this.campScene.camera);
         else this.world.renderer.render(this.campScene.scene, this.campScene.camera);
         this.renderedFrames++;
-        if (overlayDue) this.renderCampOverlay();
       }
+      // Not tied to 3D frames: at 30 fps the two rarely coincide, and the overlay (step count, rig) froze.
+      if (overlayDue) this.renderCampOverlay();
       return;
     }
 
@@ -2385,6 +2479,7 @@ export class NeuroArenaGame {
       return dx * dx + dz * dz <= drawDistance * drawDistance || position.distanceToSquared(this.player.position) < 12 * 12;
     };
     this.updateArena(dt, time);
+    this.gate.update(dt);
 
     // Data Mines: crystals regrow while the player is near, and the first arrival says what lives here.
     this.mines.update(dt, time, this.player.position);

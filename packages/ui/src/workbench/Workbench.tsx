@@ -479,6 +479,9 @@ export function createDefaultGraph(): GraphState {
   };
 }
 
+/** Steps for a Sprint of about twenty seconds (measured with pnpm test:e2e --sprint): a graphics card runs far more steps per second. */
+export const SPRINT_STEPS = { webgpu: 2200, cpu: 1200 } as const;
+
 export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onClose, onStartCamp, onOpenObservatory, onInspectNode, openedAt, forgedTokenizer }) => {
   // Graph state & history stack for Undo/Redo
   const [graph, setGraph] = useState<GraphState>(() => createDefaultGraph());
@@ -1129,11 +1132,20 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
   }, []);
 
   // Execution controls
-  const handleStartRun = async (steps?: number) => {
-    const runGraph: GraphState = steps
-      ? { ...graph, nodes: graph.nodes.map((n) => (n.kind === 'trainer' ? { ...n, data: { ...n.data, maxSteps: steps } as TrainerNodeData } : n)) }
+  /** `sprint` trains the small Pebble transformer for a run of about twenty seconds on a graphics card. */
+  const handleStartRun = async (steps?: number, sprint = false) => {
+    const runGraph: GraphState = steps || sprint
+      ? {
+          ...graph,
+          nodes: graph.nodes.map((n) => {
+            if (n.kind === 'trainer' && steps) return { ...n, data: { ...n.data, maxSteps: steps } as TrainerNodeData };
+            if (n.kind === 'model' && sprint) return { ...n, data: { ...n.data, preset: 'Pebble' } as ModelNodeData };
+            return n;
+          })
+        }
       : graph;
-    if (steps) setGraph(runGraph);
+    // A Sprint is a one-off: it must not change the preset or step count of later ordinary runs.
+    if (steps && !sprint) setGraph(runGraph);
     // 1. Run teaching validation rules
     const errors = validateGraphForTeaching(runGraph);
     setValidationErrors(errors);
@@ -1313,6 +1325,14 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
                 title="Twice as long. On a small vault, watch for the validation loss turning back up."
               >
                 Train longer (3,000 steps)
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => handleStartRun((runtimeRef.current as RealRuntime).getTrainingBudget().backend === 'webgpu' ? SPRINT_STEPS.webgpu : SPRINT_STEPS.cpu, true)}
+                title="A 137,000-weight, 3-layer transformer: about twenty seconds on a graphics card"
+              >
+                Sprint (about 20 s)
               </Button>
             </div>
           ) : (

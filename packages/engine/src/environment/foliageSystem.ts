@@ -29,6 +29,7 @@ const KEEP_CLEAR = [
   ...MINE_FOOTPRINTS.map((m) => ({ x: m.x, z: m.z, r: 31 })),
   { x: -34, z: -18, r: 14 },
   // Ghost arenas at the mines' edges (MINES[].arena in @na/game-core).
+  { x: 30, z: 30, r: 11 }, // the Sentence Door
   { x: 30, z: -288, r: 13 }, { x: 272, z: 10, r: 13 }, { x: -70, z: 272, r: 13 }
 ];
 const TREE_TYPES: readonly FoliageType[] = ['pine', 'oak'];

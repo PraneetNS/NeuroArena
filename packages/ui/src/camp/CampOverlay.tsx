@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { CameraMode, FpsTargetSetting, CampThrottleState, CampSample as GeneratedSample } from '@na/engine';
 import { Finding } from '@na/ml-core';
+import { RigDefense } from './RigDefense.js';
 
 export interface CampResult {
   name: string;
@@ -23,6 +24,10 @@ export interface CampOverlayProps {
   onOpenOracle?: () => void;
   /** Something to do, and learn, while the model trains. */
   onOpenLab?: () => void;
+  /** Training speed now, for the rig's heat. */
+  tokensPerSec?: number;
+  onOverheat?: (on: boolean) => void;
+  onRigSound?: (kind: 'spark' | 'vent' | 'overheat' | 'cooled') => void;
   onNameModel?: (name: string) => void;
   cameraMode: CameraMode;
   onChangeCameraMode: (mode: CameraMode) => void;
@@ -96,6 +101,10 @@ export const CampOverlay: React.FC<CampOverlayProps> = (p) => {
             </article>
           ))}
         </aside>
+      )}
+
+      {!p.isCompleted && p.onOverheat && (
+        <RigDefense tokensPerSec={p.tokensPerSec ?? 0} running={step > 0} onOverheat={p.onOverheat} onSound={p.onRigSound} />
       )}
 
       {!p.isCompleted && p.finalSample && (

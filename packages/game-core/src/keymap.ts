@@ -146,6 +146,14 @@ export const KEYMAP: Record<string, KeyBinding> = {
     description: 'Open the Lab: how a language model is built',
     category: 'interface'
   },
+  xray: {
+    action: 'xray',
+    code: 'KeyX',
+    keyLabel: 'X',
+    gamepadGlyph: '(D-Pad Left)',
+    description: 'Put on the X-Ray Goggles at the Sentence Door',
+    category: 'interface'
+  },
   art_style: {
     action: 'art_style',
     code: 'KeyT',
@@ -196,6 +204,7 @@ export function formatLumenDialogue(template: string, isGamepad = false): string
     .replace(/\{KEY_CODEX\}/g, getKeyGlyph('codex', isGamepad))
     .replace(/\{KEY_ORACLE\}/g, getKeyGlyph('oracle', isGamepad))
     .replace(/\{KEY_LAB\}/g, getKeyGlyph('lab', isGamepad))
+    .replace(/\{KEY_XRAY\}/g, getKeyGlyph('xray', isGamepad))
     .replace(/\{KEY_ART_STYLE\}/g, getKeyGlyph('art_style', isGamepad))
     .replace(/\{KEY_LOOM\}/g, getKeyGlyph('loom', isGamepad))
     .replace(/\{KEY_OBSERVATORY\}/g, getKeyGlyph('observatory', isGamepad))

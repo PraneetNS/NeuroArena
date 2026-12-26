@@ -498,7 +498,10 @@ export class RealRuntime implements WorkbenchRuntime {
     let dFF = 384;
     let contextLen = 128;
 
-    if (preset === 'Scout') {
+    if (preset === 'Pebble' || preset === 'PebbleXL') {
+      // Read from the shared table, so the Workbench, the Sprint and CPU training agree.
+      ({ dModel, nLayers, nHeads, dFF, contextLen } = MODEL_PRESETS[preset].config);
+    } else if (preset === 'Scout') {
       dModel = 96; nLayers = 3; nHeads = 3; dFF = 384; contextLen = 128;
     } else if (preset === 'C') {
       dModel = 64; nLayers = 2; nHeads = 2; dFF = 256; contextLen = 64;
@@ -865,6 +868,7 @@ export class RealRuntime implements WorkbenchRuntime {
       if (this.cpuAborted) break;
 
       if (this.renderDutyCycleMs > 0) await new Promise(resolve => setTimeout(resolve, this.renderDutyCycleMs));
+      if (this.overheated) await new Promise(resolve => setTimeout(resolve, avgStepMs * 2.3)); // same slowdown as the GPU
       if (this.cpuAborted) break;
       const b = dl.getBatch('train', B, T);
       const res = await this.cpuBackend.step({ inputs: b.inputs, targets: b.targets, batchSize: B, seqLen: T });
@@ -872,8 +876,8 @@ export class RealRuntime implements WorkbenchRuntime {
       avgStepMs = avgStepMs * 0.85 + res.elapsedMs * 0.15;
 
       const elapsedSeconds = Number(((performance.now() - tRunStart) / 1000).toFixed(2));
-      const etaSeconds = Math.max(0, Math.round(((totalSteps - step) * avgStepMs) / 1000));
-      const tokPerSec = res.elapsedMs > 0 ? Math.round((B * T) / (res.elapsedMs / 1000)) : 0;
+      // Measured on the clock, so pauses and an overheated rig count, as they do for the GPU.
+      const { tokensPerSec: tokPerSec, etaSeconds } = this.measureSpeed(step, B * T);
 
       if (step % evalInterval === 0 || step === totalSteps) {
         const vLoss = await this.cpuBackend.evalLoss(fixedValBatches);
@@ -949,16 +953,22 @@ export class RealRuntime implements WorkbenchRuntime {
     this.emitSample(sample);
   }
 
+  private recentSteps: Array<[time: number, step: number]> = [];
+
   /**
-   * Speed over the whole run so far. The worker's own per-window figure divides by near-zero
-   * windows because step readbacks arrive in bursts.
+   * Speed over the last three seconds, so a slowdown (an overheated rig) shows at once and the
+   * time left grows with it. Shorter windows mislead, because step readbacks arrive in bursts.
    */
   private measureSpeed(step: number, tokensPerStep: number): { tokensPerSec: number; elapsedSeconds: number; etaSeconds: number } {
-    const seconds = Math.max(0.001, (performance.now() - this.startTime) / 1000);
-    const stepsPerSec = step / seconds;
+    const now = performance.now();
+    if (step <= 1 || (this.recentSteps.at(-1)?.[1] ?? 0) > step) this.recentSteps = [[this.startTime, 0]];
+    this.recentSteps.push([now, step]);
+    while (this.recentSteps.length > 2 && now - this.recentSteps[1][0] > 3000) this.recentSteps.shift();
+    const [t0, s0] = this.recentSteps[0];
+    const stepsPerSec = (step - s0) / Math.max(0.001, (now - t0) / 1000);
     return {
       tokensPerSec: Math.round(stepsPerSec * tokensPerStep),
-      elapsedSeconds: Number(seconds.toFixed(1)),
+      elapsedSeconds: Number(((now - this.startTime) / 1000).toFixed(1)),
       etaSeconds: Math.round((this.maxSteps - step) / Math.max(stepsPerSec, 0.001))
     };
   }
@@ -1092,6 +1102,7 @@ export class RealRuntime implements WorkbenchRuntime {
    * vault and quests, and only then announce completion so listeners can use the model at once.
    */
   private async finishRun(config: GPTConfig, weights: Float32Array, backend: PlayerModel['backend']): Promise<void> {
+    this.setOverheated(false); // a finished run is never left slowed down
     const last = this.history[this.history.length - 1];
     const bestVal = Number.isFinite(this.bestValLoss) ? this.bestValLoss : (last?.valLoss ?? 0);
     const kept = this.vaultManager.getState().entries.filter((e) => e.status === 'keep');
@@ -1579,6 +1590,7 @@ export class RealRuntime implements WorkbenchRuntime {
   }
 
   public stop(): void {
+    this.overheated = false;
     this.cpuAborted = true;
     this.cpuPaused = false;
     if (this.cpuBackend) {
@@ -1592,10 +1604,27 @@ export class RealRuntime implements WorkbenchRuntime {
     this.emitState('idle');
   }
 
+  private baseThrottle = 1;
+  private overheated = false;
+
+  /** Share of time the GPU trainer runs (1 = flat out). The Camp lowers it to keep frames smooth. */
   public setThrottle(throttle: number): void {
-    if (this.client) {
-      this.client.setThrottle(throttle);
-    }
+    this.baseThrottle = throttle;
+    this.applyThrottle();
+  }
+
+  /** An overheated rig really slows down: about a third of its speed until it cools. */
+  public setOverheated(on: boolean): void {
+    this.overheated = on;
+    this.applyThrottle();
+  }
+
+  public get isOverheated(): boolean {
+    return this.overheated;
+  }
+
+  private applyThrottle(): void {
+    this.client?.setThrottle(this.baseThrottle * (this.overheated ? 0.3 : 1));
   }
 
   public reset(): void {
