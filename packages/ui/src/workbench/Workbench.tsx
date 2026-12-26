@@ -1164,7 +1164,8 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
           })
         }
       : graph;
-    if (steps || sprint) setGraph(runGraph);
+    // A Sprint is a one-off: it must not change the preset or step count of later ordinary runs.
+    if (steps && !sprint) setGraph(runGraph);
     // 1. Run teaching validation rules
     const errors = validateGraphForTeaching(runGraph);
     // A box that changed since the last run is no problem: this run brings it up to date.

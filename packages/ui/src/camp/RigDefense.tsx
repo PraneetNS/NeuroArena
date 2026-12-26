@@ -40,7 +40,7 @@ export const RigDefense: React.FC<RigDefenseProps> = ({ tokensPerSec, running, o
     frame = requestAnimationFrame(tick);
     const onKey = (e: KeyboardEvent): void => {
       const t = e.target as HTMLElement | null;
-      if (e.code !== 'Space' || (t && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName))) return;
+      if (e.code !== 'Space' || !latest.current.running || (t && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName))) return;
       e.preventDefault();
       if (rig.current.vent()) { latest.current.onSound?.('vent'); bump(); }
     };
@@ -67,13 +67,13 @@ export const RigDefense: React.FC<RigDefenseProps> = ({ tokensPerSec, running, o
         {r.sparks.map((on, i) => (
           <button
             key={i} className="na-rig-vent" data-spark={on} aria-label={on ? `Clear the spark in vent ${i + 1}` : `Vent ${i + 1}, no spark`} aria-disabled={!on} tabIndex={on ? 0 : -1}
-            onClick={() => { if (r.clearSpark(i)) { latest.current.onSound?.('spark'); bump(); } }}
+            onClick={() => { if (running && r.clearSpark(i)) { latest.current.onSound?.('spark'); bump(); } }}
           >
             {on ? '✦' : ''}
           </button>
         ))}
       </div>
-      <button className="na-chip" disabled={r.ventReadyIn > 0} onClick={(e) => { (e.currentTarget as HTMLButtonElement).blur(); if (r.vent()) { latest.current.onSound?.('vent'); bump(); } }}>
+      <button className="na-chip" disabled={!running || r.ventReadyIn > 0} onClick={(e) => { (e.currentTarget as HTMLButtonElement).blur(); if (r.vent()) { latest.current.onSound?.('vent'); bump(); } }}>
         {r.ventReadyIn > 0 ? `Vent ready in ${Math.ceil(r.ventReadyIn)} s` : 'Vent [Space]'}
       </button>
       <p>
