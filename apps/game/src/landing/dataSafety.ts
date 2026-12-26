@@ -26,6 +26,8 @@ export interface SaveBundle {
   vault?: unknown[];
   /** Trained models in the portable .napm format, base64. */
   models?: string[];
+  /** Parts that could not be read when the file was made. */
+  missing?: string[];
 }
 
 export const NA_STORAGE_PREFIXES = [
@@ -123,10 +125,22 @@ async function vaultStore(mode: IDBTransactionMode, run: (store: IDBObjectStore)
     };
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
-      const tx = open.result.transaction(VAULT_STORE_NAME, mode);
-      const request = run(tx.objectStore(VAULT_STORE_NAME));
-      tx.oncomplete = () => { open.result.close(); resolve(request?.result); };
-      tx.onerror = () => { open.result.close(); reject(tx.error); };
+      let request: IDBRequest | void;
+      let failure: unknown = null;
+      try {
+        const tx = open.result.transaction(VAULT_STORE_NAME, mode);
+        tx.oncomplete = () => { open.result.close(); resolve(request?.result); };
+        tx.onabort = () => { open.result.close(); reject(failure ?? tx.error); };
+        try {
+          request = run(tx.objectStore(VAULT_STORE_NAME));
+        } catch (err) {
+          failure = err;
+          tx.abort(); // undoes everything `run` already queued
+        }
+      } catch (err) {
+        open.result.close();
+        reject(err);
+      }
     };
   });
 }
@@ -139,8 +153,10 @@ const toBase64 = (bytes: Uint8Array): string => {
 
 /**
  * Downloads everything the player owns as one file: settings and progress, collected pages, models.
+ * Also used on the crash screen, so a part that cannot be read is left out and named, never fatal.
+ * Returns the names of the missing parts.
  */
-export async function exportSaveFile(): Promise<void> {
+export async function exportSaveFile(): Promise<string[]> {
   const saveMap: Record<string, string> = {};
 
   if (typeof localStorage !== 'undefined') {
@@ -152,15 +168,40 @@ export async function exportSaveFile(): Promise<void> {
     }
   }
 
-  const { listPlayerModels, encodePlayerModel } = await import('@na/ml-core');
+  const missing: string[] = [];
+  let vault: unknown[] | undefined;
+  try {
+    vault = (await vaultStore('readonly', (s) => s.getAll())) as unknown[];
+  } catch (err) {
+    console.warn('[DataSafety] Pages could not be read:', err);
+    missing.push('your pages');
+  }
+  let models: string[] | undefined;
+  try {
+    const { listPlayerModels, encodePlayerModel } = await import('@na/ml-core');
+    models = [];
+    for (const model of await listPlayerModels()) {
+      try {
+        models.push(toBase64(encodePlayerModel(model)));
+      } catch (err) {
+        console.warn('[DataSafety] A model could not be read:', err);
+        missing.push(`the model “${model.name}”`);
+      }
+    }
+  } catch (err) {
+    console.warn('[DataSafety] Models could not be read:', err);
+    missing.push('your models');
+  }
+
   const bundle: SaveBundle = {
     version: 2,
     worldVersion: WORLD_CORPUS_VERSION,
     exportedAt: new Date().toISOString(),
     app: 'NeuroArena',
     data: saveMap,
-    vault: (await vaultStore('readonly', (s) => s.getAll())) as unknown[],
-    models: (await listPlayerModels()).map((m) => toBase64(encodePlayerModel(m)))
+    vault,
+    models,
+    missing: missing.length > 0 ? missing : undefined
   };
 
   const jsonStr = JSON.stringify(bundle);
@@ -175,6 +216,7 @@ export async function exportSaveFile(): Promise<void> {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  return missing;
 }
 
 /**
@@ -199,6 +241,14 @@ export async function importSaveFile(file: File): Promise<{ success: boolean; ke
       };
     }
 
+    // Check everything before replacing anything.
+    const isPage = (e: any): boolean => Boolean(e) && typeof e.shardId === 'string' && typeof e.text === 'string' && (e.status === 'keep' || e.status === 'discard');
+    if (parsed.vault !== undefined && !(Array.isArray(parsed.vault) && parsed.vault.every(isPage))) {
+      return { success: false, keyCount: 0, error: 'The pages in this file are damaged. Nothing was changed.' };
+    }
+    const { decodePlayerModel, savePlayerModel } = await import('@na/ml-core');
+    const models = (parsed.models ?? []).map((encoded) => decodePlayerModel(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))));
+
     let restoredCount = 0;
     for (const [key, val] of Object.entries(parsed.data)) {
       try {
@@ -222,12 +272,9 @@ export async function importSaveFile(file: File): Promise<{ success: boolean; ke
       });
       restoredCount += parsed.vault.length;
     }
-    if (Array.isArray(parsed.models)) {
-      const { decodePlayerModel, savePlayerModel } = await import('@na/ml-core');
-      for (const encoded of parsed.models) {
-        await savePlayerModel(decodePlayerModel(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))));
-        restoredCount++;
-      }
+    for (const model of models) {
+      await savePlayerModel(model);
+      restoredCount++;
     }
 
     return { success: true, keyCount: restoredCount };

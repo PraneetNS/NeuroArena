@@ -154,8 +154,8 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
   const handleExport = async () => {
     setStatus('Preparing your save file…');
     try {
-      await exportSaveFile();
-      setStatus('Save file downloaded.');
+      const missing = await exportSaveFile();
+      setStatus(missing.length === 0 ? 'Save file downloaded.' : `Save file downloaded, but it is missing ${missing.join(', ')}, which could not be read.`);
     } catch (err) {
       setStatus(`The save file could not be created: ${err instanceof Error ? err.message : String(err)}`);
     }

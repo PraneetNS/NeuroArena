@@ -21,6 +21,8 @@ export interface CampOverlayProps {
   onReturnToWorld: () => void;
   onOpenAutopsy?: () => void;
   onOpenOracle?: () => void;
+  /** Something to do, and learn, while the model trains. */
+  onOpenLab?: () => void;
   onNameModel?: (name: string) => void;
   cameraMode: CameraMode;
   onChangeCameraMode: (mode: CameraMode) => void;
@@ -105,6 +107,7 @@ export const CampOverlay: React.FC<CampOverlayProps> = (p) => {
 
       {!p.isCompleted && (
         <footer className="na-hud-panel na-camp-controls">
+          {p.onOpenLab && <button className="na-chip na-chip--call" onClick={p.onOpenLab}>While you wait: guess the next word</button>}
           {CAMERAS.map(([mode, label]) => <Chip key={mode} on={p.cameraMode === mode} onClick={() => p.onChangeCameraMode(mode)}>{label}</Chip>)}
           <Chip on={!p.isMuted} onClick={p.onToggleMute}>Sound</Chip>
         </footer>

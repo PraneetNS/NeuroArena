@@ -101,7 +101,7 @@ export const AppRoot: React.FC = () => {
 
   return (
     <GlobalErrorBoundary
-      onExportEmergencySave={exportSaveFile}
+      onExportEmergencySave={() => void exportSaveFile()}
       onOpenDiagnostics={handleOpenDiagnostics}
     >
       {appState === 'gate' && (
