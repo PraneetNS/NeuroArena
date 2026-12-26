@@ -3,7 +3,7 @@
  * and grass so all three always agree. Runs inside the terrain worker: no three.js imports.
  * Biome colours follow docs/ART_BIBLE.md section 2 (ground / secondary / rock).
  */
-import { BIOME_FOOTPRINTS, WATER_LEVEL, biomeWeight, fbm, simplex2D, smooth } from './noise.js';
+import { BIOME_FOOTPRINTS, WATER_LEVEL, biomeWeight, mineWeight, fbm, simplex2D, smooth } from './noise.js';
 
 type RGB = [number, number, number];
 
@@ -43,6 +43,12 @@ const BIOMES: Record<(typeof BIOME_FOOTPRINTS)[number]['id'], GroundSwatch> = {
 };
 const SWATCHES = BIOME_FOOTPRINTS.map((b) => BIOMES[b.id]);
 
+const MINE_SWATCHES = [
+  swatch(0x4c6b3c, 0x5e7d44, 0x6a5f50, 0x5f9a4a, 0.75),
+  swatch(0x46705a, 0x557f72, 0x55606a, 0x5f9e78, 0.7),
+  swatch(0xcdb98c, 0xdccba2, 0x9d8c6c, 0xc9b878, 0.12)
+];
+
 const SAND = linear(0xe0cc9f);
 const RIVERBED = linear(0x8b8465);
 const SNOW = linear(0xeef3f8);
@@ -74,6 +80,13 @@ export function writeGroundColor(
     blend(secondary, SWATCHES[i].secondary, w);
     blend(rock, SWATCHES[i].rock, w);
   }
+  for (let i = 0; i < MINE_SWATCHES.length; i++) {
+    const w = mineWeight(i, x, z);
+    if (w === 0) continue;
+    blend(ground, MINE_SWATCHES[i].ground, w);
+    blend(secondary, MINE_SWATCHES[i].secondary, w);
+    blend(rock, MINE_SWATCHES[i].rock, w);
+  }
 
   blend(ground, secondary, smooth(-0.35, 0.55, fbm(x * 0.011, z * 0.011, 2)));
   blend(ground, SAND, (1 - smooth(WATER_LEVEL + 0.5, WATER_LEVEL + 2.2, height)) * 0.85);
@@ -98,6 +111,12 @@ export function writeGrassColor(x: number, z: number, out: { [index: number]: nu
     if (w === 0) continue;
     blend(ground, SWATCHES[i].grass, w);
     density += (SWATCHES[i].grassDensity - density) * w;
+  }
+  for (let i = 0; i < MINE_SWATCHES.length; i++) {
+    const w = mineWeight(i, x, z);
+    if (w === 0) continue;
+    blend(ground, MINE_SWATCHES[i].grass, w);
+    density += (MINE_SWATCHES[i].grassDensity - density) * w;
   }
   out[o] = ground[0];
   out[o + 1] = ground[1];

@@ -29,7 +29,9 @@ import {
   AdaptiveQualityMode,
   ART_STYLES,
   ART_STYLE_KEY,
-  ArtStyleId
+  ArtStyleId,
+  ReactorArena,
+  ArenaEvent
 } from '@na/engine';
 import { ByteBPE, PlayerModel, TextGenerator, createPlayerGenerator, decodePlayerModel, deletePlayerModel, getPlayerId, GpuContext, encodePlayerModel, listPlayerModels, savePlayerModel, toTinyGPT, loadShippedBrowserAssets, fetchValidatedAsset, SHIPPED_TOKENIZER_ID, CORPUS_PROVENANCE, NGramEngine, NGRAM_CANONICAL_GATES, assertSameTokenizerForGate, resolveTrainerOverride, selectEffectiveTrainerBackend, getTrainingBudget, setTrainerOverride } from '@na/ml-core';
 import type { LabTab } from '@na/ui/lab/LabModal.js';
@@ -56,9 +58,11 @@ import {
 } from './capability.js';
 import { TerrainStatsOverlay } from './statsOverlay.js';
 import { EnvironmentDebugPanel } from './environmentDebugPanel.js';
-import { VaultManager, Shard, TutorialDirector, TutorialStepId, CodexConceptId, KEYMAP, DEFAULT_LENS_RULES, LeakQuestManager, tutorialEvents, setRuntimeTrainCorpus, setRuntimeAuxiliaryCorpora } from '@na/game-core';
+import { VaultManager, Shard, TutorialDirector, TutorialStepId, CodexConceptId, KEYMAP, DEFAULT_LENS_RULES, MINES, MineId, ANVIL_COSTS, ANVIL_LIMITS, FORGE_SIZES, loadForgedTokenizer, saveForgedTokenizer, mineTexts, packSpeed, strikeCost, saveMinesProgress, upgradeAnvil, MineDef, REACTOR_SITE, ReactorPuzzle, drawPuzzles, INGOTS, perplexityOf, LeakQuestManager, tutorialEvents, setRuntimeTrainCorpus, setRuntimeAuxiliaryCorpora } from '@na/game-core';
 import { ShardWorld, ShardInteractionState, STARTER_CACHE } from './shardWorld.js';
 import { Minimap } from './minimap.js';
+import { DataMines, MAX_STAMINA } from './dataMines.js';
+import { Haunting, measureHauntings } from './ghosts.js';
 import { ShardHUD } from './shardHUD.js';
 
 function lazyScreen<P extends object>(load: () => Promise<{ default: React.ComponentType<P> }>): React.FC<P> {
@@ -78,6 +82,8 @@ const OracleModal = lazyScreen(loadOracleModal);
 const loadLoomModal = () => import('@na/ui/loom/LoomModal.js').then(module => ({ default: module.LoomModal }));
 const LoomModal = lazyScreen(loadLoomModal);
 
+const loadForgeModal = () => import('@na/ui/forge/ForgeModal.js').then(module => ({ default: module.ForgeModal }));
+const ForgeModal = lazyScreen(loadForgeModal);
 const loadLabModal = () => import('@na/ui/lab/LabModal.js').then(module => ({ default: module.LabModal }));
 const LabModal = lazyScreen(loadLabModal);
 
@@ -203,6 +209,18 @@ export class NeuroArenaGame {
   private isLoomOpen = false;
   private labRoot: ReactDOM.Root | null = null;
   private isLabOpen = false;
+  private forgeRoot: ReactDOM.Root | null = null;
+  private isForgeOpen = false;
+  /** The tokenizer used for mining and training: the player's forged one, or the standard one. */
+  private forged = loadForgedTokenizer();
+  private forgedBpe: ByteBPE | null = null;
+  private strikeCosts = new Map<MineId, number>();
+  /** The Attention Reactor: one arena, used for practice and for every ghost. */
+  public readonly arena = new ReactorArena();
+  private fight: { mine: MineDef | null; modelId: string | null; puzzles: ReactorPuzzle[] } | null = null;
+  public hauntings: Haunting[] = [];
+  private hauntedBy: string | null = null;
+  private wailIn = 0;
   private labTab: LabTab | undefined;
   private elder: TextGenerator | null = null;
   /** Trained by this player, newest first. */
@@ -212,6 +230,8 @@ export class NeuroArenaGame {
   private speechGpu: Promise<GpuContext> | null = null;
   private oracleModelId = ELDER_ID;
   private minimap!: Minimap;
+  public mines!: DataMines;
+  private currentMine = '';
   private npcLine = new Map<string, number>();
   private panelWasOpen = false;
   private hasOpenedObservatory = false;
@@ -317,6 +337,7 @@ export class NeuroArenaGame {
       .then(({ tokenizer, valTokens }) => {
         this.shippedBpe = tokenizer;
         this.shippedValTokens = valTokens;
+        this.refreshHauntings();
         if (this.isLoomOpen) this.renderLoom();
         // Lazily stream the 37-work World TRAIN corpus (excluding 4 General VAL + 3 Sealed Test plays)
         // AFTER tokenizer + VAL so it never competes with boot or leaks sealed test plays into the world.
@@ -410,9 +431,15 @@ export class NeuroArenaGame {
     this.lumenSubtitlesRoot = ReactDOM.createRoot(this.lumenSubtitlesContainer);
     this.renderLumenSubtitles();
 
+    this.mines = new DataMines(this.world.scene, (x, z) => getTerrainHeight(x, z), this.vaultManager, (id) => this.strikeCostIn(id));
+    this.applyTokenizerWeight();
+    this.world.scene.add(this.arena.group);
     this.minimap = new Minimap(this.hud.root, this.shardWorld.worldState.regions, [
+      ...MINES.map((m) => ({ x: m.x, z: m.z, label: m.name, color: m.hex })),
       { x: -180, z: -120, label: 'The Loom', color: '#6bbf7a' },
       { x: 12, z: 18, label: 'Oracle Stone', color: '#4fb3a9' },
+      { x: 16, z: -4, label: 'Tokenizer Forge', color: '#ff8a3c' },
+      { x: REACTOR_SITE.x, z: REACTOR_SITE.z, label: 'Attention Reactor', color: '#b58cff' },
       { x: 0, z: 0, label: 'The Forge', color: '#a78bfa' }
     ]);
     void listPlayerModels().then((models) => {
@@ -471,6 +498,19 @@ export class NeuroArenaGame {
       };
       (window as any).__getPhotoSpotStats = () => {
         return this.world.getFullStats();
+      };
+      (window as any).__reactor = () => ({
+        phase: this.arena.phase, round: this.arena.round, fighting: Boolean(this.fight), goal: this.arena.goal && { x: this.arena.goal.x, z: this.arena.goal.z },
+        puzzle: this.fight && this.arena.puzzle, pylons: (this.arena as any).pylons?.map((q: any) => ({ x: q.base.x, z: q.base.z })),
+        center: { x: this.arena.center.x, z: this.arena.center.z }, hauntings: this.hauntings
+      });
+      (window as any).__forge = () => ({ ...this.mines.progress, stamina: this.mines.stamina, forged: this.forged?.vocabSize ?? null, speed: this.player.baseSpeed });
+      (window as any).__game_mine = (id: string) => MINES.find((m) => m.id === id);
+      (window as any).__mines = () => MINES.map((m) => ({ id: m.id, name: m.name, x: m.x, z: m.z }));
+      (window as any).__mineCrystal = (id: string) => {
+        const site = (this.mines as any).sites[MINES.findIndex((m) => m.id === id)];
+        const c = site.crystals.find((k: any) => k.strength > 0 && k.grown >= 1);
+        return { x: c.position.x, z: c.position.z + 1.2 };
       };
       (window as any).__setQualityTier = (tier: QualityTier) => {
         this.world.setQualityTier(tier);
@@ -558,7 +598,7 @@ export class NeuroArenaGame {
       requestAnimationFrame(waitForGround);
     });
     // Load optional screens and retain the existing diagnostics namespace in idle slices.
-    const prefetch = [loadWorkbench, loadObservatoryModal, loadCodexModal, loadOracleModal, loadLoomModal, loadLabModal,
+    const prefetch = [loadWorkbench, loadObservatoryModal, loadCodexModal, loadOracleModal, loadLoomModal, loadLabModal, loadForgeModal,
       () => (window as any).__loadMLCore()];
     const schedulePrefetch = () => {
       const load = prefetch.shift();
@@ -615,7 +655,9 @@ export class NeuroArenaGame {
   private spawnTerminals(): void {
     this.terminals.push(
       new WorldTerminal('forge', 'the Forge', 'Build and train models', new THREE.Vector3(0, 0, 0), 0xa78bfa),
-      new WorldTerminal('vault', 'the Vault', 'Read and sort your pages', new THREE.Vector3(-14, 0, 12), 0x22d3ee)
+      new WorldTerminal('vault', 'the Vault', 'Read and sort your pages', new THREE.Vector3(-14, 0, 12), 0x22d3ee),
+      new WorldTerminal('anvil', 'the Tokenizer Forge', 'Melt pages into pieces', new THREE.Vector3(16, 0, -4), 0xff8a3c),
+      new WorldTerminal('reactor', 'the Attention Reactor', 'Practise wiring attention', new THREE.Vector3(REACTOR_SITE.x, 0, REACTOR_SITE.z), 0xb58cff)
     );
     for (const terminal of this.terminals) this.world.scene.add(terminal.group);
   }
@@ -630,7 +672,7 @@ export class NeuroArenaGame {
   private isPanelOpen(): boolean {
     return (
       this.capabilityModal.isOpen || this.isVaultOpen || this.isCodexOpen || this.isObservatoryOpen || this.isOracleOpen ||
-      this.isLoomOpen || this.isLabOpen || this.isWorkbenchOpen || this.isBenchmarkOpen || this.isCharacterDevOpen || this.hud.isHelpOpen
+      this.isLoomOpen || this.isLabOpen || this.isForgeOpen || this.isWorkbenchOpen || this.isBenchmarkOpen || this.isCharacterDevOpen || this.hud.isHelpOpen
     );
   }
 
@@ -767,19 +809,57 @@ export class NeuroArenaGame {
   private handleInteraction(): void {
     if (this.lastInteractionState.targetShard) return; // holding E collects the page
 
+    if (this.arena.active) {
+      const event = this.arena.interact(this.player.position);
+      if (event) this.onArenaEvent(event);
+      return;
+    }
+    const ghost = this.ghostHere();
+    if (ghost) {
+      this.startFight(ghost);
+      return;
+    }
+
+    // Same order as the prompt on screen: a fight, a ghost, a person, a crystal, then places.
     const npc = this.characters.nearestNpc(this.player.position);
     if (npc) {
       const line = this.npcLine.get(npc.archetype) ?? 0;
       this.npcLine.set(npc.archetype, (line + 1) % npc.lines.length);
       this.audio.playTerminalInteract();
       this.hud.say(npc.descriptor.name, npc.lines[line]);
-    } else if (this.world.loomStructure?.isPlayerNearby) {
+      return;
+    }
+
+    const hit = this.mines.strike(this.player.position);
+    if (hit) {
+      if (hit.tired) {
+        this.audio.playErrorHum();
+        this.hud.say(hit.mine.name, `You are out of breath. A strike here costs ${hit.cost} stamina; it comes back while you rest. A tokenizer forged for this kind of text makes every strike cheaper.`);
+      } else if (hit.full) {
+        this.audio.playErrorHum();
+        this.hud.say(hit.mine.name, 'Your Vault is full. Discard some pages at the Vault, then come back.');
+      } else if (hit.broke) {
+        this.audio.playCrystalStrike(true);
+        this.director.handleEvent(tutorialEvents.crystalMined());
+        this.characters.companion.emit({ type: 'shard_harvested' });
+        const { keptCount, tokens } = this.vaultManager.getState().stats;
+        this.director.handleEvent(tutorialEvents.harvested(keptCount, tokens));
+        if (hit.emptied) this.hud.say(hit.mine.name, 'This mine is empty. You have everything it had to give.');
+      } else {
+        this.audio.playCrystalStrike(false);
+      }
+      return;
+    }
+
+    if (this.world.loomStructure?.isPlayerNearby) {
       this.toggleLoom(true);
     } else if (this.world.oracleStone?.isPlayerNearby) {
       this.toggleOracle(true);
     } else if (this.activeNearbyTerminal) {
       this.audio.playTerminalInteract();
       if (this.activeNearbyTerminal.type === 'forge') this.openWorkbench();
+      else if (this.activeNearbyTerminal.type === 'anvil') this.toggleForge(true);
+      else if (this.activeNearbyTerminal.type === 'reactor') this.startFight(null);
       else this.toggleVault(true);
     }
   }
@@ -816,6 +896,7 @@ export class NeuroArenaGame {
         openedAt: Date.now(),
         onClose: () => this.closeWorkbench(),
         onStartCamp: (runtime: any, graph: any) => this.enterCamp(runtime, graph),
+        forgedTokenizer: this.forged?.json,
         onInspectNode: (kind: string) => this.director.handleEvent(tutorialEvents.nodeInspected(kind)),
         onOpenObservatory: () => this.openObservatory()
       })
@@ -1232,6 +1313,7 @@ export class NeuroArenaGame {
       this.toggleLoom(false);
     }
     if (this.isLabOpen) this.toggleLab(false);
+    if (this.isForgeOpen) this.toggleForge(false);
   }
 
   public setPhotoSpot(spotId: string, qualityTier?: QualityTier): void {
@@ -1354,6 +1436,7 @@ export class NeuroArenaGame {
     this.characters.companion.emit({ type: 'evolve', stage: this.ownModels.length === 0 ? 'pebble' : this.ownModels.some((m) => m.bigramLoss && m.bestValLoss < m.bigramLoss) ? 'elder_s' : 'scout' });
     if (this.isOracleOpen) this.renderOracle();
     if (this.isLabOpen) this.renderLab();
+    this.refreshHauntings();
   }
 
   /** Models this player trained; friends' models can speak but never count as progress. */
@@ -1533,6 +1616,225 @@ export class NeuroArenaGame {
       });
     }
     this.renderLoom();
+  }
+
+  /** The tokenizer every strike and training run uses. */
+  private get activeTokenizer(): ByteBPE | null {
+    if (!this.forged) return this.shippedBpe;
+    try {
+      this.forgedBpe ??= ByteBPE.fromJSON(this.forged.json);
+      return this.forgedBpe;
+    } catch {
+      return this.shippedBpe;
+    }
+  }
+
+  /** Stamina per strike: longer sequences are more work, so it depends on how well the tokenizer cuts this mine's text. */
+  public strikeCostIn(id: MineId): number {
+    const cached = this.strikeCosts.get(id);
+    if (cached !== undefined) return cached;
+    const bpe = this.activeTokenizer;
+    if (!bpe) return strikeCost(0.45, false);
+    const text = mineTexts(id).slice(0, 6).join('\n\n');
+    const cost = strikeCost(bpe.encode(text).length / Math.max(1, text.length), Boolean(this.hauntingOf(id)));
+    this.strikeCosts.set(id, cost);
+    return cost;
+  }
+
+  /** A bigger vocabulary is a heavier pack. */
+  private applyTokenizerWeight(): void {
+    this.player.baseSpeed = 10 * packSpeed(this.forged?.vocabSize ?? 1024);
+    this.strikeCosts.clear();
+  }
+
+  /** Measures the player's newest model on each mine's language. */
+  private refreshHauntings(): void {
+    this.strikeCosts.clear(); // costs depend on hauntings, which are about to change
+    const model = this.ownModels[0];
+    if (!model || !this.shippedBpe || !this.shippedValTokens) {
+      this.hauntings = [];
+      this.hauntedBy = null;
+      return;
+    }
+    const plays = this.shippedBpe.decode(this.shippedValTokens.subarray(40_000, 40_400));
+    try {
+      this.hauntings = measureHauntings(model, plays, this.mines.progress.banished);
+      this.hauntedBy = model.id;
+      if (!this.hauntings.some((h) => h.haunted)) this.director.handleEvent(tutorialEvents.minesClear());
+    } catch (err) {
+      console.warn('Could not measure the model for ghosts:', err);
+      this.hauntings = [];
+    }
+    this.strikeCosts.clear();
+  }
+
+  private hauntingOf(id: MineId): Haunting | undefined {
+    return this.hauntings.find((h) => h.mine === id && h.haunted);
+  }
+
+  /** The waiting ghost within reach, if any. */
+  private ghostHere(): MineDef | null {
+    if (this.arena.active) return null;
+    const p = this.player.position;
+    return MINES.find((m) => this.hauntingOf(m.id) && (p.x - m.arena.x) ** 2 + (p.z - m.arena.z) ** 2 < 6 * 6) ?? null;
+  }
+
+  /** Practice at the Reactor when `mine` is null; otherwise the ghost haunting that mine. */
+  public startFight(mine: MineDef | null): void {
+    const at = mine ? mine.arena : REACTOR_SITE;
+    const puzzles = drawPuzzles(3, mine?.id ?? null);
+    this.fight = { mine, modelId: this.hauntedBy, puzzles };
+    this.arena.begin(puzzles, at.x, at.z, (x, z) => getTerrainHeight(x, z));
+    this.audio.playOracleCommune();
+    this.hud.say(mine ? 'Hallucination ghost' : 'Attention Reactor',
+      "Each sentence has one amber word, the query. Take its beam, connect it to the earlier word that answers it (the key), and carry that word's value back into the ghost. Keep moving: its noise knocks beams out of your hands.");
+    if (mine && this.fight.modelId) void this.hallucinate(mine, this.fight.modelId);
+  }
+
+  /** The ghost speaks with the player's own model, in a language it barely knows. */
+  private async hallucinate(mine: MineDef, modelId: string): Promise<void> {
+    try {
+      const generator = await this.getSpeakingGenerator(modelId);
+      let text = '';
+      for await (const t of generator.generate(mine.ghostPrompt, { temperature: 0.9, topK: 40, maxTokens: 30, seed: 5 })) text += t.token;
+      const h = this.hauntingOf(mine.id);
+      if (this.fight?.mine === mine && h) {
+        this.hud.say('The ghost speaks with your model', `"${(mine.ghostPrompt + text).replace(/\s+/g, ' ').trim().slice(0, 150)}…" Your model needs ${h.bits.toFixed(1)} bits per letter here: at every letter it is as unsure as if choosing between ${Math.round(perplexityOf(h.bits))}, so it makes things up.`);
+      }
+    } catch (err) {
+      console.warn('The ghost could not speak:', err);
+    }
+  }
+
+  private onArenaEvent(event: ArenaEvent): void {
+    const fight = this.fight;
+    if (!fight) return;
+    const puzzle = fight.puzzles[this.arena.round];
+    if (event === 'took-query') this.audio.playBeam('query');
+    else if (event === 'connected') {
+      this.audio.playBeam('key');
+      this.audio.playBeam('value');
+    } else if (event === 'hit') {
+      this.audio.playGhostHit();
+      this.hud.say('Noise', "The ghost's noise knocked the beam out of your hands. Take the query again, and keep moving.");
+    } else if (event === 'wrong-key') {
+      this.audio.playErrorHum();
+      this.hud.say('That key does not answer', `${puzzle?.ask ?? ''} Attention can reach any earlier word, but only one carries what this query needs.`);
+    } else if (event === 'layer-lost') {
+      this.audio.playGhostLayer(false);
+      this.hud.say('A layer of the ghost falls away', fight.puzzles[this.arena.round - 1]?.why ?? '');
+    } else if (event === 'won') this.winFight(fight);
+  }
+
+  private winFight(fight: { mine: MineDef | null; modelId: string | null }): void {
+    const p = this.mines.progress;
+    this.fight = null;
+    this.audio.playGhostLayer(true);
+    this.characters.companion.emit({ type: 'checkpoint_saved' });
+    if (fight.mine && fight.modelId) {
+      p.banished[fight.mine.id] = fight.modelId;
+      p.ingots += INGOTS.ghost;
+      p.ghosts++;
+      this.director.handleEvent(tutorialEvents.ghostBanished());
+      saveMinesProgress(p);
+      this.refreshHauntings();
+      this.hud.say('Banished', `+${INGOTS.ghost} ingots. The ghost leaves this model alone, but it will haunt any new model that still finds ${fight.mine.what.toLowerCase()} this hard. Mine crystals here and train again to keep it away for good.`);
+    } else {
+      p.ingots += INGOTS.practice;
+      p.practice++;
+      this.director.handleEvent(tutorialEvents.reactorPracticed());
+      saveMinesProgress(p);
+      this.hud.say('Practice complete', `+${INGOTS.practice} ingots. Every word in a language model does this in every layer: ask, find the word that answers, and take its value.`);
+    }
+  }
+
+  /** Runs the arena; the fight ends if the player walks away. */
+  private updateArena(dt: number, time: number): void {
+    const p = this.player.position;
+    if (this.arena.active) {
+      const event = this.arena.update(dt, time, p);
+      if (event) this.onArenaEvent(event);
+      if (this.fight && (p.x - this.arena.center.x) ** 2 + (p.z - this.arena.center.z) ** 2 > 26 * 26) {
+        this.arena.stop();
+        this.fight = null;
+        this.hud.say('You left the fight', 'The ghost is still there. Come back and face it when you are ready.');
+      }
+      return;
+    }
+    if (this.fight) this.fight = null; // won or abandoned
+    // Show the nearest waiting ghost.
+    const waiting = MINES.filter((m) => this.hauntingOf(m.id)).map((m) => ({ m, d: (p.x - m.arena.x) ** 2 + (p.z - m.arena.z) ** 2 })).sort((a, b) => a.d - b.d)[0];
+    if (waiting && waiting.d < 160 * 160) {
+      this.wailIn -= dt;
+      if (this.wailIn <= 0) {
+        this.wailIn = 5 + Math.random() * 4;
+        this.audio.playGhostWail(Math.max(0, 1 - Math.sqrt(waiting.d) / 60));
+      }
+      this.arena.haunt(waiting.m.arena.x, waiting.m.arena.z, (x, z) => getTerrainHeight(x, z));
+      this.arena.update(dt, time, p);
+    } else if (this.arena.group.visible) this.arena.stop();
+  }
+
+  public toggleForge(open = !this.isForgeOpen): void {
+    if (open !== this.isForgeOpen) {
+      if (open) {
+        this.closeAllModals();
+        this.audio.playUIOpen();
+      } else this.audio.playUIClose();
+    }
+    this.isForgeOpen = open;
+    if (open && !this.shippedBpe) void this.shippedAssetsReady.then(() => { if (this.isForgeOpen) this.renderForge(); });
+    this.renderForge();
+  }
+
+  private renderForge(): void {
+    if (!this.forgeRoot) {
+      if (!this.isForgeOpen) return;
+      const container = document.createElement('div');
+      container.id = 'app-forge-container';
+      this.uiContainer.appendChild(container);
+      this.forgeRoot = ReactDOM.createRoot(container);
+    }
+    const p = this.mines.progress;
+    this.forgeRoot.render(
+      React.createElement(ForgeModal, {
+        isOpen: this.isForgeOpen,
+        onClose: () => this.toggleForge(false),
+        standard: this.shippedBpe,
+        pages: this.vaultManager.getState().entries.filter((e) => e.status === 'keep').map((e) => e.text),
+        samples: [
+          { label: 'Plays', text: mineTexts('forest').slice(0, 6).join('\n\n') },
+          { label: 'Python', text: mineTexts('swamp').slice(0, 6).join('\n\n') },
+          { label: 'Encyclopedia', text: mineTexts('ruins').slice(0, 6).join('\n\n') }
+        ],
+        ingots: p.ingots,
+        anvilLevel: p.anvilLevel,
+        limits: ANVIL_LIMITS,
+        costs: ANVIL_COSTS,
+        sizes: FORGE_SIZES,
+        active: this.forged,
+        strikeCost: (ppc: number) => strikeCost(ppc, false),
+        packSpeed,
+        onForged: () => {
+          this.audio.playForgeMelt();
+          this.director.handleEvent(tutorialEvents.tokenizerForged());
+        },
+        onUpgrade: () => {
+          if (!upgradeAnvil(p)) return;
+          saveMinesProgress(p);
+          this.audio.playTrainingSuccess();
+          this.renderForge();
+        },
+        onUse: (forged: { json: string; vocabSize: number; pages: number } | null) => {
+          this.forged = forged;
+          this.forgedBpe = null;
+          saveForgedTokenizer(forged);
+          this.applyTokenizerWeight();
+          this.audio.playCodexDiscovery();
+          this.renderForge();
+        }
+      })
+    );
   }
 
   private setArtStyle(id: ArtStyleId): void {
@@ -1842,18 +2144,24 @@ export class NeuroArenaGame {
     const partOfDay = hour < 5 || hour >= 20 ? 'Night' : hour < 11 ? 'Morning' : hour < 16 ? 'Afternoon' : 'Evening';
 
     let prompt: { key: string; text: string } | null = null;
+    const fightPrompt = this.arena.active ? this.arena.prompt(this.player.position) : this.ghostHere() ? 'Face the hallucination ghost' : null;
+    const crystal = this.mines.prompt(this.player.position);
     if (!this.lastInteractionState.targetShard && !this.lastInteractionState.isSweeping && !this.isPanelOpen()) {
       const npc = this.characters.nearestNpc(this.player.position);
-      if (npc) prompt = { key: 'E', text: `Talk to ${npc.descriptor.name}` };
+      if (this.arena.active || fightPrompt) prompt = fightPrompt ? { key: 'E', text: fightPrompt } : null;
+      else if (npc) prompt = { key: 'E', text: `Talk to ${npc.descriptor.name}` };
+      else if (crystal) prompt = { key: 'E', text: crystal };
       else if (this.world.loomStructure?.isPlayerNearby) prompt = { key: 'E', text: 'Use the Loom' };
       else if (this.world.oracleStone?.isPlayerNearby) prompt = { key: 'E', text: 'Speak with the Oracle' };
       else if (this.activeNearbyTerminal) prompt = { key: 'E', text: `Open ${this.activeNearbyTerminal.title}` };
     }
 
+    const mine = this.mines.mineAt(this.player.position);
     const newest = this.ownModels[0];
     this.hud.update({
-      place: atClearing ? 'The Clearing' : inside ? region.name : 'The Wilds',
-      placeDetail: partOfDay,
+      place: this.fight ? (this.fight.mine ? 'Hallucination ghost' : 'Attention Reactor') : mine ? mine.name : atClearing ? 'The Clearing' : inside ? region.name : 'The Wilds',
+      placeDetail: this.fight ? `Sentence ${this.arena.round + 1} of ${this.fight.puzzles.length}: ${this.fight.puzzles[this.arena.round]?.ask ?? ''}`
+        : mine ? `${this.hauntingOf(mine.id) ? 'Haunted. ' : ''}${this.mines.remaining(mine.id)} crystals left. Stamina ${Math.floor(this.mines.stamina)} of ${MAX_STAMINA}` : partOfDay,
       pages: stats.count,
       capacity: this.vaultManager.getCapacityTier().maxPages,
       tokens: stats.tokens,
@@ -1861,7 +2169,8 @@ export class NeuroArenaGame {
       prompt
     });
 
-    const goal = this.getGoal();
+    const arenaGoal = this.arena.active ? this.arena.goal : null;
+    const goal = arenaGoal ? { x: arenaGoal.x, z: arenaGoal.z } : this.getGoal();
     this.minimap.update(x, z, this.player.group.rotation.y, goal);
     this.lumen.pointAt(goal ? [goal.x, this.world.terrain!.getHeight(goal.x, goal.z) + 1.5, goal.z] : null);
   }
@@ -1873,6 +2182,14 @@ export class NeuroArenaGame {
       case 'starter-cache': return STARTER_CACHE;
       case 'oracle': return { x: 12, z: 18 };
       case 'loom': return { x: -180, z: -120 };
+      case 'mine': {
+        const { x, z } = this.player.position;
+        const [near] = [...MINES].sort((a, b) => (a.x - x) ** 2 + (a.z - z) ** 2 - ((b.x - x) ** 2 + (b.z - z) ** 2));
+        return near;
+      }
+      case 'forge': return { x: 16, z: -4 };
+      case 'reactor': return REACTOR_SITE;
+      case 'ghost': return MINES.find((m) => this.hauntingOf(m.id))?.arena ?? null;
       default: return null;
     }
   }
@@ -2022,7 +2339,8 @@ export class NeuroArenaGame {
         activeBiome = reg.id;
       }
     }
-    this.audio.setBiome(activeBiome);
+    const inMine = this.mines.mineAt(this.player.position);
+    this.audio.setBiome(inMine ? `mine-${inMine.id}` : activeBiome);
 
     // Surface region entry notification banner when crossing biome borders
     if (activeBiome !== this.currentActiveBiomeId) {
@@ -2066,10 +2384,26 @@ export class NeuroArenaGame {
       const dz = position.z - cameraPos.z;
       return dx * dx + dz * dz <= drawDistance * drawDistance || position.distanceToSquared(this.player.position) < 12 * 12;
     };
+    this.updateArena(dt, time);
+
+    // Data Mines: crystals regrow while the player is near, and the first arrival says what lives here.
+    this.mines.update(dt, time, this.player.position);
+    const here = this.mines.mineAt(this.player.position);
+    if ((here?.id ?? '') !== this.currentMine) {
+      this.currentMine = here?.id ?? '';
+      if (here) {
+        this.showRegionBanner(here.name, 'Data mine');
+        this.director.handleEvent(tutorialEvents.mineVisited());
+        const haunt = this.hauntingOf(here.id);
+        if (haunt) this.hud.say(here.name, `A hallucination ghost haunts this mine: your model needs ${haunt.bits.toFixed(1)} bits per letter to read ${here.what.toLowerCase()}. Every strike costs more stamina until you face it at the mine's edge.`);
+        else if (this.mines.visit(here.id)) this.hud.say(here.name, `${here.what} grow here as crystals. Press E three times to break one, and its text goes to your Vault.`);
+      }
+    }
+
     // 4. Update Terminals
     this.activeNearbyTerminal = null;
     for (const term of this.terminals) {
-      term.group.visible = propVisible(term.group.position);
+      term.group.visible = propVisible(term.group.position) && !(term.type === 'reactor' && this.fight !== null && !this.fight.mine);
       if (!term.group.visible) continue;
       const isNearby = term.update(time, this.player.position);
       if (isNearby) {

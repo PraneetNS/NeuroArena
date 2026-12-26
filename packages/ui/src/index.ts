@@ -58,6 +58,9 @@ export * from './oracle/OracleModal.js';
 // The Lab: how a language model is built, hands on
 export * from './lab/LabModal.js';
 
+// The Tokenizer Forge
+export * from './forge/forgeCore.js';
+
 // The Loom N-Gram Instrument (Region 1: The Fen)
 export * from './loom/LoomModal.js';
 

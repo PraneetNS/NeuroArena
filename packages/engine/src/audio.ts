@@ -486,7 +486,7 @@ export class SoundEngine {
 
     this.birdIntervalId = setInterval(() => {
       if (this.isMutedState || !this.isAmbientPlaying) return;
-      if (this.currentBiome !== 'meadow_of_verse' && this.currentBiome !== 'weathered_archive') return;
+      if (this.currentBiome !== 'meadow_of_verse' && this.currentBiome !== 'weathered_archive' && this.currentBiome !== 'mine-forest') return;
 
       const ctx = this.getContext();
       if (!ctx || !this.ambientGain) return;
@@ -531,11 +531,121 @@ export class SoundEngine {
     } else if (biomeId === 'echo_hollow') {
       this.windFilter.frequency.linearRampToValueAtTime(190, now + 1.5);
       this.waveGain.gain.linearRampToValueAtTime(0.0, now + 1.5);
+    } else if (biomeId === 'mine-forest') {
+      this.windFilter.frequency.linearRampToValueAtTime(230, now + 1.5); // leaves, birds
+      this.waveGain.gain.linearRampToValueAtTime(0.0, now + 1.5);
+    } else if (biomeId === 'mine-swamp') {
+      this.windFilter.frequency.linearRampToValueAtTime(150, now + 1.5); // still air, lapping water
+      this.waveGain.gain.linearRampToValueAtTime(0.035, now + 1.5);
+    } else if (biomeId === 'mine-ruins') {
+      this.windFilter.frequency.linearRampToValueAtTime(560, now + 1.5); // wind whistling through columns
+      this.waveGain.gain.linearRampToValueAtTime(0.0, now + 1.5);
     } else {
       // weathered_archive
       this.windFilter.frequency.linearRampToValueAtTime(210, now + 1.5);
       this.waveGain.gain.linearRampToValueAtTime(0.0, now + 1.5);
     }
+  }
+
+  // --- Data Mines, Tokenizer Forge and Attention Reactor ---
+
+  private burstBuffer: AudioBuffer | null = null;
+
+  /** One shaped tone on the effects channel. */
+  private tone(freq: number, endFreq: number, type: OscillatorType, delay: number, duration: number, peak: number): void {
+    const ctx = this.getContext();
+    if (!ctx || !this.sfxGain) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + duration);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(peak, t + Math.min(0.02, duration / 4));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + duration + 0.02);
+  }
+
+  /** Filtered noise: clicks, hisses and thuds. */
+  private burst(filter: BiquadFilterType, freq: number, endFreq: number, delay: number, duration: number, peak: number): void {
+    const ctx = this.getContext();
+    if (!ctx || !this.sfxGain) return;
+    if (!this.burstBuffer) {
+      const length = Math.floor(ctx.sampleRate * 1.5);
+      this.burstBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = this.burstBuffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const t = ctx.currentTime + delay;
+    const source = ctx.createBufferSource();
+    const band = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    source.buffer = this.burstBuffer;
+    band.type = filter;
+    band.frequency.setValueAtTime(freq, t);
+    band.frequency.exponentialRampToValueAtTime(endFreq, t + duration);
+    gain.gain.setValueAtTime(peak, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    source.connect(band);
+    band.connect(gain);
+    gain.connect(this.sfxGain);
+    source.start(t, Math.random() * 0.5, duration + 0.05);
+  }
+
+  /** A pick on crystal; the last strike shatters it. */
+  public playCrystalStrike(shatter: boolean): void {
+    if (this.isMutedState) return;
+    const pitch = 1250 + Math.random() * 300;
+    this.burst('highpass', 3000, 6000, 0, 0.05, 0.12);
+    this.tone(pitch, pitch * 0.98, 'triangle', 0, 0.35, 0.08);
+    this.tone(pitch * 2.76, pitch * 2.7, 'sine', 0, 0.22, 0.03);
+    if (!shatter) return;
+    [1.5, 1.26, 1.12, 0.94, 0.84].forEach((k, i) => this.tone(pitch * k, pitch * k * 0.9, 'triangle', 0.04 + i * 0.045, 0.4, 0.05));
+    this.burst('bandpass', 4500, 1500, 0.02, 0.35, 0.09);
+  }
+
+  /** Pages melting, then the anvil ringing. */
+  public playForgeMelt(): void {
+    if (this.isMutedState) return;
+    this.burst('lowpass', 300, 2200, 0, 0.7, 0.14);
+    // A struck metal bar has inharmonic partials.
+    [220, 563, 912, 1340].forEach((f, i) => this.tone(f, f, 'sine', 0.62, 1.1 - i * 0.18, 0.09 / (i + 1)));
+    this.burst('highpass', 2500, 4000, 0.62, 0.06, 0.1);
+  }
+
+  /** Amber query, teal key, violet value: each beam has its own note. */
+  public playBeam(kind: 'query' | 'key' | 'value'): void {
+    if (this.isMutedState) return;
+    const base = { query: 392, key: 587.33, value: 783.99 }[kind];
+    this.tone(base * 0.75, base, 'sine', 0, 0.3, 0.1);
+    this.tone(base * 1.5, base * 1.5, 'sine', 0.08, 0.35, 0.04);
+  }
+
+  /** A hallucination ghost, somewhere near. */
+  public playGhostWail(volume = 1): void {
+    if (this.isMutedState || volume <= 0.01) return;
+    this.tone(520, 250, 'sine', 0, 1.6, 0.05 * volume);
+    this.tone(533, 244, 'sine', 0.05, 1.6, 0.04 * volume);
+    this.tone(1040, 500, 'triangle', 0.1, 1.2, 0.012 * volume);
+  }
+
+  /** The ghost's noise striking the player. */
+  public playGhostHit(): void {
+    if (this.isMutedState) return;
+    this.burst('bandpass', 1400, 300, 0, 0.3, 0.2);
+    this.tone(140, 60, 'sine', 0, 0.3, 0.12);
+  }
+
+  /** A layer of the ghost torn away, or the ghost gone for good. */
+  public playGhostLayer(final: boolean): void {
+    if (this.isMutedState) return;
+    const notes = final ? [392, 493.88, 587.33, 783.99, 987.77, 1174.66] : [440, 554.37, 659.25];
+    notes.forEach((f, i) => this.tone(f, f, 'triangle', i * 0.07, final ? 1.2 : 0.6, 0.09));
+    this.burst('highpass', 5000, 9000, 0, final ? 0.9 : 0.4, 0.04);
   }
 
   // --- Legacy and convenience aliases ---

@@ -42,6 +42,8 @@ export interface WorkbenchProps {
   /** Changes each time the Workbench is opened, so it re-reads the vault. */
   openedAt?: number;
   onOpenObservatory?: () => void;
+  /** The tokenizer forged at the Tokenizer Forge, if the player chose to use it. */
+  forgedTokenizer?: string;
   /** Which kind of node the player just opened. */
   onInspectNode?: (kind: string) => void;
 }
@@ -477,7 +479,7 @@ export function createDefaultGraph(): GraphState {
   };
 }
 
-export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onClose, onStartCamp, onOpenObservatory, onInspectNode, openedAt }) => {
+export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onClose, onStartCamp, onOpenObservatory, onInspectNode, openedAt, forgedTokenizer }) => {
   // Graph state & history stack for Undo/Redo
   const [graph, setGraph] = useState<GraphState>(() => createDefaultGraph());
   const [historyPast, setHistoryPast] = useState<GraphState[]>([]);
@@ -559,6 +561,19 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
         if (dataset) r.syncDataset(dataset);
         if (cleaner) r.applyCleaner(cleaner, dataset);
         if (tokenizer) {
+          const current = tokenizer.data as TokenizerNodeData;
+          let forgedSize = 0;
+          try {
+            const merges = forgedTokenizer ? JSON.parse(forgedTokenizer).merges : null;
+            if (Array.isArray(merges)) forgedSize = 256 + merges.length;
+          } catch { /* a damaged forged tokenizer falls back to the standard one */ }
+          // Whatever was measured for another tokenizer no longer applies.
+          const fresh = { tokenizerId: undefined, isTrained: false, recomputedGates: undefined };
+          if (forgedSize > 0 && current.forgedJson !== forgedTokenizer) {
+            tokenizer.data = { ...current, ...fresh, mode: 'custom', forgedJson: forgedTokenizer, vocabSize: forgedSize, label: `Your forged tokenizer (${forgedSize} pieces)` } as TokenizerNodeData;
+          } else if (forgedSize === 0 && current.forgedJson) {
+            tokenizer.data = { ...current, ...fresh, mode: 'shipped', forgedJson: undefined, vocabSize: 1024, label: 'bpe1024-v2 (trained on Shakespeare)' } as TokenizerNodeData;
+          } // otherwise keep the player's own choice in the Workbench
           const kept = (cleaner?.data as CleanerNodeData | undefined)?.afterCount ?? 0;
           const before = (cleaner?.data as CleanerNodeData | undefined)?.beforeCount ?? 0;
           const tokens = (dataset?.data as DatasetNodeData | undefined)?.tokenCount ?? 0;

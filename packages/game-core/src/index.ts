@@ -20,3 +20,7 @@ export * from './shingles.js';
 export * from './keymap.js';
 export * from './speakerProfiles.js';
 export * from './tutorial/index.js';
+
+// The Data Mines, the BPE Anvil and the Attention Reactor
+export * from './mines/mines.js';
+export * from './mines/reactorPuzzles.js';

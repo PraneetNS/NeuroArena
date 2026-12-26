@@ -117,7 +117,9 @@ export const NPC_ARCHETYPES: NpcPlacement[] = [
     lines: [
       'Six regions, six kinds of trouble. The Meadow is clean. The Archive is full of scanning errors. Echo Hollow repeats itself.',
       'Billboard Flats is thick with adverts, and the Foreign Shore washes up novels that do not belong with plays.',
-      'Press N for the map. Cleaner regions make better first models.'
+      'Press N for the map. Cleaner regions make better first models.',
+      'Three mines grow text as crystals: verse in the Shakespearean Forest, Python in the Swamp, encyclopedia pages in the Wiki Ruins. A model learns whichever language you feed it.',
+      'East of the clearing stands the Tokenizer Forge. Melt your pages there into pieces that fit the text you mine.'
     ]
   },
   {
@@ -142,6 +144,7 @@ export const NPC_ARCHETYPES: NpcPlacement[] = [
     idleAnim: 'curious',
     lines: [
       'I judge models on plays nobody trained on. If a test page slips into your vault, your score looks wonderful and means nothing.',
+      'When your model is badly surprised by a kind of text, a hallucination ghost haunts that mine. Practise at the Attention Reactor west of the clearing, then face it.',
       'There is a tempting cache deep in the Fen. Every page in it is clean. Ask yourself why somebody left it there.',
       'When you trust your model, request a Verdict. You get few of them, so do not guess.'
     ]

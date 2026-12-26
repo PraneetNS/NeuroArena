@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { VaultState, WORLD_CORPUS_VERSION } from '@na/game-core';
+import { MINES, VaultState, WORLD_CORPUS_VERSION } from '@na/game-core';
 import { Badge } from './Badge.js';
 import { Button } from './Button.js';
 import { Panel } from './Panel.js';
@@ -26,6 +26,7 @@ const REGION_COLORS: Record<string, string> = {
   billboard_flats: '#f43f5e',
   foreign_shore: '#06b6d4',
   the_fen: '#6bbf7a',
+  ...Object.fromEntries(MINES.map((m) => [m.regionId, m.hex])),
   unknown: '#64748b'
 };
 
@@ -35,6 +36,9 @@ const REGION_NAMES: Record<string, string> = {
   echo_hollow: 'Echo Hollow',
   billboard_flats: 'Billboard Flats',
   foreign_shore: 'Foreign Shore',
+  shakespeare_forest: 'Shakespearean Forest',
+  python_swamp: 'Python Swamp',
+  wiki_ruins: 'Wiki Ruins',
   unknown: 'Unknown Sector'
 };
 
@@ -363,6 +367,9 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
                 <option value="echo_hollow">Echo Hollow</option>
                 <option value="billboard_flats">Billboard Flats</option>
                 <option value="foreign_shore">Foreign Shore</option>
+                <option value="shakespeare_forest">Shakespearean Forest</option>
+                <option value="python_swamp">Python Swamp</option>
+                <option value="wiki_ruins">Wiki Ruins</option>
                 <option value="the_fen">The Fen</option>
               </select>
             </div>

@@ -22,5 +22,12 @@ export const tutorialEvents = {
   loomOpened: (): TutorialEvent => ({ type: 'loom_opened' }),
   bigramWoven: (loss: number, unigramLoss: number): TutorialEvent => ({ type: 'loom_bigram_beaten', payload: { loss, unigramLoss } }),
   contextFrayed: (): TutorialEvent => ({ type: 'loom_context_frayed' }),
-  observatoryEntered: (): TutorialEvent => ({ type: 'observatory_entered' })
+  observatoryEntered: (): TutorialEvent => ({ type: 'observatory_entered' }),
+  mineVisited: (): TutorialEvent => ({ type: 'mine_visited' }),
+  crystalMined: (): TutorialEvent => ({ type: 'crystal_mined' }),
+  tokenizerForged: (): TutorialEvent => ({ type: 'tokenizer_forged' }),
+  reactorPracticed: (): TutorialEvent => ({ type: 'reactor_practiced' }),
+  ghostBanished: (): TutorialEvent => ({ type: 'ghost_banished' }),
+  /** The newest model reads every mine's text well enough that no ghost haunts it. */
+  minesClear: (): TutorialEvent => ({ type: 'mines_clear' })
 };

@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
-import { BIOME_FOOTPRINTS, WATER_LEVEL, biomeWeight, fbm, getTerrainHeight, getTerrainSlope } from '../terrain/noise.js';
+import { BIOME_FOOTPRINTS, MINE_FOOTPRINTS, WATER_LEVEL, biomeWeight, fbm, getTerrainHeight, getTerrainSlope } from '../terrain/noise.js';
 
 export type FoliageType = 'pine' | 'oak' | 'rock' | 'column' | 'billboard' | 'spire' | 'menhir' | 'sail' | 'reed';
 
@@ -24,6 +24,13 @@ export interface FoliageObject {
 
 const CELL = 64;
 const REFRESH_DISTANCE = 14;
+/** Room to work: the mines and the Reactor. The arrival clearing is handled where trees are placed. */
+const KEEP_CLEAR = [
+  ...MINE_FOOTPRINTS.map((m) => ({ x: m.x, z: m.z, r: 31 })),
+  { x: -34, z: -18, r: 14 },
+  // Ghost arenas at the mines' edges (MINES[].arena in @na/game-core).
+  { x: 30, z: -288, r: 13 }, { x: 272, z: 10, r: 13 }, { x: -70, z: 272, r: 13 }
+];
 const TREE_TYPES: readonly FoliageType[] = ['pine', 'oak'];
 
 const TREE_TINTS: Record<string, [oak: number, pine: number]> = {
@@ -255,7 +262,7 @@ export class FoliageSystem {
         const x = gx + (rand() - 0.5) * step;
         const z = gz + (rand() - 0.5) * step;
         const [roll, pick, size, spin] = [rand(), rand(), rand(), rand() * Math.PI * 2];
-        if (x * x + (z - 10) * (z - 10) < 26 * 26) continue; // keep the arrival clearing open
+        if (x * x + (z - 10) * (z - 10) < 26 * 26 || KEEP_CLEAR.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
         const h = getTerrainHeight(x, z);
         if (h < WATER_LEVEL + 0.7 || h > 84) continue;
         const slope = getTerrainSlope(x, z);
