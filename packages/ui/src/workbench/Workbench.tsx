@@ -561,10 +561,19 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
         if (dataset) r.syncDataset(dataset);
         if (cleaner) r.applyCleaner(cleaner, dataset);
         if (tokenizer) {
-          const vocabSize = forgedTokenizer ? (JSON.parse(forgedTokenizer).merges?.length ?? 768) + 256 : 1024;
-          tokenizer.data = forgedTokenizer
-            ? { ...tokenizer.data, mode: 'custom', forgedJson: forgedTokenizer, vocabSize, label: `Your forged tokenizer (${vocabSize} pieces)` } as TokenizerNodeData
-            : { ...tokenizer.data, mode: 'shipped', forgedJson: undefined, vocabSize: 1024, label: 'bpe1024-v2 (trained on Shakespeare)' } as TokenizerNodeData;
+          const current = tokenizer.data as TokenizerNodeData;
+          let forgedSize = 0;
+          try {
+            const merges = forgedTokenizer ? JSON.parse(forgedTokenizer).merges : null;
+            if (Array.isArray(merges)) forgedSize = 256 + merges.length;
+          } catch { /* a damaged forged tokenizer falls back to the standard one */ }
+          // Whatever was measured for another tokenizer no longer applies.
+          const fresh = { tokenizerId: undefined, isTrained: false, recomputedGates: undefined };
+          if (forgedSize > 0 && current.forgedJson !== forgedTokenizer) {
+            tokenizer.data = { ...current, ...fresh, mode: 'custom', forgedJson: forgedTokenizer, vocabSize: forgedSize, label: `Your forged tokenizer (${forgedSize} pieces)` } as TokenizerNodeData;
+          } else if (forgedSize === 0 && current.forgedJson) {
+            tokenizer.data = { ...current, ...fresh, mode: 'shipped', forgedJson: undefined, vocabSize: 1024, label: 'bpe1024-v2 (trained on Shakespeare)' } as TokenizerNodeData;
+          } // otherwise keep the player's own choice in the Workbench
           const kept = (cleaner?.data as CleanerNodeData | undefined)?.afterCount ?? 0;
           const before = (cleaner?.data as CleanerNodeData | undefined)?.beforeCount ?? 0;
           const tokens = (dataset?.data as DatasetNodeData | undefined)?.tokenCount ?? 0;

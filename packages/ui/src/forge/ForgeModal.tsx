@@ -3,9 +3,9 @@
  * (less stamina for every strike in the mines) but a heavier pack (slower running). Upgrading the
  * BPE Anvil with ingots from the mines allows bigger vocabularies.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ByteBPE } from '@na/ml-core';
-import { Measure, MIN_FORGE_CHARS, Sample, compare, forgeTokenizer, longestPieces } from './forgeCore.js';
+import { FORGE_CHARS, MIN_FORGE_CHARS, Sample, compare, forgeTokenizer, longestPieces } from './forgeCore.js';
 
 export interface ForgeModalProps {
   isOpen: boolean;
@@ -52,11 +52,30 @@ export const ForgeModal: React.FC<ForgeModalProps> = (p) => {
   }, [p.active?.json]);
   useEffect(() => { if (!p.isOpen) { setForged(null); setProblem(''); } }, [p.isOpen]);
   useEffect(() => { setSize((s) => Math.min(s, limit)); }, [limit]);
+  // Like every dialog: focus moves in when it opens, back where it was when it closes, and Escape closes it.
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const onClose = useRef(p.onClose);
+  onClose.current = p.onClose;
+  useEffect(() => {
+    if (!p.isOpen) return;
+    const before = document.activeElement as HTMLElement | null;
+    closeButton.current?.focus();
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      before?.focus?.();
+    };
+  }, [p.isOpen]);
+  const shownBpe = forged ?? active;
+  // Encoding every sample and reading the whole vocabulary is only redone when the tokenizer changes.
+  const measures = useMemo(() => (p.standard && shownBpe ? compare(p.standard, shownBpe, p.samples) : []), [p.standard, shownBpe, p.samples]);
+  const longest = useMemo(() => (shownBpe ? longestPieces(shownBpe, 8) : []), [shownBpe]);
   if (!p.isOpen) return null;
 
   const chars = p.pages.reduce((n, t) => n + t.length, 0);
-  const shownBpe = forged ?? active;
-  const measures: Measure[] = p.standard && shownBpe ? compare(p.standard, shownBpe, p.samples) : [];
   const usingThis = Boolean(forged && p.active && forged.toJSON() === p.active.json) || (!forged && Boolean(p.active));
   const nextCost = p.costs[p.anvilLevel];
 
@@ -77,11 +96,11 @@ export const ForgeModal: React.FC<ForgeModalProps> = (p) => {
 
   return (
     <div className="na-modal-backdrop" onClick={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div className="na-modal na-forge" role="dialog" aria-modal="true" aria-label="The Tokenizer Forge" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); p.onClose(); } }}>
+      <div className="na-modal na-forge" role="dialog" aria-modal="true" aria-label="The Tokenizer Forge">
         <main className="na-lab-body">
           <header>
             <h3>The Tokenizer Forge</h3>
-            <button className="na-button na-button--ghost na-button--sm" onClick={p.onClose}>Close</button>
+            <button ref={closeButton} className="na-button na-button--ghost na-button--sm" onClick={p.onClose}>Close</button>
           </header>
           <p>
             A model reads pieces, not letters. The Forge melts your pages and joins the pairs of characters that appear together most often into new pieces,
@@ -104,7 +123,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = (p) => {
           </div>
           <div className="na-lab-row">
             <button className="na-button na-button--primary na-button--md" disabled={busy || chars < MIN_FORGE_CHARS} onClick={forge}>{busy ? 'Melting…' : `Forge from your ${p.pages.length} pages`}</button>
-            <span>{chars < MIN_FORGE_CHARS ? `Collect more pages first: ${chars.toLocaleString('en-US')} of ${MIN_FORGE_CHARS.toLocaleString('en-US')} characters.` : `${chars.toLocaleString('en-US')} characters to melt.`}</span>
+            <span>{chars < MIN_FORGE_CHARS ? `Collect more pages first: ${chars.toLocaleString('en-US')} of ${MIN_FORGE_CHARS.toLocaleString('en-US')} characters.` : chars > FORGE_CHARS ? `${chars.toLocaleString('en-US')} characters. The Forge melts ${FORGE_CHARS.toLocaleString('en-US')} of them, taken evenly from every page.` : `${chars.toLocaleString('en-US')} characters to melt.`}</span>
           </div>
           {problem && <p role="alert" className="na-duel-warn">{problem}</p>}
 
@@ -129,7 +148,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = (p) => {
               </table>
               <p className="na-lab-note">
                 Pack weight: running at {Math.round(p.packSpeed(shownBpe.vocabSize) * 100)}% of full speed (standard {Math.round(p.packSpeed(p.standard.vocabSize) * 100)}%).
-                Its longest pieces: {longestPieces(shownBpe, 8).map((t) => `“${shown(t)}”`).join(', ')}.
+                Its longest pieces: {longest.map((t) => `“${shown(t)}”`).join(', ')}.
               </p>
               <p className="na-lab-takeaway" role="status">
                 More pieces make every page shorter, so a model sees more text in the same context and each strike costs less stamina. But each piece needs its own row of

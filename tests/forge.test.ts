@@ -60,3 +60,12 @@ test('a saved tokenizer comes back, and a damaged one is ignored', () => {
   saveForgedTokenizer(null);
   assert.equal(loadForgedTokenizer(), null);
 });
+
+test('with more pages than the Forge melts, every page still shapes the merges', () => {
+  const words = ['zebrawhisker', 'quillfeather', 'mossbeacon'];
+  // A word that appears only in the last pages must still become a single piece.
+  const pages = [...Array.from({ length: 200 }, (_, i) => plays[i % plays.length]), ...Array.from({ length: 30 }, () => `${words.join(' ')} `.repeat(40))];
+  assert.ok(pages.reduce((n, p) => n + p.length, 0) > 250_000);
+  const bpe = forgeTokenizer(pages, 1024);
+  for (const w of words) assert.equal(bpe.encode(` ${w}`).length, 1, w);
+});

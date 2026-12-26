@@ -820,6 +820,16 @@ export class NeuroArenaGame {
       return;
     }
 
+    // Same order as the prompt on screen: a fight, a ghost, a person, a crystal, then places.
+    const npc = this.characters.nearestNpc(this.player.position);
+    if (npc) {
+      const line = this.npcLine.get(npc.archetype) ?? 0;
+      this.npcLine.set(npc.archetype, (line + 1) % npc.lines.length);
+      this.audio.playTerminalInteract();
+      this.hud.say(npc.descriptor.name, npc.lines[line]);
+      return;
+    }
+
     const hit = this.mines.strike(this.player.position);
     if (hit) {
       if (hit.tired) {
@@ -841,13 +851,7 @@ export class NeuroArenaGame {
       return;
     }
 
-    const npc = this.characters.nearestNpc(this.player.position);
-    if (npc) {
-      const line = this.npcLine.get(npc.archetype) ?? 0;
-      this.npcLine.set(npc.archetype, (line + 1) % npc.lines.length);
-      this.audio.playTerminalInteract();
-      this.hud.say(npc.descriptor.name, npc.lines[line]);
-    } else if (this.world.loomStructure?.isPlayerNearby) {
+    if (this.world.loomStructure?.isPlayerNearby) {
       this.toggleLoom(true);
     } else if (this.world.oracleStone?.isPlayerNearby) {
       this.toggleOracle(true);
@@ -1645,6 +1649,7 @@ export class NeuroArenaGame {
 
   /** Measures the player's newest model on each mine's language. */
   private refreshHauntings(): void {
+    this.strikeCosts.clear(); // costs depend on hauntings, which are about to change
     const model = this.ownModels[0];
     if (!model || !this.shippedBpe || !this.shippedValTokens) {
       this.hauntings = [];
@@ -2139,10 +2144,12 @@ export class NeuroArenaGame {
     const partOfDay = hour < 5 || hour >= 20 ? 'Night' : hour < 11 ? 'Morning' : hour < 16 ? 'Afternoon' : 'Evening';
 
     let prompt: { key: string; text: string } | null = null;
-    const crystal = this.arena.active ? this.arena.prompt(this.player.position) : this.ghostHere() ? 'Face the hallucination ghost' : this.mines.prompt(this.player.position);
+    const fightPrompt = this.arena.active ? this.arena.prompt(this.player.position) : this.ghostHere() ? 'Face the hallucination ghost' : null;
+    const crystal = this.mines.prompt(this.player.position);
     if (!this.lastInteractionState.targetShard && !this.lastInteractionState.isSweeping && !this.isPanelOpen()) {
       const npc = this.characters.nearestNpc(this.player.position);
-      if (npc) prompt = { key: 'E', text: `Talk to ${npc.descriptor.name}` };
+      if (this.arena.active || fightPrompt) prompt = fightPrompt ? { key: 'E', text: fightPrompt } : null;
+      else if (npc) prompt = { key: 'E', text: `Talk to ${npc.descriptor.name}` };
       else if (crystal) prompt = { key: 'E', text: crystal };
       else if (this.world.loomStructure?.isPlayerNearby) prompt = { key: 'E', text: 'Use the Loom' };
       else if (this.world.oracleStone?.isPlayerNearby) prompt = { key: 'E', text: 'Speak with the Oracle' };

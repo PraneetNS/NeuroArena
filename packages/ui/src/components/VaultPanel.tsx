@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { VaultState, WORLD_CORPUS_VERSION } from '@na/game-core';
+import { MINES, VaultState, WORLD_CORPUS_VERSION } from '@na/game-core';
 import { Badge } from './Badge.js';
 import { Button } from './Button.js';
 import { Panel } from './Panel.js';
@@ -26,9 +26,7 @@ const REGION_COLORS: Record<string, string> = {
   billboard_flats: '#f43f5e',
   foreign_shore: '#06b6d4',
   the_fen: '#6bbf7a',
-  shakespeare_forest: '#7fd08a',
-  python_swamp: '#4fc3f7',
-  wiki_ruins: '#f0b45a',
+  ...Object.fromEntries(MINES.map((m) => [m.regionId, m.hex])),
   unknown: '#64748b'
 };
 
