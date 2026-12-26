@@ -146,6 +146,30 @@ export const KEYMAP: Record<string, KeyBinding> = {
     description: 'Open the Lab: how a language model is built',
     category: 'interface'
   },
+  refinery: {
+    action: 'refinery',
+    code: 'KeyC',
+    keyLabel: 'C',
+    gamepadGlyph: '(L-Stick Click)',
+    description: 'Open the Refinery: filters for your raw text',
+    category: 'interface'
+  },
+  chat: {
+    action: 'chat',
+    code: 'KeyU',
+    keyLabel: 'U',
+    gamepadGlyph: '(D-Pad Up)',
+    description: 'Talk to Bit',
+    category: 'interface'
+  },
+  rankings: {
+    action: 'rankings',
+    code: 'KeyI',
+    keyLabel: 'I',
+    gamepadGlyph: '(View)',
+    description: 'Open the online rankings, where the game has them',
+    category: 'interface'
+  },
   xray: {
     action: 'xray',
     code: 'KeyX',
@@ -204,6 +228,7 @@ export function formatLumenDialogue(template: string, isGamepad = false): string
     .replace(/\{KEY_CODEX\}/g, getKeyGlyph('codex', isGamepad))
     .replace(/\{KEY_ORACLE\}/g, getKeyGlyph('oracle', isGamepad))
     .replace(/\{KEY_LAB\}/g, getKeyGlyph('lab', isGamepad))
+    .replace(/\{KEY_REFINERY\}/g, getKeyGlyph('refinery', isGamepad))
     .replace(/\{KEY_XRAY\}/g, getKeyGlyph('xray', isGamepad))
     .replace(/\{KEY_ART_STYLE\}/g, getKeyGlyph('art_style', isGamepad))
     .replace(/\{KEY_LOOM\}/g, getKeyGlyph('loom', isGamepad))

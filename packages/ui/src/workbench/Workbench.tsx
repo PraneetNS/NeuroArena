@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import {
   GraphNode as GraphNodeType,
   GraphEdge,
@@ -30,7 +32,9 @@ import { AutopsyModal } from './components/AutopsyModal.js';
 import { RunManagerModal } from './components/RunManagerModal.js';
 import { Button } from '../components/Button.js';
 import { Badge } from '../components/Badge.js';
-import { PlayIcon, PauseIcon, StopIcon } from '../icons/index.js';
+import { ModelIcon, PlayIcon, PauseIcon, StopIcon } from '../icons/index.js';
+import { MotionRoot, spring } from '../motion/index.js';
+import { isLossFalling, pulseRate, weightBreakdown } from '../pipeline/pulse.js';
 import { Finding, SuggestedFix, toTinyGPT } from '@na/ml-core';
 import { VaultManager } from '@na/game-core';
 
@@ -47,6 +51,12 @@ export interface WorkbenchProps {
   /** Which kind of node the player just opened. */
   onInspectNode?: (kind: string) => void;
 }
+
+// React Flow is only needed once somebody looks inside the model, so it is its own download.
+const loadNeuralPipeline = () => import('../pipeline/NeuralPipeline.js');
+const NeuralPipeline = React.lazy(() => loadNeuralPipeline().catch(() => ({
+  default: (() => <p className="na-neural-wait" role="status">This view could not be loaded. Training still works.</p>) as unknown as Awaited<ReturnType<typeof loadNeuralPipeline>>['default']
+})));
 
 // Educational Graph Validator
 export function validateGraphForTeaching(graph: GraphState): GraphValidationError[] {
@@ -101,7 +111,21 @@ export function validateGraphForTeaching(graph: GraphState): GraphValidationErro
     }
   }
 
-  // 4. Learning rate of 0
+  // 4. Every head gets an equal share of the width. Presets are always right.
+  if (modelNode) {
+    const { preset, dModel, nHeads } = modelNode.data as ModelNodeData;
+    if (preset === 'Custom' && dModel % nHeads !== 0) {
+      errors.push({
+        type: 'head_split',
+        nodeId: modelNode.id,
+        title: 'The heads do not fit',
+        message: `A width of ${dModel} cannot be shared equally between ${nHeads} heads.`,
+        suggestedFix: 'Change the width or the number of heads'
+      });
+    }
+  }
+
+  // 5. Learning rate of 0
   if (trainerNode) {
     const trainerData = trainerNode.data as TrainerNodeData;
     if (trainerData.learningRate !== undefined && trainerData.learningRate <= 0) {
@@ -115,7 +139,7 @@ export function validateGraphForTeaching(graph: GraphState): GraphValidationErro
     }
   }
 
-  // 5. Stale upstream node warning
+  // 6. Stale upstream node warning
   for (const n of graph.nodes) {
     if (n.state === 'stale') {
       errors.push({
@@ -492,6 +516,11 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [activeInspectorNodeId, setActiveInspectorNodeId] = useState<string | null>(null);
 
+  /** The look inside the model. null: open it while the model or trainer is being tuned. */
+  const [isInsidePinned, setIsInsidePinned] = useState<boolean | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { void loadNeuralPipeline().catch(() => {}); }, []);
+
   // Modals & Panels
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [codexModalNode, setCodexModalNode] = useState<GraphNodeType | null>(null);
@@ -783,7 +812,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
   };
 
   // Node Selection
-  const handleSelectNode = (e: React.MouseEvent, id: string) => {
+  const handleSelectNode = (e: React.MouseEvent | React.KeyboardEvent, id: string) => {
     if (e.shiftKey || e.ctrlKey || e.metaKey) {
       setSelectedNodeIds((prev) =>
         prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
@@ -969,9 +998,13 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
+      if (!rootRef.current?.getClientRects().length) return; // the Workbench is closed: the keys belong to the world
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
         return;
       }
+
+      // On a button or link, Space does what it does everywhere else.
+      if (e.key === ' ' && target.closest('button, summary, a, select')) return;
 
       if (e.key === ' ' || e.key === '/') {
         e.preventDefault();
@@ -1005,24 +1038,11 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
         handleDeleteSelected();
         return;
       }
-
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        if (graph.nodes.length === 0) return;
-        const currentIdx = graph.nodes.findIndex((n) => selectedNodeIds.includes(n.id));
-        const nextIdx = e.shiftKey
-          ? (currentIdx - 1 + graph.nodes.length) % graph.nodes.length
-          : (currentIdx + 1) % graph.nodes.length;
-        const nextNode = graph.nodes[nextIdx];
-        setSelectedNodeIds([nextNode.id]);
-        setActiveInspectorNodeId(nextNode.id);
-        return;
-      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [graph.nodes, selectedNodeIds, handleUndo, handleRedo, handleDuplicateSelected, handleDeleteSelected]);
+  }, [handleUndo, handleRedo, handleDuplicateSelected, handleDeleteSelected]);
 
   // Subscribe to Runtime Events
   useEffect(() => {
@@ -1132,14 +1152,14 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
   }, []);
 
   // Execution controls
-  /** `sprint` trains the small Pebble transformer for a run of about twenty seconds on a graphics card. */
-  const handleStartRun = async (steps?: number, sprint = false) => {
+  /** `sprint` names a small transformer to train instead of the one in the Model box. */
+  const handleStartRun = async (steps?: number, sprint?: 'Spark' | 'Pebble') => {
     const runGraph: GraphState = steps || sprint
       ? {
           ...graph,
           nodes: graph.nodes.map((n) => {
             if (n.kind === 'trainer' && steps) return { ...n, data: { ...n.data, maxSteps: steps } as TrainerNodeData };
-            if (n.kind === 'model' && sprint) return { ...n, data: { ...n.data, preset: 'Pebble' } as ModelNodeData };
+            if (n.kind === 'model' && sprint) return { ...n, data: { ...n.data, preset: sprint } as ModelNodeData };
             return n;
           })
         }
@@ -1147,9 +1167,10 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
     if (steps || sprint) setGraph(runGraph);
     // 1. Run teaching validation rules
     const errors = validateGraphForTeaching(runGraph);
-    setValidationErrors(errors);
-
+    // A box that changed since the last run is no problem: this run brings it up to date.
     const fatalErrors = errors.filter((e) => e.type !== 'stale_upstream');
+    setValidationErrors(fatalErrors);
+
     if (fatalErrors.length > 0) {
       showToast(`Cannot start: ${fatalErrors[0].title}`, 'error');
       return;
@@ -1293,13 +1314,27 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
   // Active inspector node lookup
   const inspectorNode = graph.nodes.find((n) => n.id === activeInspectorNodeId) || null;
 
+  // The look inside the model: its real shape, and the pace of the light in both graphs.
+  const modelData = graph.nodes.find((n) => n.kind === 'model')?.data as ModelNodeData | undefined;
+  const trainerData = graph.nodes.find((n) => n.kind === 'trainer')?.data as TrainerNodeData | undefined;
+  // The runtime builds the model for the tokenizer's vocabulary, whatever the Model box last said.
+  const vocabSize = (graph.nodes.find((n) => n.kind === 'tokenizer')?.data as TokenizerNodeData | undefined)?.vocabSize || modelData?.vocabSize || 1024;
+  const { dModel = 0, nLayers = 0, nHeads = 1, dFF = 0, contextLen = 0 } = modelData ?? {};
+  const shape = useMemo(() => ({ vocabSize, dModel, nLayers, nHeads, dFF: dFF || 4 * dModel, contextLen }), [vocabSize, dModel, nLayers, nHeads, dFF, contextLen]);
+  const isTraining = isRunning && !isPaused;
+  const batchSize = trainerData?.batchSize ?? 16;
+  const rate = pulseRate(trainerData?.learningRate ?? 0, isTraining ? telemetryHistory.at(-1)?.tokensPerSec ?? 0 : 0);
+  const lossFalling = useMemo(() => isTraining && isLossFalling(telemetryHistory.slice(-60).map((h) => h.trainLoss)), [isTraining, telemetryHistory]);
+  const isInsideOpen = modelData !== undefined && (isInsidePinned ?? (isRunning || inspectorNode?.kind === 'model' || inspectorNode?.kind === 'trainer'));
+
   return (
-    <div className="na-workbench" role="region" aria-label="NeuroArena Machine Learning Workbench">
+    <MotionRoot>
+    <div ref={rootRef} className={`na-workbench ${isInsideOpen ? 'has-neural' : ''}`} role="region" aria-label="NeuroArena Machine Learning Workbench">
       {/* Top Header & Toolbar */}
       <header className="na-workbench-header">
         <div className="na-workbench-brand">
           <span className="na-workbench-title">Workbench</span>
-          <Badge variant={isRunning ? 'accent' : 'neutral'}>
+          <Badge variant={isRunning ? 'accent' : 'neutral'} dot>
             {isRunning ? (isPaused ? 'Paused' : 'Training') : 'Ready'}
           </Badge>
         </div>
@@ -1328,10 +1363,18 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => handleStartRun((runtimeRef.current as RealRuntime).getTrainingBudget().backend === 'webgpu' ? SPRINT_STEPS.webgpu : SPRINT_STEPS.cpu, true)}
+                onClick={() => handleStartRun((runtimeRef.current as RealRuntime).getTrainingBudget().backend === 'webgpu' ? SPRINT_STEPS.webgpu : SPRINT_STEPS.cpu, 'Pebble')}
                 title="A 137,000-weight, 3-layer transformer: about twenty seconds on a graphics card"
               >
                 Sprint (about 20 s)
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => handleStartRun((runtimeRef.current as RealRuntime).getTrainingBudget().backend === 'webgpu' ? SPRINT_STEPS.webgpu : SPRINT_STEPS.cpu, 'Spark')}
+                title="The smallest transformer: 60,000 weights in 2 layers. Quick on any computer, and quick to show what bad data does."
+              >
+                Spark (60k weights)
               </Button>
             </div>
           ) : (
@@ -1500,12 +1543,17 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
       )}
 
       {/* Main Graph Canvas Area with Integrated Inspector */}
-      <div style={{ flex: 1, display: 'flex', position: 'relative', overflow: 'hidden' }}>
+      <div className="na-workbench-main">
+        <div className="na-workbench-graphs">
         <CanvasGrid
           nodes={graph.nodes}
           edges={graph.edges}
           selectedNodeIds={selectedNodeIds}
-          isRunning={isRunning && !isPaused}
+          isRunning={isTraining}
+          pulseRate={rate}
+          dModel={dModel}
+          batchSize={batchSize}
+          isLossFalling={lossFalling}
           onSelectNode={handleSelectNode}
           onMoveNode={handleMoveNode}
           onConnectPorts={handleConnectPorts}
@@ -1513,6 +1561,29 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
           onOpenObservatory={() => (onOpenObservatory ? onOpenObservatory() : setIsObservatoryOpen(true))}
           onClearSelection={handleClearSelection}
         />
+
+        {/* A look inside the model */}
+        {modelData && (isInsideOpen ? (
+          <m.section key="open" className="na-neural" aria-label="Inside your model" initial={{ y: 36, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring.panel}>
+            <button type="button" className="na-neural-bar" aria-expanded="true" onClick={() => setIsInsidePinned(false)}>
+              <ModelIcon size={16} />
+              <strong>Inside your model</strong>
+              <span><b>{weightBreakdown(shape).total.toLocaleString('en-US')}</b> weights to learn</span>
+              <em>Hide</em>
+            </button>
+            <React.Suspense fallback={<p className="na-neural-wait" role="status">Drawing your model…</p>}>
+              <NeuralPipeline shape={shape} batchSize={batchSize} rate={rate} isTraining={isTraining} isLossFalling={lossFalling} />
+            </React.Suspense>
+          </m.section>
+        ) : (
+          <button type="button" className="na-neural-bar na-neural-bar--shut" aria-expanded="false" onClick={() => setIsInsidePinned(true)}>
+            <ModelIcon size={16} />
+            <strong>Inside your model</strong>
+            <span>{nLayers} layer{nLayers === 1 ? '' : 's'}, <b>{weightBreakdown(shape).total.toLocaleString('en-US')}</b> weights</span>
+            <em>Look inside</em>
+          </button>
+        ))}
+        </div>
 
         {/* Side Inspector Panel */}
         <InspectorPanel
@@ -1618,7 +1689,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
               maxWidth: '560px',
               width: '100%',
               backgroundColor: '#1E1412',
-              border: '1px solid #D9564A',
+              border: '1px solid #FB6A6A',
               borderRadius: '12px',
               padding: '24px',
               boxShadow: '0 12px 32px rgba(0, 0, 0, 0.6)',
@@ -1629,10 +1700,10 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
               <span style={{ fontSize: '28px' }}>🚫</span>
               <div>
-                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#D9564A' }}>
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#FB6A6A' }}>
                   {assetError.title}
                 </h3>
-                <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#9AA3AE' }}>
+                <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#93A1B0' }}>
                   Integrity check failed: Neural training blocked to prevent corruption.
                 </p>
               </div>
@@ -1640,12 +1711,12 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
             <div
               style={{
                 backgroundColor: 'rgba(0, 0, 0, 0.3)',
-                border: '1px solid rgba(217, 86, 74, 0.3)',
+                border: '1px solid rgba(251, 106, 106, 0.3)',
                 borderRadius: '6px',
                 padding: '12px',
                 fontSize: '12px',
                 fontFamily: 'var(--na-font-mono)',
-                color: '#E8E4DA',
+                color: '#E6EDF3',
                 marginBottom: '20px',
                 wordBreak: 'break-word',
                 lineHeight: 1.5
@@ -1659,7 +1730,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
                 style={{
                   padding: '8px 16px',
                   borderRadius: '6px',
-                  backgroundColor: '#D9564A',
+                  backgroundColor: '#FB6A6A',
                   color: '#FFFFFF',
                   border: 'none',
                   fontWeight: 600,
@@ -1674,35 +1745,22 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
       )}
 
       {/* Feedback Toast Notification */}
-      {toastMessage && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '220px',
-            right: '24px',
-            backgroundColor:
-              toastMessage.type === 'error'
-                ? 'var(--na-danger)'
-                : toastMessage.type === 'success'
-                ? 'var(--na-success)'
-                : 'var(--na-raised)',
-            color: '#FFFFFF',
-            padding: '10px 18px',
-            borderRadius: 'var(--na-radius-md)',
-            boxShadow: 'var(--na-elevation-4)',
-            fontSize: '13px',
-            fontFamily: 'var(--na-font-ui)',
-            fontWeight: 500,
-            zIndex: 150,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            animation: 'na-fade-in 0.15s ease-out'
-          }}
-        >
-          {toastMessage.text}
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMessage && (
+          <m.div
+            key={toastMessage.text}
+            role="status"
+            className="na-workbench-toast"
+            data-type={toastMessage.type}
+            initial={{ x: '-50%', y: -16, opacity: 0 }}
+            animate={{ x: '-50%', y: 0, opacity: 1 }}
+            exit={{ x: '-50%', opacity: 0, transition: { duration: 0.12 } }}
+          >
+            {toastMessage.text}
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
+    </MotionRoot>
   );
 };

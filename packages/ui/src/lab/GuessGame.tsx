@@ -56,11 +56,14 @@ export interface GuessGameProps {
   /** Play a friend's eight lines instead of new ones. */
   duel?: Duel;
   onFinished?: () => void;
+  /** The rival plays at the same time: `duel.hits` holds only what they answered so far. */
+  live?: boolean;
+  onPicked?: (right: boolean) => void;
   /** Shown once all eight rounds are played, before the share box. */
   ending?: (you: number, opponent: number) => React.ReactNode;
 }
 
-export const GuessGame: React.FC<GuessGameProps> = ({ kit, duel, onFinished, ending }) => {
+export const GuessGame: React.FC<GuessGameProps> = ({ kit, duel, live, onPicked, onFinished, ending }) => {
   const rng = useRef(new Xoshiro128StarStar(Date.now() >>> 0));
   const deal = (index: number): GuessRound | null =>
     duel ? openDuelRound(kit.model, kit.bpe, kit.unseen, duel.rounds[index]) : makeGuessRound(kit.model, kit.bpe, kit.unseen, rng.current);
@@ -81,12 +84,13 @@ export const GuessGame: React.FC<GuessGameProps> = ({ kit, duel, onFinished, end
   const picked = answered ? picks[picks.length - 1] : null;
   const hits = picks.map((p, i) => p === rounds[i].answer);
   const rival = duel ? duel.name : kit.modelName;
-  const rivalHits = picks.map((_, i) => (duel ? duel.hits[i] : rounds[i].modelPick === rounds[i].answer));
+  const rivalHits = duel && live ? duel.hits : picks.map((_, i) => (duel ? duel.hits[i] : rounds[i].modelPick === rounds[i].answer));
   const best = Math.max(...round.options.map((o) => o.p), 1e-9);
 
   const pick = (id: number): void => {
     if (answered) return;
     setPicks([...picks, id]);
+    onPicked?.(id === round.answer);
     if (picks.length + 1 === DUEL_ROUNDS) onFinished?.();
   };
   const next = (): void => {
@@ -118,10 +122,10 @@ export const GuessGame: React.FC<GuessGameProps> = ({ kit, duel, onFinished, end
           </button>
         ))}
       </div>
-      {duel && answered && !over && <p className="na-lab-note">{rival} got this one {rivalHits.at(-1) ? 'right' : 'wrong'}.</p>}
+      {duel && !live && answered && !over && <p className="na-lab-note">{rival} got this one {rivalHits.at(-1) ? 'right' : 'wrong'}.</p>}
       {answered && !(over && duel) && <button className="na-button na-button--primary na-button--md" onClick={next}>{over ? 'Play again' : 'Next line'}</button>}
       {over && ending?.(scoreOf(hits), scoreOf(rivalHits))}
-      {over && <ShareDuel rounds={rounds} hits={hits} unseen={kit.unseen} reply={duel?.name} />}
+      {over && !live && <ShareDuel rounds={rounds} hits={hits} unseen={kit.unseen} reply={duel?.name} />}
     </>
   );
 };

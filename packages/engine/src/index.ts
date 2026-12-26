@@ -11,12 +11,14 @@ export * from './terrain/terrainChunk.js';
 export * from './terrain/terrainManager.js';
 export * from './terrain/terrainMaterial.js';
 export * from './camera/freeFlyCamera.js';
+export * from './camera/screenShake.js';
 
 // Environment Systems
 export * from './art/artStyles.js';
 export * from './entities/mineSite.js';
 export * from './entities/reactorArena.js';
 export * from './entities/sentenceGate.js';
+export * from './entities/tokenBurst.js';
 export * from './environment/timeOfDay.js';
 export * from './environment/skySystem.js';
 export * from './environment/fogSystem.js';

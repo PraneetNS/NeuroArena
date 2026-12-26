@@ -94,7 +94,7 @@ export class MentorsNotes {
     ctx.fillRect(0, 0, w, h);
 
     ctx.fillStyle = '#E8A33D';
-    ctx.font = 'bold 26px "Fraunces", serif';
+    ctx.font = 'bold 26px "Chakra Petch", serif';
     ctx.fillText("MENTOR'S DIAGNOSTIC BOARD", 50, 60);
 
     ctx.fillStyle = '#78716c';

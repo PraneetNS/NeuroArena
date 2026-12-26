@@ -24,3 +24,8 @@ export * from './tutorial/index.js';
 // The Data Mines, the BPE Anvil and the Attention Reactor
 export * from './mines/mines.js';
 export * from './mines/reactorPuzzles.js';
+export * from './mines/faults.js';
+export * from './refinery.js';
+
+// What this player tends to do next
+export * from './playstyle/policy.js';

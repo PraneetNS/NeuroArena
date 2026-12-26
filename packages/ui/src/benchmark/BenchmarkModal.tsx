@@ -360,7 +360,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                   fontFamily: 'var(--na-font-mono, monospace)'
                 }}
               >
-                <span style={{ color: '#E8A33D', fontWeight: 600 }}>{statusMessage}</span>
+                <span style={{ color: '#22D3EE', fontWeight: 600 }}>{statusMessage}</span>
                 <span style={{ color: '#F8FAFC' }}>{Math.round(progress * 100)}%</span>
               </div>
               <div
@@ -376,7 +376,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                   style={{
                     width: `${Math.round(progress * 100)}%`,
                     height: '100%',
-                    backgroundColor: '#E8A33D',
+                    backgroundColor: '#22D3EE',
                     transition: 'width 0.2s ease'
                   }}
                 />
@@ -401,7 +401,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                         borderRadius: '4px',
                         border: 'none',
                         cursor: 'pointer',
-                        backgroundColor: activeTabTier === tier ? '#E8A33D' : '#1E293B',
+                        backgroundColor: activeTabTier === tier ? '#22D3EE' : '#1E293B',
                         color: activeTabTier === tier ? '#0E1217' : '#94A3B8'
                       }}
                     >
@@ -417,8 +417,8 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                   padding: '0.75rem 1rem',
                   borderRadius: '6px',
                   border: '1px solid',
-                  borderColor: activeReport.isValid ? 'rgba(79, 179, 169, 0.4)' : 'rgba(239, 68, 68, 0.4)',
-                  backgroundColor: activeReport.isValid ? 'rgba(79, 179, 169, 0.08)' : 'rgba(239, 68, 68, 0.08)',
+                  borderColor: activeReport.isValid ? 'rgba(167, 139, 250, 0.4)' : 'rgba(239, 68, 68, 0.4)',
+                  backgroundColor: activeReport.isValid ? 'rgba(167, 139, 250, 0.08)' : 'rgba(239, 68, 68, 0.08)',
                   display: 'flex',
                   alignItems: 'flex-start',
                   justifyContent: 'space-between',
@@ -430,7 +430,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                     style={{
                       fontSize: '0.8rem',
                       fontWeight: 700,
-                      color: activeReport.isValid ? '#4FB3A9' : '#EF4444',
+                      color: activeReport.isValid ? '#A78BFA' : '#EF4444',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '0.4rem'
@@ -454,7 +454,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                 </div>
 
                 <div style={{ textAlign: 'right', fontFamily: 'var(--na-font-mono, monospace)', fontSize: '0.7rem', color: '#94A3B8' }}>
-                  <div>VSYNC LOCKED: <strong style={{ color: activeReport.vsyncLocked ? '#4FB3A9' : '#F59E0B' }}>{activeReport.vsyncLocked ? 'YES' : 'NO'}</strong></div>
+                  <div>VSYNC LOCKED: <strong style={{ color: activeReport.vsyncLocked ? '#A78BFA' : '#F59E0B' }}>{activeReport.vsyncLocked ? 'YES' : 'NO'}</strong></div>
                   <div>DPR: {activeReport.devicePixelRatio}x ({activeReport.canvasWidth}x{activeReport.canvasHeight})</div>
                 </div>
               </div>
@@ -469,7 +469,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
               >
                 <div style={{ backgroundColor: '#131821', padding: '0.75rem', borderRadius: '6px', border: '1px solid #232B36' }}>
                   <div style={{ fontSize: '0.65rem', color: '#94A3B8', textTransform: 'uppercase' }}>Average FPS</div>
-                  <div style={{ fontSize: '1.4rem', fontWeight: 700, color: activeReport.isValid ? '#4FB3A9' : '#64748B' }}>
+                  <div style={{ fontSize: '1.4rem', fontWeight: 700, color: activeReport.isValid ? '#A78BFA' : '#64748B' }}>
                     {activeReport.isValid ? `${activeReport.avgFps} FPS` : 'N/A (Headless)'}
                   </div>
                   <div style={{ fontSize: '0.65rem', color: '#64748B' }}>1% Low: {activeReport.isValid ? `${activeReport.onePercentLowFps} FPS` : '--'}</div>
@@ -487,7 +487,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
 
                 <div style={{ backgroundColor: '#131821', padding: '0.75rem', borderRadius: '6px', border: '1px solid #232B36' }}>
                   <div style={{ fontSize: '0.65rem', color: '#94A3B8', textTransform: 'uppercase' }}>Peak Draw Calls</div>
-                  <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#E8A33D' }}>
+                  <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#22D3EE' }}>
                     {activeReport.drawCallsPeak}
                   </div>
                   <div style={{ fontSize: '0.65rem', color: '#64748B' }}>
@@ -497,7 +497,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
 
                 <div style={{ backgroundColor: '#131821', padding: '0.75rem', borderRadius: '6px', border: '1px solid #232B36' }}>
                   <div style={{ fontSize: '0.65rem', color: '#94A3B8', textTransform: 'uppercase' }}>Peak Triangles</div>
-                  <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#E8A33D' }}>
+                  <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#22D3EE' }}>
                     {Math.round(activeReport.trianglesPeak / 1000)}k
                   </div>
                   <div style={{ fontSize: '0.65rem', color: '#64748B' }}>
@@ -530,9 +530,9 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                 }}
               >
                 <div>GPU DEVICE: <span style={{ color: '#F8FAFC' }}>{activeReport.adapterInfo.vendor} {activeReport.adapterInfo.device} ({activeReport.adapterInfo.backend})</span></div>
-                <div>POWER PREFERENCE: <span style={{ color: '#E8A33D' }}>{activeReport.powerPreference}</span></div>
+                <div>POWER PREFERENCE: <span style={{ color: '#22D3EE' }}>{activeReport.powerPreference}</span></div>
                 <div>USER AGENT: <span style={{ color: '#CBD5E1' }}>{activeReport.userAgent.slice(0, 48)}...</span></div>
-                <div>HEADLESS UA: <span style={{ color: activeReport.isHeadless ? '#EF4444' : '#4FB3A9' }}>{String(activeReport.isHeadless)}</span> | WEBDRIVER: <span style={{ color: activeReport.webdriver ? '#EF4444' : '#4FB3A9' }}>{String(activeReport.webdriver)}</span></div>
+                <div>HEADLESS UA: <span style={{ color: activeReport.isHeadless ? '#EF4444' : '#A78BFA' }}>{String(activeReport.isHeadless)}</span> | WEBDRIVER: <span style={{ color: activeReport.webdriver ? '#EF4444' : '#A78BFA' }}>{String(activeReport.webdriver)}</span></div>
               </div>
 
               {/* Five Photo Spots Metrics Table */}
@@ -551,7 +551,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                     fontSize: '0.75rem',
                     fontWeight: 700,
                     letterSpacing: '0.04em',
-                    color: '#E8A33D',
+                    color: '#22D3EE',
                     textTransform: 'uppercase'
                   }}
                 >
@@ -574,9 +574,9 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                       <tr key={spot.spotId} style={{ borderBottom: '1px solid #1A222F', color: '#CBD5E1' }}>
                         <td style={{ padding: '0.5rem 1rem', fontWeight: 600, color: '#F8FAFC' }}>{spot.spotName}</td>
                         <td style={{ padding: '0.5rem 0.5rem', fontFamily: 'monospace' }}>{spot.timeHours.toFixed(2)}h</td>
-                        <td style={{ padding: '0.5rem 0.5rem', fontFamily: 'monospace', color: '#E8A33D' }}>{spot.drawCalls}</td>
+                        <td style={{ padding: '0.5rem 0.5rem', fontFamily: 'monospace', color: '#22D3EE' }}>{spot.drawCalls}</td>
                         <td style={{ padding: '0.5rem 0.5rem', fontFamily: 'monospace' }}>{Math.round(spot.triangles / 1000)}k</td>
-                        <td style={{ padding: '0.5rem 0.5rem', fontFamily: 'monospace', color: activeReport.isValid ? '#4FB3A9' : '#64748B' }}>
+                        <td style={{ padding: '0.5rem 0.5rem', fontFamily: 'monospace', color: activeReport.isValid ? '#A78BFA' : '#64748B' }}>
                           {activeReport.isValid ? `${spot.avgFps} FPS` : 'N/A (Headless)'}
                         </td>
                         <td style={{ padding: '0.5rem 0.5rem', fontFamily: 'monospace' }}>
@@ -607,7 +607,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                     fontSize: '0.75rem',
                     fontWeight: 700,
                     letterSpacing: '0.04em',
-                    color: '#4FB3A9',
+                    color: '#A78BFA',
                     textTransform: 'uppercase'
                   }}
                 >
@@ -632,7 +632,7 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                         <td style={{ padding: '0.5rem 0.5rem', fontFamily: 'monospace', color: feat.deltaMs > 1.0 ? '#F59E0B' : '#CBD5E1', fontWeight: 600 }}>
                           +{feat.deltaMs.toFixed(2)} ms
                         </td>
-                        <td style={{ padding: '0.5rem 1rem', fontFamily: 'monospace', color: feat.shareOfFramePercent > 8.0 ? '#E8A33D' : '#4FB3A9' }}>
+                        <td style={{ padding: '0.5rem 1rem', fontFamily: 'monospace', color: feat.shareOfFramePercent > 8.0 ? '#22D3EE' : '#A78BFA' }}>
                           {feat.shareOfFramePercent.toFixed(1)}%
                         </td>
                       </tr>
@@ -652,14 +652,14 @@ export const BenchmarkModal: React.FC<BenchmarkModalProps> = ({
                   lineHeight: 1.5
                 }}
               >
-                <div style={{ fontWeight: 700, color: '#E8A33D', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
+                <div style={{ fontWeight: 700, color: '#22D3EE', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
                   B1 Baseline Evolution & Growth Analysis
                 </div>
                 <div style={{ color: '#94A3B8' }}>
                   NeuroArena B1 Baseline: <strong style={{ color: '#F8FAFC' }}>75,000 triangles</strong> across <strong style={{ color: '#F8FAFC' }}>56 draw calls</strong>.
                 </div>
                 <div style={{ color: '#94A3B8', marginTop: '0.2rem' }}>
-                  Current Measured Peak ({activeReport.tier.toUpperCase()} Tier): <strong style={{ color: '#4FB3A9' }}>{activeReport.b1Comparison.measuredPeakTriangles.toLocaleString()} triangles ({activeReport.b1Comparison.triangleGrowthRatio}x growth)</strong> across <strong style={{ color: '#4FB3A9' }}>{activeReport.b1Comparison.measuredPeakDrawCalls} draw calls ({activeReport.b1Comparison.drawCallGrowthRatio}x growth)</strong>.
+                  Current Measured Peak ({activeReport.tier.toUpperCase()} Tier): <strong style={{ color: '#A78BFA' }}>{activeReport.b1Comparison.measuredPeakTriangles.toLocaleString()} triangles ({activeReport.b1Comparison.triangleGrowthRatio}x growth)</strong> across <strong style={{ color: '#A78BFA' }}>{activeReport.b1Comparison.measuredPeakDrawCalls} draw calls ({activeReport.b1Comparison.drawCallGrowthRatio}x growth)</strong>.
                 </div>
                 <div style={{ color: '#CBD5E1', marginTop: '0.35rem' }}>
                   Features adding the greatest frame cost: <strong style={{ color: '#F59E0B' }}>{activeReport.b1Comparison.highestCostFeatures.join(', ')}</strong>.

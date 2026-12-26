@@ -162,7 +162,7 @@ export class CampScroll {
     ctx.strokeRect(24, 24, w - 48, h - 48);
 
     ctx.fillStyle = '#78350f';
-    ctx.font = 'bold 24px "Fraunces", serif';
+    ctx.font = 'bold 24px "Chakra Petch", serif';
     ctx.fillText('THE GENERATIVE CHRONICLE', 44, 65);
 
     ctx.fillStyle = '#92400e';

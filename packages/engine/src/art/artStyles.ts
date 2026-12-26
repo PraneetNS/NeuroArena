@@ -1,13 +1,13 @@
 /**
- * Art styles: six ways to draw the same world. Each is one full-screen pass over the rendered
+ * Art styles: seven ways to draw the same world. Each is one full-screen pass over the rendered
  * scene (TSL, so WebGPU and WebGL2 share it), cheap enough for every quality tier.
  *
  * Outlines come from the depth buffer. Depth is linear in 1/z, and 1/z is linear across a flat
  * surface on screen, so its second difference is zero on planes and only jumps at real contours.
  */
-import { Fn, abs, clamp, dot, float, floor, fract, ivec2, length, luminance, max, min, mix, mod, mx_noise_float, renderOutput, screenCoordinate, screenSize, screenUV, sin, smoothstep, step, time, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, clamp, dot, float, floor, fract, ivec2, length, luminance, max, min, mix, mod, mx_noise_float, renderOutput, screenCoordinate, screenSize, screenUV, sin, smoothstep, step, textureSize, time, vec2, vec3, vec4 } from 'three/tsl';
 
-export type ArtStyleId = 'diorama' | 'storybook' | 'comic' | 'sketch' | 'pixel' | 'synapse';
+export type ArtStyleId = 'blueprint' | 'diorama' | 'storybook' | 'comic' | 'sketch' | 'pixel' | 'synapse';
 
 export interface ArtStyle {
   id: ArtStyleId;
@@ -18,6 +18,7 @@ export interface ArtStyle {
 }
 
 export const ART_STYLES: readonly ArtStyle[] = [
+  { id: 'blueprint', label: 'Neon Blueprint', hint: 'Glowing lines and flat shapes on dark slate' },
   { id: 'diorama', label: 'Diorama', hint: 'Soft light on painted models. The original look.' },
   { id: 'storybook', label: 'Watercolour', hint: 'Washes of paint on rough paper' },
   { id: 'comic', label: 'Comic', hint: 'Ink outlines, flat colour and print dots' },
@@ -35,14 +36,17 @@ export function getSavedArtStyle(): ArtStyleId {
     const asked = new URLSearchParams(window.location.search).get('style') ?? localStorage.getItem(ART_STYLE_KEY);
     if (isArtStyle(asked)) return asked;
   } catch { /* storage or location unavailable */ }
-  return 'diorama';
+  return 'blueprint';
 }
 
 // TSL nodes are proxies whose published types do not cover chaining; keep the looseness in this file.
 type Node = any;
 
-/** Returns the display-referred output colour, or null when the style leaves the scene as it is. */
-export function buildArtStyle(id: ArtStyleId, scene: Node, depth: Node, isWebGL: boolean): Node | null {
+/**
+ * Returns the display-referred output colour, or null when the style leaves the scene as it is.
+ * `bloomOf` turns a picture of only the glowing parts into their halo; leave it out on low tiers.
+ */
+export function buildArtStyle(id: ArtStyleId, scene: Node, depth: Node, isWebGL: boolean, bloomOf?: (light: Node) => Node): Node | null {
   if (id === 'diorama') return null;
 
   const texel: Node = vec2(1).div(screenSize);
@@ -53,9 +57,11 @@ export function buildArtStyle(id: ArtStyleId, scene: Node, depth: Node, isWebGL:
 
   // WebGPU cannot read depth through a filtering sampler, so fetch the exact texel. three's WebGL2
   // texel fetch returns four values where it expects one, but there plain sampling works.
+  // The texture is asked for its own size because bloom runs this at half resolution.
+  const depthSize: Node = isWebGL ? null : vec2((textureSize as Node)(depth, 0));
   const depthAt = (o: Node): Node => {
     if (isWebGL) return depth.uv(at(o)).x;
-    const p = clamp(at(o), 0, 0.9999).mul(screenSize);
+    const p = clamp(at(o), 0, 0.9999).mul(depthSize);
     return depth.uv(ivec2(p)).setSampler(false).x;
   };
 
@@ -70,6 +76,52 @@ export function buildArtStyle(id: ArtStyleId, scene: Node, depth: Node, isWebGL:
     return length(vec2(l(1, 0).sub(l(-1, 0)), l(0, 1).sub(l(0, -1))));
   };
   const saturate = (c: Node, amount: number): Node => clamp(mix(vec3(luminance(c)), c, float(amount)), 0, 1);
+
+  if (id === 'blueprint') {
+    const cyan = vec3(0.133, 0.827, 0.933);
+    const ground = vec3(0.051, 0.067, 0.09); // #0D1117
+    /** The colour without its brightness, so every region keeps its own hue on the slate. */
+    const hueOf = (c: Node, l: Node): Node => clamp(c.div(max(l, 0.04)), 0, 1.9);
+    /** 1 for saturated, lit things: the grid, crystals, beacons. Painted ground and leaves stay below. */
+    const vividOf = (c: Node, land: Node): Node => {
+      const top = max(c.r, max(c.g, c.b)).toVar();
+      // Blue counts for little, or moonlit ground and the night sky would glow. Only light beams shine in the sky.
+      const lit = mix(smoothstep(0.55, 0.75, max(c.r, c.g)), smoothstep(0.28, 0.55, max(c.r, c.g).add(c.b.mul(0.25))), land);
+      return smoothstep(0.66, 0.88, top.sub(min(c.r, min(c.g, c.b))).div(max(top, 0.05))).mul(lit);
+    };
+    const landAt = (d: Node): Node => step(d, 0.999999);
+    const metresAt = (d: Node): Node => float(0.2).div(max(float(1).sub(d), 1e-5));
+    const lightOf = (c: Node, l: Node, d: Node): Node => {
+      const line = smoothstep(0.07, 0.3, contour(unit)).mul(mix(1, 0.22, smoothstep(18, 200, metresAt(d)))).mul(landAt(d));
+      return mix(cyan, saturate(hueOf(c, l).mul(0.6), 1.6), 0.4).mul(line).mul(0.85);
+    };
+
+    const light = (Fn as Node)(() => {
+      const c = shown(vec2(0)).toVar();
+      const d = depthAt(vec2(0)).toVar();
+      return vec4(lightOf(c, luminance(c), d).mul(0.7).add(c.mul(vividOf(c, landAt(d)))), 1);
+    });
+    const halo = bloomOf?.(light());
+
+    return (Fn as Node)(() => {
+      const c = shown(vec2(0)).toVar();
+      const l = luminance(c).toVar();
+      const d = depthAt(vec2(0)).toVar();
+      const land = landAt(d);
+      const vivid = vividOf(c, land).toVar();
+
+      const bands = l.mul(6);
+      const tone = floor(bands).add(smoothstep(0.4, 0.6, fract(bands))).div(6).toVar();
+      const slate = mix(ground.mul(1.15), vec3(0.42, 0.53, 0.66), tone.mul(tone.mul(0.5).add(0.5))).mul(mix(vec3(1), hueOf(c, l), 0.7));
+      // Pages, signs and labels are the brightest things on land and must stay readable.
+      const solid = mix(slate, c, max(vivid, smoothstep(0.72, 0.92, l)));
+      const air = mix(ground.mul(0.8), vec3(0.12, 0.18, 0.28), clamp(tone.mul(1.6), 0, 1)).add(c.mul(vivid));
+      const col = mix(air, mix(solid, vec3(0.09, 0.135, 0.2), smoothstep(200, 1300, metresAt(d)).mul(0.75)), land).toVar();
+      col.addAssign(lightOf(c, l, d));
+      if (halo) col.addAssign(halo.rgb);
+      return vec4(clamp(col, 0, 1), 1);
+    })();
+  }
 
   return (Fn as Node)(() => {
     const px: Node = screenCoordinate.xy;

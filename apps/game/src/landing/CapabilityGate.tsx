@@ -13,6 +13,8 @@ import {
   StorageEstimateInfo
 } from './dataSafety.js';
 import { DUEL_ROUNDS, Duel, scoreOf } from '@na/ui/lab/duelLink.js';
+import { ONLINE_URL, loadAccount } from '../online/onlineClient.js';
+import { AccountPanel } from '../online/AccountPanel.js';
 import { FeedbackModal } from './feedbackExport.js';
 import './landing.css';
 
@@ -191,7 +193,7 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
     <div className="na-title">
       <div className="na-title-shade">
         <main>
-          <h1>NeuroArena</h1>
+          <h1>Neuro<span>Arena</span></h1>
           {duel && (
             <section className="challenge" aria-label="Challenge">
               <h2>{duel.name} challenges you</h2>
@@ -201,9 +203,9 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
           )}
           <p className="lead">Walk an open world made of words. Collect its pages, throw out the junk, and train a language model that is entirely your own.</p>
           <ol>
-            <li><b>Collect.</b> Every glowing page is real text. Some of it is damaged, copied or worthless.</li>
-            <li><b>Train.</b> A small GPT learns from your pages, on this computer, in about a minute.</li>
-            <li><b>Talk.</b> Give it a first line and hear what it learned from what you fed it.</li>
+            <li><b>Collect</b> Every glowing page is real text. Some is damaged or worthless.</li>
+            <li><b>Train</b> A small GPT learns your pages, on this computer, in a minute.</li>
+            <li><b>Talk</b> Give it a first line and hear what it made of them.</li>
           </ol>
           <button className="enter" onClick={onLaunchGame} autoFocus={!duel} data-quiet={Boolean(duel)}>{hasSave ? 'Continue' : 'Enter the world'}</button>
           {audit && !audit.webgpu && (
@@ -212,41 +214,49 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
               For the full version, open the game in a recent Chrome or Edge.
             </p>
           )}
-          <p className="under">Free, no account. Your pages and models stay in this browser and are never uploaded.</p>
+          <p className="under">{ONLINE_URL ? 'Free, no account needed. Your pages and models stay in this browser unless you choose to save online.' : 'Free, no account. Your pages and models stay in this browser and are never uploaded.'}</p>
 
-          <details>
-            <summary>Your save</summary>
-            <div>
-              <div className="row">
-                <button className="na-button na-button--secondary na-button--sm" onClick={() => void handleExport()}>Download save file</button>
-                <label className="na-button na-button--secondary na-button--sm">
-                  Load save file
-                  <input type="file" accept=".json" onChange={handleImportFile} hidden />
-                </label>
-                {storage && !storage.isPersistent && (
-                  <button className="na-button na-button--secondary na-button--sm" onClick={() => void handleRequestPersistence()}>Protect from browser clean-up</button>
+          <div className="more">
+            <details name="na-more">
+              <summary>Your save</summary>
+              <div>
+                <div className="row">
+                  <button className="na-button na-button--secondary na-button--sm" onClick={() => void handleExport()}>Download save file</button>
+                  <label className="na-button na-button--secondary na-button--sm">
+                    Load save file
+                    <input type="file" accept=".json" onChange={handleImportFile} hidden />
+                  </label>
+                  {storage && !storage.isPersistent && (
+                    <button className="na-button na-button--secondary na-button--sm" onClick={() => void handleRequestPersistence()}>Protect from browser clean-up</button>
+                  )}
+                  <button className="na-button na-button--danger na-button--sm" onClick={() => setShowResetModal(true)}>Delete everything</button>
+                </div>
+                <span role="status">{status ?? (storage ? `Using ${storage.formattedUsed}. The file contains your pages, models and progress.` : 'The file contains your pages, models and progress.')}</span>
+              </div>
+            </details>
+            {ONLINE_URL && (
+              <details name="na-more">
+                <summary>Online save and rankings</summary>
+                <div><AccountPanel onLoaded={() => void loadStorageInfo()} /></div>
+              </details>
+            )}
+            <details name="na-more">
+              <summary>Technical details</summary>
+              <div>
+                {audit && (
+                  <ul>
+                    <li>Graphics and training: {audit.webgpu ? `WebGPU on ${audit.details.adapterVendor} hardware` : 'WebGL 2 and WebAssembly'}</li>
+                    <li>Multi-threaded CPU training: {audit.crossOriginIsolated ? 'available' : 'not available (the server does not send COOP and COEP headers)'}</li>
+                    <li>Saving: {audit.indexedDB ? 'available' : 'not available in this window'}{audit.opfs ? '' : ', without training checkpoints'}</li>
+                  </ul>
                 )}
-                <button className="na-button na-button--danger na-button--sm" onClick={() => setShowResetModal(true)}>Delete everything</button>
+                <div className="row">
+                  {onOpenDiagnostics && <button className="na-button na-button--secondary na-button--sm" onClick={onOpenDiagnostics}>Full hardware report</button>}
+                  <button className="na-button na-button--secondary na-button--sm" onClick={() => setIsFeedbackOpen(true)}>Write a playtest report</button>
+                </div>
               </div>
-              <span role="status">{status ?? (storage ? `Using ${storage.formattedUsed}. The file contains your pages, models and progress.` : 'The file contains your pages, models and progress.')}</span>
-            </div>
-          </details>
-          <details>
-            <summary>Technical details</summary>
-            <div>
-              {audit && (
-                <ul>
-                  <li>Graphics and training: {audit.webgpu ? `WebGPU on ${audit.details.adapterVendor} hardware` : 'WebGL 2 and WebAssembly'}</li>
-                  <li>Multi-threaded CPU training: {audit.crossOriginIsolated ? 'available' : 'not available (the server does not send COOP and COEP headers)'}</li>
-                  <li>Saving: {audit.indexedDB ? 'available' : 'not available in this window'}{audit.opfs ? '' : ', without training checkpoints'}</li>
-                </ul>
-              )}
-              <div className="row">
-                {onOpenDiagnostics && <button className="na-button na-button--secondary na-button--sm" onClick={onOpenDiagnostics}>Full hardware report</button>}
-                <button className="na-button na-button--secondary na-button--sm" onClick={() => setIsFeedbackOpen(true)}>Write a playtest report</button>
-              </div>
-            </div>
-          </details>
+            </details>
+          </div>
         </main>
       </div>
 
@@ -256,12 +266,12 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
         <div className="na-dialog-back" role="dialog" aria-label="Delete everything">
           <form onSubmit={(e) => { e.preventDefault(); void handleConfirmReset(); }}>
             <h2>Delete everything?</h2>
-            <p>This removes your pages, your trained models and your progress from this browser. It cannot be undone.</p>
+            <p>This removes your pages, your trained models and your progress from this browser. It cannot be undone.{loadAccount() && ' You will also be signed out: without your recovery code you cannot reach your online save again.'}</p>
             <label>
               Type RESET to confirm
               <input value={resetConfirmText} onChange={(e) => setResetConfirmText(e.target.value)} autoFocus />
             </label>
-            <div className="row" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <div className="row end">
               <button type="button" className="na-button na-button--secondary na-button--sm" onClick={() => { setShowResetModal(false); setResetConfirmText(''); }}>Keep my save</button>
               <button type="submit" className="na-button na-button--danger na-button--sm" disabled={resetConfirmText.trim().toUpperCase() !== 'RESET'}>Delete everything</button>
             </div>

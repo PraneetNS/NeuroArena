@@ -62,6 +62,8 @@ export class GrassSystem {
   private tint!: THREE.InstancedBufferAttribute; // rgb + yaw (yaw > 10 marks a flower)
   private radius = 0;
   private tuftsPerCell = 0;
+  private tier: QualityTier = 'high';
+  private sparse = false;
   private cells = new Map<number, number>(); // cell key -> slot
   private freeSlots: number[] = [];
   private queue: number[] = [];
@@ -130,7 +132,9 @@ export class GrassSystem {
   }
 
   public setQuality(tier: QualityTier): void {
-    const { grassRadius, grassTuftsPerCell } = QUALITY_TIER_TABLE[tier];
+    this.tier = tier;
+    const { grassRadius } = QUALITY_TIER_TABLE[tier];
+    const grassTuftsPerCell = Math.ceil(QUALITY_TIER_TABLE[tier].grassTuftsPerCell * (this.sparse ? 0.05 : 1));
     if (grassRadius === this.radius && grassTuftsPerCell === this.tuftsPerCell) return;
     this.radius = grassRadius;
     this.tuftsPerCell = grassTuftsPerCell;
@@ -161,6 +165,12 @@ export class GrassSystem {
     this.freeSlots = Array.from({ length: slots }, (_, i) => i);
     this.queue = [];
     this.lastCellX = NaN;
+  }
+
+  /** A few tufts instead of a meadow, for the blueprint style: a full one would hide the grid. */
+  public setSparse(sparse: boolean): void {
+    this.sparse = sparse;
+    this.setQuality(this.tier);
   }
 
   private inReach(dx: number, dz: number): boolean {

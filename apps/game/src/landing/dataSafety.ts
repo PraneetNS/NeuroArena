@@ -40,8 +40,11 @@ export const NA_STORAGE_PREFIXES = [
   'na_settings'
 ];
 
+/** The online account's recovery code. Never part of a save file: files are shared, and the code opens the account. */
+export const ONLINE_ACCOUNT_KEY = 'na_online_account';
+
 /** Keys the game owns: the only ones a save file may contain or restore. */
-const isGameKey = (key: string): boolean => NA_STORAGE_PREFIXES.some((p) => key.startsWith(p)) || key.includes('neuroarena');
+const isGameKey = (key: string): boolean => key !== ONLINE_ACCOUNT_KEY && NA_STORAGE_PREFIXES.some((p) => key.startsWith(p)) || key.includes('neuroarena');
 
 /**
  * Format raw byte counts to human-readable strings.
@@ -155,11 +158,10 @@ const toBase64 = (bytes: Uint8Array): string => {
 };
 
 /**
- * Downloads everything the player owns as one file: settings and progress, collected pages, models.
+ * Everything the player owns: settings and progress, collected pages, models (newest first).
  * Also used on the crash screen, so a part that cannot be read is left out and named, never fatal.
- * Returns the names of the missing parts.
  */
-export async function exportSaveFile(): Promise<string[]> {
+export async function buildSave(): Promise<SaveBundle> {
   const saveMap: Record<string, string> = {};
 
   if (typeof localStorage !== 'undefined') {
@@ -196,7 +198,7 @@ export async function exportSaveFile(): Promise<string[]> {
     missing.push('your models');
   }
 
-  const bundle: SaveBundle = {
+  return {
     version: 2,
     worldVersion: WORLD_CORPUS_VERSION,
     exportedAt: new Date().toISOString(),
@@ -206,7 +208,11 @@ export async function exportSaveFile(): Promise<string[]> {
     models,
     missing: missing.length > 0 ? missing : undefined
   };
+}
 
+/** Downloads the save as one file. Returns the names of parts that could not be read. */
+export async function exportSaveFile(): Promise<string[]> {
+  const bundle = await buildSave();
   const jsonStr = JSON.stringify(bundle);
   const blob = new Blob([jsonStr], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -219,13 +225,13 @@ export async function exportSaveFile(): Promise<string[]> {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  return missing;
+  return bundle.missing ?? [];
 }
 
 /**
  * Validate and restore a save bundle from a selected JSON file.
  */
-export async function importSaveFile(file: File): Promise<{ success: boolean; keyCount: number; worldVersionMismatch?: boolean; error?: string }> {
+export async function importSaveFile(file: Blob): Promise<{ success: boolean; keyCount: number; worldVersionMismatch?: boolean; error?: string }> {
   try {
     const text = await file.text();
     const parsed = JSON.parse(text) as SaveBundle;
@@ -306,6 +312,7 @@ export async function resetGameData(): Promise<void> {
     for (const k of keysToRemove) {
       localStorage.removeItem(k);
     }
+    localStorage.removeItem(ONLINE_ACCOUNT_KEY);
   }
 
   // Attempt to delete IndexedDB databases

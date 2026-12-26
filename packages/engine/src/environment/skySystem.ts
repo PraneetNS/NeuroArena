@@ -7,6 +7,7 @@ import {
   Fn, cameraPosition, dot, float, max, mix, normalize, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3, vec4
 } from 'three/tsl';
 import { getDetailNoise } from '../render/detailNoise.js';
+import { blueprintGrid } from '../terrain/terrainMaterial.js';
 import { TimeOfDayState } from './timeOfDay.js';
 
 export class SkySystem {
@@ -70,7 +71,9 @@ export class SkySystem {
       const lit = this.uCloudTint.mul(mix(float(1), float(0.74), smoothstep(float(0.6), float(0.82), puff)))
         .add(this.uSunColor.mul(cosSun.pow(8)).mul(0.22).mul(this.uDaylight));
 
-      return vec4(mix(base.add(sun).add(moon).add(vec3(stars)), lit, cover), 1);
+      // Dark in the blueprint style: light beams add to the sky and vanished against a bright one.
+      const dim = mix(float(1), float(0.22), blueprintGrid.on);
+      return vec4(mix(base.add(sun).add(moon).mul(dim).add(vec3(stars)), lit.mul(dim), cover), 1);
     })();
     return mat;
   }

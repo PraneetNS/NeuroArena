@@ -4,7 +4,14 @@ import { readFileSync } from 'node:fs';
 import { REACTOR_PUZZLES, drawPuzzles, MINES, HAUNTED_ABOVE_BITS } from '../packages/game-core/src/index.ts';
 import { getTerrainHeight, getTerrainSlope, WATER_LEVEL } from '../packages/engine/src/terrain/noise.ts';
 import { ByteBPE, TinyGPT, unpackInt8BlockCheckpoint, getValText } from '../packages/ml-core/src/index.ts';
-import { bitsPerChar, measureHauntings } from '../apps/game/src/ghosts.ts';
+import { bitsPerChar, examTexts, hauntingsFrom } from '../apps/game/src/ghosts.ts';
+import type { PlayerModel } from '../packages/ml-core/src/index.ts';
+import type { MineId } from '../packages/game-core/src/index.ts';
+
+const measureHauntings = (model: PlayerModel, plays: string, banished: Partial<Record<MineId, string>>) => {
+  const texts = examTexts(plays);
+  return hauntingsFrom({ forest: bitsPerChar(model, texts.forest), swamp: bitsPerChar(model, texts.swamp), ruins: bitsPerChar(model, texts.ruins) }, model.id, banished);
+};
 
 test('every puzzle looks back: its key comes before its query, and both are real words', () => {
   for (const p of REACTOR_PUZZLES) {

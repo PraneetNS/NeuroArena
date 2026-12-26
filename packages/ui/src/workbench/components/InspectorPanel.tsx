@@ -1,5 +1,7 @@
 import React from 'react';
+import * as m from 'motion/react-m';
 import {
+  countModelParams,
   getTrainingBudget,
   MODEL_PRESETS,
   ModelPresetId,
@@ -13,6 +15,7 @@ import { Slider } from '../../components/Slider.js';
 import { Toggle } from '../../components/Toggle.js';
 import { NumberField } from '../../components/NumberField.js';
 import { Badge } from '../../components/Badge.js';
+import { spring } from '../../motion/index.js';
 import {
   DatasetIcon,
   CleanIcon,
@@ -59,6 +62,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     onUpdateNodeData(node.id, { ...data, ...patch });
   };
 
+  /** A change to the model's shape. The weights are counted again, so every number on screen stays true. */
+  const updateShape = (patch: Record<string, any>) => {
+    const next = { ...data, preset: 'Custom', ...patch };
+    const paramCount = countModelParams(next);
+    // The same estimate the runtime makes: weights with their optimizer state, plus activations.
+    const estimatedMemoryMB = Number(((paramCount * 16 + 64 * next.contextLen * next.dModel * next.nLayers) / 2 ** 20).toFixed(1));
+    update({ ...next, paramCount, estimatedMemoryMB, tokensPerParam: (data.totalTokens ?? 0) / paramCount });
+  };
+
   const getNodeIcon = (kind: NodeKind) => {
     switch (kind) {
       case 'dataset': return <DatasetIcon size={18} />;
@@ -91,7 +103,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 style={{
                   flex: 1,
                   height: `${h}%`,
-                  backgroundColor: '#4FB3A9',
+                  backgroundColor: '#A78BFA',
                   borderRadius: '1px',
                   opacity: 0.7 + (idx * 0.06)
                 }}
@@ -105,7 +117,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   };
 
   return (
-    <aside className="na-workbench-inspector" aria-label="Inspector Panel">
+    <m.aside className="na-workbench-inspector" aria-label="Inspector Panel" initial={{ x: 48, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={spring.panel}>
       {/* Inspector Header */}
       <div className="na-panel__header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -128,7 +140,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       </div>
 
       {/* Inspector Body Content */}
-      <div className="na-inspector-content" style={{ overflowY: 'auto', maxHeight: 'calc(100vh - 120px)', padding: '12px' }}>
+      <div className="na-inspector-content">
         {/* Status and Type Badges */}
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '14px' }}>
           <Badge variant="neutral">ID: {node.id}</Badge>
@@ -154,7 +166,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 </div>
                 <div>
                   <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Token Count</div>
-                  <div style={{ fontSize: 'var(--na-text-base)', color: '#4FB3A9', fontWeight: 600 }}>
+                  <div style={{ fontSize: 'var(--na-text-base)', color: '#A78BFA', fontWeight: 600 }}>
                     {(data.tokenCount ?? 0).toLocaleString()}
                   </div>
                 </div>
@@ -194,7 +206,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   style={{
                     height: '100%',
                     width: `${Math.min(100, (data.duplicateEstimate ?? 0) * 100)}%`,
-                    backgroundColor: (data.duplicateEstimate ?? 0) > 0.15 ? '#f59e0b' : '#4FB3A9'
+                    backgroundColor: (data.duplicateEstimate ?? 0) > 0.15 ? '#f59e0b' : '#A78BFA'
                   }}
                 />
               </div>
@@ -461,7 +473,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   .split(/(\s+|(?=[A-Z\-\.]))/)
                   .filter(Boolean)
                   .map((token: string, idx: number) => {
-                    const colors = ['#4FB3A9', '#E8A33D', '#B48EE0', '#6BBF7A', '#F5B453'];
+                    const colors = ['#A78BFA', '#22D3EE', '#B48EE0', '#34D399', '#67E8F9'];
                     return (
                       <span
                         key={idx}
@@ -491,7 +503,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             resolveTrainerOverride()
           );
           const budget = getTrainingBudget(effectiveBackend, 'medium');
-          const presets: Array<ModelPresetId | 'Custom'> = ['Pebble', 'C', 'Scout', 'S', 'M', 'Custom'];
+          const presets: Array<ModelPresetId | 'Custom'> = ['Spark', 'Pebble', 'C', 'Scout', 'S', 'M', 'Custom'];
           return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {effectiveBackend === 'cpu-wasm' && (
@@ -534,15 +546,13 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         if (isLocked) return;
                         if (p !== 'Custom') {
                           const def = MODEL_PRESETS[p];
-                          update({
+                          updateShape({
                             preset: p,
                             dModel: def.config.dModel,
                             nLayers: def.config.nLayers,
                             nHeads: def.config.nHeads,
                             dFF: def.config.dFF,
-                            contextLen: def.config.contextLen,
-                            paramCount: def.params,
-                            vramMb: p === 'Pebble' ? 4 : p === 'C' ? 9 : p === 'Scout' ? 12 : p === 'S' ? 24 : 68
+                            contextLen: def.config.contextLen
                           });
                         } else {
                           update({ preset: 'Custom' });
@@ -565,59 +575,70 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <div>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '3px' }}>dModel</div>
+                <div className="na-field-label">Width <span>dModel</span></div>
                 <NumberField
+                  label="Width (dModel)"
                   value={data.dModel || 64}
                   min={32}
                   max={512}
                   step={32}
-                  onChange={(val) => update({ dModel: val, preset: 'Custom' })}
+                  // The feed-forward layer keeps its proportion to the width, usually four times.
+                  onChange={(val) => updateShape({ dModel: val, dFF: Math.round((val * (data.dFF || 4 * data.dModel)) / data.dModel) })}
                 />
               </div>
               <div>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '3px' }}>nLayers</div>
+                <div className="na-field-label">Layers <span>nLayers</span></div>
                 <NumberField
+                  label="Layers (nLayers)"
                   value={data.nLayers || 2}
                   min={1}
                   max={12}
                   step={1}
-                  onChange={(val) => update({ nLayers: val, preset: 'Custom' })}
+                  onChange={(val) => updateShape({ nLayers: Math.round(val) })}
                 />
               </div>
               <div>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '3px' }}>nHeads</div>
+                <div className="na-field-label">Heads <span>nHeads</span></div>
                 <NumberField
+                  label="Heads (nHeads)"
                   value={data.nHeads || 2}
                   min={1}
                   max={8}
                   step={1}
-                  onChange={(val) => update({ nHeads: val, preset: 'Custom' })}
+                  onChange={(val) => updateShape({ nHeads: Math.round(val) })}
                 />
               </div>
               <div>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '3px' }}>contextLen</div>
+                <div className="na-field-label">Reads at once <span>contextLen</span></div>
                 <NumberField
+                  label="Tokens read at once (contextLen)"
                   value={data.contextLen || 64}
                   min={32}
                   max={512}
                   step={32}
-                  onChange={(val) => update({ contextLen: val, preset: 'Custom' })}
+                  onChange={(val) => updateShape({ contextLen: Math.round(val) })}
                 />
               </div>
             </div>
+
+            {data.dModel % data.nHeads !== 0 && (
+              <p className="na-inspector-warning" role="alert">
+                A width of {data.dModel} cannot be shared equally between {data.nHeads} heads. Change one of them before you train.
+              </p>
+            )}
 
             {/* Parameters & VRAM */}
             <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Parameter Count:</span>
                 <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 600 }}>
-                  {((data.paramCount || 320000) / 1000).toFixed(1)}k ({((data.paramCount || 320000) / 1e6).toFixed(2)}M)
+                  {(data.paramCount || 0).toLocaleString('en-US')}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Estimated VRAM:</span>
                 <span style={{ fontFamily: 'var(--na-font-mono)' }}>
-                  {data.vramMb ?? Math.round(((data.paramCount || 320000) * 8) / (1024 * 1024))} MB
+                  {data.estimatedMemoryMB} MB
                 </span>
               </div>
             </div>
@@ -1074,6 +1095,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           </div>
         )}
       </div>
-    </aside>
+    </m.aside>
   );
 };

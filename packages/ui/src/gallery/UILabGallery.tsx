@@ -136,7 +136,7 @@ const GalleryContent: React.FC = () => {
               maxWidth: '650px'
             }}
           >
-            A scholarly explorer's instrument. Calm, warm, precise. Restraint over decoration;
+            Crisp edges, one accent, things that give when you press them. Restraint over decoration;
             every effect has a purpose. Operable entirely via keyboard.
           </p>
         </div>
@@ -256,8 +256,8 @@ const GalleryContent: React.FC = () => {
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--na-space-2)' }}>
                   <Badge variant="neutral">Neutral</Badge>
-                  <Badge variant="accent">Lantern Amber</Badge>
-                  <Badge variant="accent-cool">Signal Teal</Badge>
+                  <Badge variant="accent">Tokens</Badge>
+                  <Badge variant="accent-cool">Weights</Badge>
                   <Badge variant="success" dot>Converged</Badge>
                   <Badge variant="warning" dot>Stalled</Badge>
                   <Badge variant="danger" dot>NaN Diverged</Badge>
@@ -440,7 +440,7 @@ const GalleryContent: React.FC = () => {
           <Panel variant="raised">
             <PanelHeader
               title="Typography Scale (Modular)"
-              subtitle="Display: Fraunces, UI: IBM Plex Sans, Mono: IBM Plex Mono"
+              subtitle="Display: Chakra Petch, UI: IBM Plex Sans, Mono: IBM Plex Mono"
             />
             <PanelBody style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-4)' }}>
               <div>
@@ -448,7 +448,7 @@ const GalleryContent: React.FC = () => {
                   Display 4XL — The Weight of Attention
                 </div>
                 <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
-                  Fraunces 700 / 3.0rem (48px)
+                  Chakra Petch 700 / 3.0rem (48px)
                 </div>
               </div>
 
@@ -457,7 +457,7 @@ const GalleryContent: React.FC = () => {
                   Display 2XL — Mathematical Truth in High Dimensions
                 </div>
                 <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
-                  Fraunces 600 / 1.875rem (30px)
+                  Chakra Petch 600 / 1.875rem (30px)
                 </div>
               </div>
 
@@ -494,7 +494,7 @@ const GalleryContent: React.FC = () => {
           <Panel variant="raised">
             <PanelHeader
               title="Color Palette Tokens"
-              subtitle="Calm, warm, precise. Dark and light theme pairs."
+              subtitle="Colour always means something. Dark and light pairs."
             />
             <PanelBody>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 'var(--na-space-3)' }}>
@@ -506,8 +506,8 @@ const GalleryContent: React.FC = () => {
                   { name: 'line-strong', var: 'var(--na-line-strong)', desc: 'Active outlines' },
                   { name: 'text', var: 'var(--na-text)', desc: 'Primary scholarly text' },
                   { name: 'muted', var: 'var(--na-muted)', desc: 'Secondary annotations' },
-                  { name: 'accent (amber)', var: 'var(--na-accent)', desc: 'Lantern amber focus' },
-                  { name: 'accent-cool (teal)', var: 'var(--na-accent-cool)', desc: 'Signal teal metrics' },
+                  { name: 'accent (cyan)', var: 'var(--na-accent)', desc: 'Tokens, actions and focus' },
+                  { name: 'accent-cool (purple)', var: 'var(--na-accent-cool)', desc: 'Weights and what a model learned' },
                   { name: 'success', var: 'var(--na-success)', desc: 'Clean convergence' },
                   { name: 'warning', var: 'var(--na-warning)', desc: 'Drift / Caution' },
                   { name: 'danger', var: 'var(--na-danger)', desc: 'Loss explosion' }

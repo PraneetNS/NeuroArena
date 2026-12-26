@@ -7,6 +7,7 @@
  */
 
 import { Shard, VaultEntry, VaultStats, VaultState, CapacityTier, VAULT_CAPACITY_TIERS } from './types.js';
+import type { RefineryItem, RefineryOutcome, RefineryPipeline } from './refinery.js';
 import { VALIDATION_CORPUS_TEXT, WORLD_CORPUS_VERSION } from './data/corpus.js';
 import { BASELINES } from '@na/ml-core/baselines';
 
@@ -258,14 +259,72 @@ export class VaultManager {
     const entry = this.entries.find(e => e.shardId === shardId);
     if (entry) {
       entry.status = entry.status === 'keep' ? 'discard' : 'keep';
+      entry.refinedBy = undefined; // now the player's own decision
       this.saveEntryToDb(entry);
       this.notify();
     }
   }
 
+  /** What the Refinery works on: raw text, without pages the player threw away by hand. */
+  public refineryItems(scope: RefineryPipeline['scope']): RefineryItem[] {
+    return this.entries
+      .filter((e) => (e.status === 'keep' || e.refinedBy) && (scope === 'all' || e.sourceId.startsWith('mine-')))
+      .map((e) => ({ id: e.shardId, text: e.rawText ?? e.text }));
+  }
+
+  /** Takes over a Refinery run. `nameOf` turns a filter id into the name shown in the Vault. */
+  public applyRefinery(outcomes: readonly RefineryOutcome[], nameOf: (filterId: string) => string): void {
+    const byId = new Map(outcomes.map((o) => [o.id, o]));
+    this.updateEntries((e) => {
+      const o = byId.get(e.shardId);
+      if (!o) return false;
+      const raw = e.rawText ?? e.text;
+      // A page thrown away keeps its full text, so the player can read what was lost.
+      e.text = o.droppedBy ? raw : o.text;
+      e.rawText = e.text === raw ? undefined : raw;
+      e.status = o.droppedBy ? 'discard' : 'keep';
+      e.refinedBy = o.droppedBy ? nameOf(o.droppedBy) : undefined;
+      return true;
+    });
+  }
+
+  /** Puts back every page exactly as it was collected. */
+  public undoRefinery(): void {
+    this.updateEntries((e) => {
+      if (e.rawText === undefined && !e.refinedBy) return false;
+      e.text = e.rawText ?? e.text;
+      if (e.refinedBy) e.status = 'keep';
+      e.rawText = e.refinedBy = undefined;
+      return true;
+    });
+  }
+
+  /** Marks crystals whose fault was put right for the first time and returns how many there were. */
+  public claimPurified(ids: readonly string[]): number {
+    const wanted = new Set(ids);
+    return this.updateEntries((e) => !e.purified && wanted.has(e.shardId) && (e.purified = true));
+  }
+
+  /** Changes many entries with one save and one update. Returns how many changed. */
+  private updateEntries(change: (entry: VaultEntry) => boolean): number {
+    const changed = this.entries.filter(change);
+    if (changed.length === 0) return 0;
+    if (this.db && this.isDbReady) {
+      try {
+        const store = this.db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME);
+        for (const entry of changed) store.put(entry);
+      } catch {
+        // Kept in memory for this session
+      }
+    }
+    this.notify();
+    return changed.length;
+  }
+
   public keepAll(): void {
     for (const entry of this.entries) {
       entry.status = 'keep';
+      entry.refinedBy = undefined;
       this.saveEntryToDb(entry);
     }
     this.notify();
@@ -274,6 +333,7 @@ export class VaultManager {
   public discardAll(): void {
     for (const entry of this.entries) {
       entry.status = 'discard';
+      entry.refinedBy = undefined;
       this.saveEntryToDb(entry);
     }
     this.notify();
@@ -283,6 +343,7 @@ export class VaultManager {
     const entry = this.entries.find(e => e.shardId === shardId);
     if (entry) {
       entry.status = status;
+      entry.refinedBy = undefined;
       this.saveEntryToDb(entry);
       this.notify();
     }

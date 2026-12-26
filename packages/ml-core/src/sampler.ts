@@ -25,6 +25,12 @@ export async function* sample(
   yield* generate(model, promptIds, options);
 }
 
+/** Makes tokens that were already used less likely, in place. A penalty of 1 changes nothing. */
+export function penaliseRepeats(logits: Float32Array, used: Iterable<number>, penalty: number): void {
+  if (penalty === 1) return;
+  for (const id of new Set(used)) if (id < logits.length) logits[id] = logits[id] > 0 ? logits[id] / penalty : logits[id] * penalty;
+}
+
 export async function* generate(
   model: TinyGPT,
   promptIds: Uint16Array | number[],

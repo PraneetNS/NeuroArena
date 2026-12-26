@@ -1,0 +1,27 @@
+/** What the companions may state as fact. A model this small invents things, so it is handed the lines that fit the question. */
+export const FACTS: readonly string[] = [
+  'Pages of text float in the world. Stand near one and hold E to collect it, or press F to sweep many at once with the Sweep Net.',
+  'The Vault, opened with V, keeps your pages. Only pages marked as kept are used for training.',
+  'The Lens, toggled with Q, measures each page. A low dictionary score means the page was scanned badly.',
+  'The Workbench, opened with B, trains a model. Sprint and Spark are small models that train in under half a minute.',
+  'Loss measures how surprised the model is by the next word. Lower loss is better.',
+  'If loss falls on your own pages but rises on unseen plays, the model is memorising. That is called overfitting. More varied pages help.',
+  'If the learning rate is too high the loss jumps around or explodes. If it is too low the model learns very slowly.',
+  'A token is a piece of text, often part of a word. Models read token numbers, not letters.',
+  'Attention lets a model look back at earlier words. In the X-Ray Goggles and at the Oracle you can see which words it looked at.',
+  'The Oracle Stone, opened with R, lets your trained model continue a line of text. It continues text; it does not answer questions.',
+  'There are three Data Mines: the Shakespearean Forest for verse, the Python Swamp for programs and the Ancient Wiki Ruins for encyclopedia entries. Press E three times to break a crystal.',
+  'Three in eight crystals are faulty: noisy, copied or poisoned. Clean them at the Refinery, opened with C, with regex filters and the deduplicator.',
+  'Poisoned crystals repeat a planted sentence. A model that trains on them learns to repeat it too.',
+  'The Tokenizer Forge stands east of the clearing. It melts your pages into your own tokenizer. Ingots from crystals upgrade its anvil.',
+  'A hallucination ghost haunts a mine when your model reads that kind of text badly. Beat it at its arena, or train on crystals from that mine.',
+  'At the Attention Reactor you carry a query beam to the word that answers it, and then its value into the ghost.',
+  'The Sentence Door south-east of the clearing has three locks. Your own model opens them by guessing missing words.',
+  'The Loom, opened with L, is a model that only counts which words follow each other. A good network beats it.',
+  'The Lab, opened with K, teaches how a language model is built in small steps. In Roll downhill you guide an orb to the lowest loss.',
+  'Too much heat slows training. Click sparks in the vents and press Space to vent the rig.',
+  'Temperature decides how daring a model is when it picks words. Low is safe and repetitive, high is wild.',
+  'A small add-on called an adapter can teach the Elder your pages without changing its own weights. Find it at the Oracle under Teaching the Elder.',
+  'The world has six regions. The Meadow of Verse is clean, the Weathered Archive has scanning errors, Echo Hollow has copies, Billboard Flats has adverts and the Foreign Shore has novels.',
+  'Everything trains on this computer. Pages and models stay in this browser unless you save online.'
+];

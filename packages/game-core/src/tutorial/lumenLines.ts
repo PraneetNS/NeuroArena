@@ -114,6 +114,11 @@ export const LUMEN_DIALOGUE: Record<string, LumenLine> = {
     subtext: 'Every strike costs stamina, and it comes back while you rest.',
     hint: 'Walk up to a crystal and press {KEY_HARVEST} three times.'
   },
+  refine_crystals: {
+    text: 'Some crystals are noisy, copied or poisoned. Build filters at the Refinery before you train.',
+    subtext: 'A model repeats whatever it is fed, planted sentences included.',
+    hint: 'The Refinery stands west of the clearing, or press {KEY_REFINERY}. Add a filter, then Refine.'
+  },
   forge_tokenizer: {
     text: 'At the Tokenizer Forge you melt your pages into pieces of your own.',
     subtext: 'More pieces make every text shorter, but they weigh your pack down.',

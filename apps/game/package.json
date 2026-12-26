@@ -8,6 +8,7 @@
     "preview": "vite preview --port 3000"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@na/engine": "workspace:*",
     "@na/game-core": "workspace:*",
     "@na/ml-core": "workspace:*",

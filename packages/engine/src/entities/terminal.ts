@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three/webgpu';
 
-export type TerminalType = 'forge' | 'vault' | 'archivist' | 'anvil' | 'reactor';
+export type TerminalType = 'forge' | 'vault' | 'archivist' | 'anvil' | 'refinery' | 'reactor';
 
 export class WorldTerminal {
   public readonly group = new THREE.Group();

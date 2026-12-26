@@ -8,6 +8,7 @@
  * - Cached persistently in IndexedDB (and served offline via Service Worker).
  */
 
+import { penaliseRepeats } from '../sampler.js';
 import { ElderCheckpointManifest } from '../checkpoint.js';
 import { GPTConfig } from '../types.js';
 import { ByteBPE } from '../tokenizers/bpe.js';
@@ -229,6 +230,7 @@ export class CpuOracleGenerator {
       temperature?: number;
       topK?: number;
       topP?: number;
+      minP?: number;
       repetitionPenalty?: number;
       maxTokens?: number;
       seed?: number;
@@ -241,6 +243,7 @@ export class CpuOracleGenerator {
     const temp = Math.max(0.05, opts.temperature ?? 0.8);
     const topK = Math.max(1, Math.min(V, opts.topK ?? 10));
     const topP = Math.max(0.05, Math.min(1, opts.topP ?? 0.9));
+    const minP = opts.minP ?? 0;
     const repPen = opts.repetitionPenalty ?? 1.0;
     const maxTokens = opts.maxTokens ?? 50;
 
@@ -260,12 +263,7 @@ export class CpuOracleGenerator {
       if (opts.signal?.aborted) break;
       const logits = engine.generateNext(ctx.slice(-T));
 
-      if (repPen !== 1.0) {
-        const seen = new Set(ctx.slice(-T));
-        for (const tid of seen) {
-          if (tid < V) logits[tid] = logits[tid] > 0 ? logits[tid] / repPen : logits[tid] * repPen;
-        }
-      }
+      penaliseRepeats(logits, ctx.slice(-T), repPen);
 
       let maxL = -Infinity;
       for (let v = 0; v < V; v++) if (logits[v] > maxL) maxL = logits[v];
@@ -295,6 +293,7 @@ export class CpuOracleGenerator {
       const kept: number[] = [];
       let cum = 0;
       for (let i = 0; i < Math.min(topK, order.length); i++) {
+        if (probs[order[i]] < probs[order[0]] * minP) break;
         kept.push(order[i]);
         cum += probs[order[i]];
         if (cum >= topP) break;

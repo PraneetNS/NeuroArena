@@ -1,0 +1,112 @@
+/* mascot: Bit, the lab robot. The state sets the colours; the loops below keep it alive. */
+.na-bit {
+  --edge: var(--na-token); --eye: var(--na-token); --core: var(--na-weight); --shell: #253142; --shell-dark: #151d29; --w: 3px;
+  position: relative; display: inline-block; pointer-events: none; user-select: none; line-height: 0;
+}
+.na-bit[data-small='true'] { --w: 5px; }
+.na-bit[data-low='true'], .na-bit[data-state='celebrating'] { --core: var(--na-loss-low); }
+.na-bit[data-state='celebrating'] { --edge: var(--na-loss-low); --eye: #b9ffe2; }
+.na-bit[data-state='overheating'] { --edge: #ff7a5c; --eye: #ffd9a0; --core: #ff5a3c; --shell: #7a2a2c; --shell-dark: #4a1a20; }
+.na-bit[data-state='dizzy'] { --edge: var(--na-warning); --eye: var(--na-warning); --core: #6b5a2a; }
+.na-bit[data-state='sleepy'] { --edge: #4f86a0; --eye: #6fb4cc; --core: #4c4470; --shell: #1d2734; }
+.na-bit[data-state='sad'] { --edge: #6d8fd8; --eye: #8fb2ff; --core: #3a3f5c; --shell: #202a3d; }
+
+.na-bit svg { overflow: visible; }
+.na-bit svg * { transition: fill 0.35s, stroke 0.35s; }
+.na-bit-shell { fill: var(--shell); stroke: var(--edge); stroke-width: var(--w); stroke-linejoin: round; }
+.na-bit-dark { fill: var(--shell-dark); }
+.na-bit-visor { fill: #060a11; stroke: var(--edge); stroke-width: calc(var(--w) * 0.6); }
+.na-bit-shine { fill: none; stroke: #fff; stroke-width: 3px; stroke-linecap: round; opacity: 0.35; }
+.na-bit-line { fill: none; stroke: var(--edge); stroke-width: var(--w); stroke-linecap: round; }
+.na-bit-bulb { fill: var(--core); stroke: var(--edge); stroke-width: var(--w); }
+.na-bit-core { fill: var(--core); transform-box: fill-box; transform-origin: center; }
+.na-bit-jet { fill: var(--edge); opacity: 0.35; transform-box: fill-box; transform-origin: top; }
+.na-bit-shadow { fill: var(--edge); opacity: 0.22; transform-box: fill-box; transform-origin: center; }
+.na-bit-arm-edge { stroke: var(--edge); stroke-width: calc(9px + var(--w) * 2); stroke-linecap: round; }
+.na-bit-arm-fill { stroke: var(--shell); stroke-width: 9px; stroke-linecap: round; }
+.na-bit-eye { fill: var(--eye); }
+.na-bit-glint { fill: #fff; }
+.na-bit-eye-line, .na-bit-mouth { fill: none; stroke: var(--eye); stroke-width: 4.5px; stroke-linecap: round; stroke-linejoin: round; }
+.na-bit-mouth { stroke-width: 3.5px; }
+.na-bit-mouth--open { fill: var(--eye); }
+
+/* signs */
+.na-bit-signs { animation: na-bit-appear 0.25s ease-out both; }
+.na-bit-sign-line { fill: none; stroke: var(--na-token); stroke-width: 6px; stroke-linecap: round; }
+.na-bit-desk { fill: rgba(167, 139, 250, 0.35); stroke: var(--na-weight); stroke-width: calc(var(--w) * 0.8); stroke-linejoin: round; }
+.na-bit-key { fill: #e4d9ff; }
+.na-bit-steam { fill: none; stroke: #ffd2c2; stroke-width: 5px; stroke-linecap: round; opacity: 0.8; }
+.na-bit-sweat, .na-bit-tear { fill: #7fd8ff; stroke: #04121c; stroke-width: 1.5px; }
+.na-bit-zzz { fill: none; stroke: #a9dcee; stroke-width: 4.5px; stroke-linecap: round; stroke-linejoin: round; }
+.na-bit-orbit { fill: var(--na-warning); }
+
+.na-bit-bubble {
+  position: absolute; z-index: 1; margin: 0; width: max-content; max-width: 230px; padding: 8px 12px; font: 500 var(--na-text-sm)/1.38 var(--na-font-ui); color: var(--na-text);
+  background: var(--na-glass-strong); backdrop-filter: var(--na-glass-blur); border: 1px solid var(--edge); border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+.na-bit[data-bubble='above'] .na-bit-bubble { bottom: calc(100% + 6px); left: 0; border-bottom-left-radius: 3px; transform-origin: 20px 100%; }
+.na-bit[data-bubble='right'] .na-bit-bubble { left: calc(100% + 6px); top: 12%; border-top-left-radius: 3px; transform-origin: 0 20px; }
+.na-bit[data-bubble='left'] .na-bit-bubble { right: calc(100% + 6px); top: 12%; border-top-right-radius: 3px; transform-origin: 100% 20px; }
+.na-bit-voice { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* loops */
+.na-bit-move { animation: na-bit-hover 3.4s ease-in-out infinite; }
+.na-bit-jet { animation: na-bit-jet 0.5s ease-in-out infinite alternate; }
+.na-bit-core { animation: na-bit-beat var(--beat) ease-in-out infinite; }
+.na-bit-blink { animation: na-bit-blink 4.6s infinite; }
+.na-bit[data-state='idle'] .na-bit-glance { animation: na-bit-glance 9s ease-in-out infinite; }
+.na-bit-read { animation: na-bit-read calc(var(--type) * 4) steps(5) infinite; }
+.na-bit-spin { animation: na-bit-turn 1.4s linear infinite; }
+.na-bit-twinkle { animation: na-bit-twinkle 0.7s ease-in-out infinite alternate; }
+.na-bit-sparkle { animation: na-bit-sparkle 1.1s ease-in-out infinite; }
+.na-bit-token { animation: na-bit-token 1.1s cubic-bezier(0.5, 0, 0.9, 0.6) infinite; }
+.na-bit-key { animation: na-bit-key var(--type) ease-in-out infinite; }
+.na-bit-steam { animation: na-bit-steam 1.9s ease-out infinite; }
+.na-bit-sweat { animation: na-bit-drip 1.3s ease-in infinite; }
+.na-bit-tear { animation: na-bit-drip 2.2s ease-in infinite; }
+.na-bit-zzz { animation: na-bit-zzz 3s linear infinite; }
+.na-bit-orbit { animation: na-bit-orbit 1.65s linear infinite; }
+.na-bit-sign { animation: na-bit-sign 1.6s ease-in-out infinite; }
+.na-bit[data-state='working'] .na-bit-arm { animation: na-bit-type var(--type) ease-in-out infinite; }
+.na-bit[data-state='working'] .na-bit-arm[data-side='1'] { animation-delay: calc(var(--type) * -0.5); }
+.na-bit[data-state='overheating'] .na-bit-move { animation: na-bit-shake 0.32s linear infinite; }
+.na-bit[data-state='dizzy'] .na-bit-move { animation: na-bit-sway 1.8s ease-in-out infinite; }
+.na-bit[data-state='celebrating'] .na-bit-move { animation: na-bit-jump 0.72s infinite; }
+.na-bit[data-state='celebrating'] .na-bit-shadow { animation: na-bit-land 0.72s infinite; }
+.na-bit[data-state='sleepy'] .na-bit-move { animation-duration: 5.5s; }
+
+@keyframes na-bit-appear { from { opacity: 0; } }
+@keyframes na-bit-hover { 50% { transform: translateY(-5px); } }
+@keyframes na-bit-jet { to { transform: scaleY(0.65); opacity: 0.2; } }
+@keyframes na-bit-beat { 50% { transform: scale(1.28); } }
+@keyframes na-bit-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+@keyframes na-bit-glance { 0%, 38%, 58%, 78%, 100% { transform: none; } 42%, 54% { transform: translateX(-9px); } 62%, 74% { transform: translate(9px, -2px); } }
+@keyframes na-bit-read { from { transform: translateX(-6px); } to { transform: translateX(7px); } }
+@keyframes na-bit-turn { to { transform: rotate(-360deg); } }
+@keyframes na-bit-twinkle { from { transform: scale(0.85) rotate(-8deg); } to { transform: scale(1.12) rotate(8deg); } }
+@keyframes na-bit-sparkle { 0%, 100% { transform: scale(0.2); opacity: 0; } 50% { transform: scale(1.1); opacity: 1; } }
+@keyframes na-bit-token { 0% { transform: translate(var(--x), var(--y)) rotate(-40deg); opacity: 0; } 20% { opacity: 1; } 90% { opacity: 1; } 100% { transform: scale(0.3); opacity: 0; } }
+@keyframes na-bit-key { 50% { opacity: 0.25; } }
+@keyframes na-bit-type { 50% { transform: rotate(9deg) translateY(-4px); } }
+@keyframes na-bit-steam { from { transform: translateY(6px) scale(0.6); opacity: 0; } 30% { opacity: 0.9; } to { transform: translateY(-22px) scale(1.15); opacity: 0; } }
+@keyframes na-bit-drip { 0% { transform: scale(0.3); opacity: 0; } 25% { transform: none; opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(24px); opacity: 0; } }
+@keyframes na-bit-zzz { 0% { transform: translate(-6px, 14px) scale(0.45); opacity: 0; } 20%, 70% { opacity: 1; } 100% { transform: translate(26px, -38px) scale(1.35); opacity: 0; } }
+@keyframes na-bit-orbit { 0%, 100% { transform: translate(-50px, 0); } 25% { transform: translate(0, 11px) scale(1.25); } 50% { transform: translate(50px, 0); } 75% { transform: translate(0, -11px) scale(0.7); opacity: 0.5; } }
+@keyframes na-bit-sign { 50% { transform: translate(172px, 33px) rotate(8deg); } }
+@keyframes na-bit-shake { 0%, 100% { transform: translate(-1.5px, 0); } 25% { transform: translate(1.5px, 1px); } 50% { transform: translate(-1px, -1px); } 75% { transform: translate(1.5px, 0); } }
+@keyframes na-bit-sway { 0%, 100% { transform: translateX(-5px); } 50% { transform: translateX(5px) translateY(3px); } }
+@keyframes na-bit-jump { 0%, 100% { transform: translateY(2px) ; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); } 45% { transform: translateY(-20px); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); } }
+@keyframes na-bit-land { 45% { transform: scale(0.65); opacity: 0.1; } }
+
+/* Less motion: the pose, face, colours and signs still tell the state. Signs that only show in flight get a resting place. */
+.na-bit[data-calm='true'] *, .na-bit[data-calm='true'] { animation: none !important; transition: none !important; }
+.na-bit[data-calm='true'] .na-bit-token { transform: translate(calc(var(--x) * 0.75), calc(var(--y) * 0.75)); }
+.na-bit[data-calm='true'] .na-bit-orbit:nth-child(1) { transform: translate(-40px, 0); }
+.na-bit[data-calm='true'] .na-bit-orbit:nth-child(3) { transform: translate(40px, 0); }
+.na-bit[data-calm='true'] .na-bit-zzz:nth-child(2) { transform: translate(14px, -18px) scale(1.2); }
+.na-bit[data-calm='true'] .na-bit-zzz:nth-child(3) { transform: translate(-6px, 12px) scale(0.6); }
+
+/* In the open world: below the name of the place, where nothing else lives. */
+.na-world-robot { position: absolute; left: 14px; top: 84px; pointer-events: none; }
+.na-world-robot[hidden] { display: none; }
+@media (max-height: 560px) { .na-world-robot { display: none; } }

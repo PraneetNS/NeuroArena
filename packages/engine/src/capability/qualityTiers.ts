@@ -277,6 +277,14 @@ export function selectQualityTier(profile: TierSelectionInput): TierSelectionRes
   return { tier, reason };
 }
 
+/**
+ * The best level Auto may climb to: only what the hardware rules out, never a benchmark score, which is
+ * taken while the world loads and is often far too low. Browsers report 8 GB for anything larger.
+ */
+export function tierCeiling(profile: TierSelectionInput): QualityTier {
+  return selectQualityTier({ ...profile, benchmarkScore: 1000, deviceMemoryGB: profile.deviceMemoryGB === 8 ? null : profile.deviceMemoryGB }).tier;
+}
+
 export function stepQualityTierDown(tier: QualityTier): QualityTier | null {
   const idx = QUALITY_TIER_ORDER.indexOf(tier);
   return idx > 0 ? QUALITY_TIER_ORDER[idx - 1] : null;

@@ -71,6 +71,7 @@ import {
   getValText,
   ITrainerBackend,
   createTrainerBackend,
+  markWebGpuUnusable,
   resolveTrainerOverride,
   selectEffectiveTrainerBackend,
   getTrainingBudget,
@@ -498,18 +499,10 @@ export class RealRuntime implements WorkbenchRuntime {
     let dFF = 384;
     let contextLen = 128;
 
-    if (preset === 'Pebble' || preset === 'PebbleXL') {
-      // Read from the shared table, so the Workbench, the Sprint and CPU training agree.
+    if (preset !== 'Custom') {
+      // Read from the shared table, so every screen and every way of training agree.
       ({ dModel, nLayers, nHeads, dFF, contextLen } = MODEL_PRESETS[preset].config);
-    } else if (preset === 'Scout') {
-      dModel = 96; nLayers = 3; nHeads = 3; dFF = 384; contextLen = 128;
-    } else if (preset === 'C') {
-      dModel = 64; nLayers = 2; nHeads = 2; dFF = 256; contextLen = 64;
-    } else if (preset === 'S') {
-      dModel = 128; nLayers = 4; nHeads = 4; dFF = 512; contextLen = 128;
-    } else if (preset === 'M') {
-      dModel = 192; nLayers = 6; nHeads = 6; dFF = 768; contextLen = 256;
-    } else if (preset === 'Custom') {
+    } else {
       dModel = d.dModel || 96;
       nLayers = d.nLayers || 3;
       nHeads = d.nHeads || 3;
@@ -701,6 +694,7 @@ export class RealRuntime implements WorkbenchRuntime {
 
   public async start(graph: GraphState): Promise<void> {
     this.reset();
+    this.fallbackReason = null;
 
     // 1. Synchronize all upstream pipeline nodes
     const datasetNode = graph.nodes.find(n => n.kind === 'dataset');
@@ -754,17 +748,49 @@ export class RealRuntime implements WorkbenchRuntime {
         await this.startWebGpuTraining(graph, tData);
         return;
       } catch (err: any) {
-        console.warn('[RealRuntime] WebGPU worker startup failed, falling back to CPU/WASM trainer:', err);
+        this.fallBackToCpu(graph, tData, err instanceof Error ? err.message : String(err));
+        return;
       }
     }
 
     // 4. Real CPU/WASM SIMD128 dedicated Web Worker trainer
-    // Not awaited: the loop runs until training ends, and callers open the Camp as soon as it starts.
+    this.runOnCpu(graph, tData);
+  }
+
+  /** Not awaited: the loop runs until training ends, and callers open the Camp as soon as it starts. */
+  private runOnCpu(graph: GraphState, tData: Partial<TrainerNodeData>): void {
     this.startCpuWasmTraining(graph, tData).catch((err) => {
       console.error('[RealRuntime] CPU training failed:', err);
       this.runningState = 'error';
       this.emitState('error', err instanceof Error ? err.message : String(err));
     });
+  }
+
+  /** Why this run had to leave the graphics card, or null when it did not. */
+  public fallbackReason: string | null = null;
+
+  /**
+   * Starts the run again with WebAssembly. The worker reports a missing or lost graphics device
+   * as an event, long after `start` returned, so this can happen at any moment of a run.
+   */
+  private fallBackToCpu(graph: GraphState, tData: Partial<TrainerNodeData>, reason: string): void {
+    console.warn('[RealRuntime] WebGPU does not work here, training with WebAssembly instead:', reason);
+    markWebGpuUnusable();
+    this.client?.terminate();
+    this.client = null;
+    const budget = this.getTrainingBudget();
+    // A model sized for a graphics card would take the processor many minutes.
+    const affordable = MODEL_PRESETS[budget.defaultPreset];
+    if (!this.activeModelConfig || countModelParams(this.activeModelConfig) > affordable.params) {
+      this.activeModelConfig = { ...affordable.config, vocabSize: this.tokenizer.vocabSize || 1024 };
+    }
+    this.history = [];
+    this.recentSteps = [];
+    this.currentStep = 0;
+    this.startTime = performance.now();
+    this.fallbackReason = reason;
+    // Steps were chosen for a graphics card too; this many take the processor about 25 seconds.
+    this.runOnCpu(graph, { ...tData, maxSteps: Math.min(this.maxSteps, 1200) });
   }
 
   private async startCpuWasmTraining(_graph: GraphState, tData: Partial<TrainerNodeData>): Promise<void> {
@@ -973,7 +999,7 @@ export class RealRuntime implements WorkbenchRuntime {
     };
   }
 
-  private async startWebGpuTraining(_graph: GraphState, tData: Partial<TrainerNodeData>): Promise<void> {
+  private async startWebGpuTraining(graph: GraphState, tData: Partial<TrainerNodeData>): Promise<void> {
     if (this.client) {
       try {
         this.client.terminate();
@@ -1068,6 +1094,11 @@ export class RealRuntime implements WorkbenchRuntime {
     });
 
     this.client.on('error', (err) => {
+      const neverStarted = this.currentStep === 0;
+      if (this.runningState === 'running' && (neverStarted || /^Device recovery failed/.test(err.message))) {
+        this.fallBackToCpu(graph, tData, err.message);
+        return;
+      }
       this.runningState = 'error';
       this.emitState('error', err.message);
     });
@@ -1512,7 +1543,7 @@ export class RealRuntime implements WorkbenchRuntime {
       }
 
       // Mined text was chosen on purpose, so it is never blamed as junk.
-      if (isLeaked || tag === 'ocr_noise' || tag === 'boilerplate' || (tag === 'off_domain' && !isMined(shard.sourceId))) {
+      if (isLeaked || tag === 'ocr_noise' || tag === 'poison' || tag === 'boilerplate' || (tag === 'off_domain' && !isMined(shard.sourceId))) {
         detrimentalShards.push({
           shardId: shard.shardId,
           tag,

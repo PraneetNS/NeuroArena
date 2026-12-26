@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { MineSite, STRIKES_PER_CRYSTAL } from '@na/engine';
-import { INGOTS, MINES, MineDef, MineId, MinesProgress, VaultManager, crystalPage, loadMinesProgress, mineTexts, saveMinesProgress } from '@na/game-core';
+import { INGOTS, MINES, MineDef, MineId, MinesProgress, VaultManager, crystalFault, crystalPage, loadMinesProgress, mineTexts, saveMinesProgress } from '@na/game-core';
 
 export const MAX_STAMINA = 100;
 const STAMINA_PER_SECOND = 5;
@@ -21,6 +21,8 @@ export interface MineStrike {
   /** Not enough stamina for this strike. */
   tired: boolean;
   cost: number;
+  /** The broken crystal carries noise, a copy or poison. */
+  faulty: boolean;
 }
 
 export class DataMines {
@@ -74,7 +76,7 @@ export class DataMines {
     const t = this.target(p);
     if (!t) return null;
     const cost = this.cost(t.mine.id);
-    const result: MineStrike = { mine: t.mine, broke: false, full: false, emptied: false, tired: false, cost };
+    const result: MineStrike = { mine: t.mine, broke: false, full: false, emptied: false, tired: false, cost, faulty: false };
     if (this.stamina < cost) {
       result.tired = true;
       return result;
@@ -89,6 +91,7 @@ export class DataMines {
       return result;
     }
     result.broke = true;
+    result.faulty = crystalFault(this.progress.mined[t.mine.id]) !== null;
     this.progress.mined[t.mine.id]++;
     this.progress.ingots += INGOTS.crystal;
     result.emptied = this.remaining(t.mine.id) === 0;

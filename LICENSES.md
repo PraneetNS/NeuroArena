@@ -48,4 +48,17 @@ Low-poly stylized nature models (Pines, Broadleaf Oaks, Boulders, Cliff Rocks) a
 
 ## Font Assets
 
-- `Fraunces`, `IBM Plex Sans`, and `IBM Plex Mono` are self-hosted via local WOFF2 packages under the SIL Open Font License (OFL 1.1).
+- `Chakra Petch`, `IBM Plex Sans`, and `IBM Plex Mono` are self-hosted via local WOFF2 packages under the SIL Open Font License (OFL 1.1).
+
+## Language Models and Runtime
+
+Downloaded by the player, not part of this repository:
+
+- SmolLM2 135M and 360M Instruct (Hugging Face): Apache License 2.0
+- all-MiniLM-L6-v2 (sentence-transformers, ONNX files by Xenova): Apache License 2.0
+
+Part of the build: Transformers.js (Apache License 2.0) and ONNX Runtime Web (MIT License).
+
+## Interface Libraries
+
+- `motion` (spring animation) and `@xyflow/react` (React Flow, the model graph): MIT License

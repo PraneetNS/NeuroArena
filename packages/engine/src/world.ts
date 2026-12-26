@@ -15,6 +15,7 @@ import './render/instancingFix.js';
 import * as THREE from 'three/webgpu';
 import { Player } from './player.js';
 import { TerrainManager, QualityTier } from './terrain/terrainManager.js';
+import { blueprintGrid } from './terrain/terrainMaterial.js';
 import { QUALITY_TIER_TABLE } from './capability/qualityTiers.js';
 import { ART_STYLES, ArtStyleId, getSavedArtStyle } from './art/artStyles.js';
 import { FreeFlyCamera } from './camera/freeFlyCamera.js';
@@ -53,6 +54,8 @@ export function getSavedRendererBackend(): RendererBackendPreference {
   }
   return 'auto';
 }
+
+const PULSE_SECONDS = 1.5;
 
 export class World {
   public scene: THREE.Scene;
@@ -433,13 +436,38 @@ export class World {
 
   private tier: QualityTier = 'high';
   private resolutionScale = 1;
-  public artStyle: ArtStyleId = 'diorama';
+  public artStyle: ArtStyleId = 'diorama' /* until init() applies the saved one */;
 
   /** Same world, drawn differently. */
   public setArtStyle(style: ArtStyleId): void {
     this.artStyle = style;
     this.environment.postProcessing.setStyle(style);
+    const blueprint = style === 'blueprint';
+    blueprintGrid.on.value = blueprint ? 1 : 0;
+    this.environment.grass.setSparse(blueprint);
     this.applyResolution();
+  }
+
+  private pulseAge = Infinity;
+  private pulseStrength = 0;
+
+  /** Sends one bright ring outward along the ground grid from the player. Only the blueprint style has a grid. */
+  public pulseGrid(strength = 1): void {
+    this.pulseAge = 0;
+    this.pulseStrength = strength;
+  }
+
+  private updatePulse(dt: number, from: THREE.Vector3): void {
+    const pulse = blueprintGrid.pulse.value;
+    if (this.pulseAge === 0) pulse.set(from.x, from.z, 0, 0);
+    if (this.pulseAge >= PULSE_SECONDS) {
+      pulse.w = 0;
+      return;
+    }
+    this.pulseAge += dt;
+    const t = Math.min(1, this.pulseAge / PULSE_SECONDS);
+    pulse.z = 70 * t;
+    pulse.w = this.pulseStrength * (1 - t) ** 1.5;
   }
 
   /** Below 1 when even the lowest tier is too slow. The last step also gives up the grass. */
@@ -468,6 +496,11 @@ export class World {
   public setQualityTier(tier: QualityTier): void {
     const spec = QUALITY_TIER_TABLE[tier];
     this.tier = tier;
+    if (typeof document !== 'undefined') {
+      // CSS drops its backdrop blur, which is costly over a moving 3D view.
+      if (tier === 'ultra-low' || tier === 'low') document.documentElement.dataset.glass = 'off';
+      else delete document.documentElement.dataset.glass;
+    }
     this.applyResolution();
 
     this.sunLight.castShadow = spec.shadowQuality === 'cascaded';
@@ -596,6 +629,7 @@ export class World {
 
     const pos = playerPos || this.camera.position;
     const elapsed = this.clock.getElapsedTime();
+    this.updatePulse(dt, pos);
 
     // 2. Update Streamed Terrain Chunks (Drifting cloud shadows & player worn paths)
     if (this.terrain) {

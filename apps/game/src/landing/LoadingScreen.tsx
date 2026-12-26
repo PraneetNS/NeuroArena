@@ -9,10 +9,10 @@ export interface LoadingScreenProps {
 
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({ progress, stepLabel }) => (
   <div className="na-loading">
-    <h1>NeuroArena</h1>
-    <div className="bar" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
-      <i style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
+    <h1>Neuro<span>Arena</span></h1>
+    <div className="bar" role="progressbar" aria-label="Loading" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
+      <i style={{ transform: `scaleX(${Math.min(100, Math.max(0, progress)) / 100})` }} />
     </div>
-    <p>{stepLabel}</p>
+    <p><span>{stepLabel}</span><b>{Math.round(progress)}%</b></p>
   </div>
 );

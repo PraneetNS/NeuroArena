@@ -8,6 +8,7 @@
  * - Shares trainer parameters or loads standalone FP16/FP32 checkpoints.
  */
 
+import { penaliseRepeats } from '../sampler.js';
 import { GPTConfig } from '../types.js';
 import { GpuContext } from './context.js';
 import { Xoshiro128StarStar } from '../rng.js';
@@ -19,6 +20,9 @@ export interface KvGenerateOptions {
   temperature?: number;
   topK?: number;
   topP?: number;
+  /** Drops guesses this much weaker than the best one. */
+  minP?: number;
+  repetitionPenalty?: number;
   seed?: number;
   stopTokens?: number[];
   signal?: AbortSignal;
@@ -616,7 +620,8 @@ export class GpuKvModel {
     temperature = 0.8,
     topK = 10,
     topP = 0.9,
-    rng: Xoshiro128StarStar
+    rng: Xoshiro128StarStar,
+    minP = 0
   ): { nextToken: number; entropy: number; surprise: number; top5: CandidateToken[] } {
     const vocabSize = logits.length;
     const temp = Math.max(1e-4, temperature);
@@ -658,6 +663,7 @@ export class GpuKvModel {
     let cumProb = 0;
     const nucleus: typeof candidates = [];
     for (const item of kFiltered) {
+      if (item.prob < kFiltered[0].prob * minP) break;
       nucleus.push(item);
       cumProb += item.prob;
       if (cumProb >= topP) break;
@@ -728,7 +734,8 @@ export class GpuKvModel {
       if (options.signal?.aborted) break;
 
       // Sample next token from latest logits
-      const sampled = GpuKvModel.sampleNextToken(logits, temperature, topK, topP, rng);
+      penaliseRepeats(logits, history.slice(-contextLen), options.repetitionPenalty ?? 1);
+      const sampled = GpuKvModel.sampleNextToken(logits, temperature, topK, topP, rng, options.minP);
       const nextToken = sampled.nextToken;
 
       // Check stop tokens

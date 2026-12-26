@@ -145,6 +145,18 @@ The repository includes a root `vercel.json` configured as follows:
 
 ---
 
+## Optional: online saves and rankings
+
+Deploy `apps/server` first (see [its README](../apps/server/README.md)), then set `VITE_ONLINE_URL` to its address in the site's build environment. Without the variable the site stays fully static and shows no online features.
+
+---
+
+### Language models
+
+Players fetch the companions' model from Hugging Face, whose CDN allows it. To serve it yourself, copy the three model folders listed in `apps/game/src/mind/models.ts` to any CDN with the same paths, allow your site through CORS, and build with `VITE_MODEL_HOST=https://models.example.com`. Browsers keep the files after the first download.
+
+---
+
 ## 4. Local Preview Server Verification
 
 To verify the production build locally with exact production HTTP headers and routing:

@@ -24,6 +24,7 @@ export type TutorialStepId =
   | 'fen_observatory_unlocked'
   | 'mine_arrival'
   | 'mine_crystal'
+  | 'refine_crystals'
   | 'forge_tokenizer'
   | 'reactor_practice'
   | 'ghost_hunt'
@@ -34,7 +35,7 @@ export type TutorialStepId =
 export type TutorialSectionId = 'harvest' | 'cleaning' | 'workbench' | 'training' | 'evaluation' | 'loom' | 'mines' | 'rig';
 
 /** Where Lumen points while a step is active; the game resolves it to a live world position. */
-export type TutorialTarget = 'nearest-page' | 'starter-cache' | 'oracle' | 'loom' | 'mine' | 'forge' | 'reactor' | 'ghost' | 'door';
+export type TutorialTarget = 'nearest-page' | 'starter-cache' | 'oracle' | 'loom' | 'mine' | 'refinery' | 'forge' | 'reactor' | 'ghost' | 'door';
 
 export type TutorialEventType =
   | 'player_moved'
@@ -57,6 +58,7 @@ export type TutorialEventType =
   | 'observatory_entered'
   | 'mine_visited'
   | 'crystal_mined'
+  | 'refinery_run'
   | 'tokenizer_forged'
   | 'reactor_practiced'
   | 'ghost_banished'

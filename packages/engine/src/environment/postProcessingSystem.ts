@@ -60,7 +60,7 @@ export class PostProcessingSystem {
       const scenePass = styled ? pass(this.scene, this.camera, { samples: 0 }) : pass(this.scene, this.camera);
       this.scenePass = scenePass as unknown as typeof this.scenePass;
       const sceneColor = scenePass.getTextureNode();
-      const glow = this.config.enableBloom
+      const glow = this.config.enableBloom && !styled
         ? bloom(sceneColor, this.config.bloomStrength, 0.55, this.config.bloomThreshold)
         : null;
       this.disposables.push(scenePass as { dispose?: () => void });
@@ -83,7 +83,12 @@ export class PostProcessingSystem {
 
       const post = new THREE.PostProcessing(this.renderer);
       const art = buildArtStyle(this.style, sceneColor, scenePass.getTextureNode('depth'),
-        Boolean((this.renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend));
+        Boolean((this.renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend),
+        this.config.enableBloom ? (light) => {
+          const halo = bloom(light, 0.55, 0.35, 0);
+          this.disposables.push(halo as { dispose?: () => void });
+          return halo;
+        } : undefined);
       if (art) {
         post.outputColorTransform = false;
         post.outputNode = this.config.enableAntialiasing && this.style !== 'pixel' ? fxaa(art) : art;

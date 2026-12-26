@@ -97,8 +97,8 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
               {/* Summary Banner */}
               <div
                 style={{
-                  backgroundColor: 'rgba(232, 163, 61, 0.1)',
-                  border: '1px solid rgba(232, 163, 61, 0.3)',
+                  backgroundColor: 'rgba(34, 211, 238, 0.1)',
+                  border: '1px solid rgba(34, 211, 238, 0.3)',
                   padding: '14px 16px',
                   borderRadius: '6px',
                   fontSize: 'var(--na-text-sm)',

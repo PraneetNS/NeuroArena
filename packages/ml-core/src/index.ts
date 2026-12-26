@@ -35,3 +35,10 @@ export * from './trainerFactory.js';
 export { GENERATED_RESULTS, PERPLEXITY_CANONICAL } from './generatedResults.js';
 
 
+
+// One colour per token id, everywhere
+export * from './tokenColor.js';
+
+// Small add-ons that teach a finished model something new
+export * from './lora/lora.js';
+export * from './lora/loraClient.js';

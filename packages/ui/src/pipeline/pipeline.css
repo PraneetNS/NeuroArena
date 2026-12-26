@@ -1,0 +1,159 @@
+/* The live neural pipeline: a look inside the model, and the light that travels along every connection. */
+
+/* --- Travelling light (also used by the Workbench graph) --- */
+.na-pulse {
+  offset-rotate: auto;
+  offset-distance: 0%;
+  animation: na-pulse 3s linear infinite;
+  pointer-events: none;
+}
+/* A correction crosses each connection in turn, output first, then the wave rests. */
+.na-pulse--back { offset-rotate: auto 180deg; animation-name: na-pulse-back; animation-fill-mode: backwards; }
+@keyframes na-pulse {
+  0% { offset-distance: 0%; opacity: 0; }
+  12%, 88% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+@keyframes na-pulse-back {
+  0% { offset-distance: 100%; opacity: 0; }
+  1%, 7% { opacity: 1; }
+  8% { offset-distance: 0%; opacity: 0; }
+  100% { offset-distance: 0%; opacity: 0; }
+}
+[data-asleep='true'] .na-pulse { animation-play-state: paused; }
+
+/* --- The panel --- */
+.na-neural {
+  --na-spring: linear(0, 0.3 9%, 0.8 22%, 1.02 32%, 1.05 40%, 1.01 58%, 0.998 72%, 1);
+  position: relative;
+  flex: 0 0 clamp(286px, 41vh, 440px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.07), transparent 45%), var(--na-glass);
+  backdrop-filter: var(--na-glass-blur);
+  border-top: 1px solid var(--na-glass-edge);
+}
+
+.na-neural-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--na-space-3);
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--na-space-4);
+  border: 0;
+  background: transparent;
+  color: var(--na-text-secondary);
+  font-family: var(--na-font-ui);
+  font-size: var(--na-text-xs);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--na-duration-fast), color var(--na-duration-fast);
+}
+.na-neural-bar:hover { background: rgba(167, 139, 250, 0.08); color: var(--na-text); }
+.na-neural-bar:focus-visible { box-shadow: inset 0 0 0 2px var(--na-accent) !important; }
+.na-neural-bar--shut {
+  height: 38px;
+  background: var(--na-glass);
+  backdrop-filter: var(--na-glass-blur);
+  border-top: 1px solid var(--na-glass-edge);
+}
+.na-neural-bar svg { color: var(--na-weight); flex: none; }
+.na-neural-bar strong { font-family: var(--na-font-display); font-size: var(--na-text-sm); font-weight: 600; color: var(--na-text); }
+.na-neural-bar b { font-family: var(--na-font-mono); font-weight: 500; color: var(--na-weight); }
+.na-neural-bar em { margin-left: auto; font-style: normal; color: var(--na-accent); }
+
+.na-neural-flow { flex: 1; min-height: 0; position: relative; }
+.na-neural-wait { flex: 1; display: grid; place-items: center; margin: 0; color: var(--na-muted); font-size: var(--na-text-sm); }
+.na-neural-hint {
+  flex: none;
+  margin: 0;
+  padding: 3px var(--na-space-4) 8px;
+  min-height: 29px;
+  font-size: var(--na-text-xs);
+  line-height: 18px;
+  color: var(--na-text-secondary);
+}
+
+/* --- React Flow, dressed for the blueprint --- */
+.na-neural-flow .react-flow { color-scheme: dark; --xy-background-color: transparent; }
+.na-neural-flow .react-flow__node { transition: transform 0.55s var(--na-spring); }
+.na-neural-flow[data-calm] .react-flow__node { transition: none; }
+.na-neural-flow .react-flow__handle { min-width: 0; min-height: 0; width: 0; height: 0; border: 0; opacity: 0; }
+.na-neural-flow .react-flow__attribution { background: transparent; opacity: 0.55; }
+.na-neural-flow .react-flow__attribution a { color: var(--na-muted); }
+
+/* --- Connections: the wider the model, the thicker the pipe --- */
+.na-pipe { fill: none; animation: na-pipe-in 0.45s ease-out backwards; }
+.na-pipe-bed { stroke: currentColor; stroke-linecap: round; transition: stroke-width 0.5s var(--na-spring), stroke 0.6s; }
+.na-pipe-core { stroke: currentColor; stroke-width: 1.4; opacity: 0.75; transition: stroke 0.6s; }
+.na-pipe[data-skip] .na-pipe-bed { display: none; }
+.na-pipe[data-skip] .na-pipe-core { stroke-dasharray: 3 5; opacity: 0.5; }
+.na-neural-flow[data-calm] .na-pipe { animation: none; }
+.na-neural-flow[data-calm] .na-pipe-bed { transition: none; }
+@keyframes na-pipe-in { from { opacity: 0; } }
+
+/* --- One part of the model --- */
+.na-layer-frame {
+  width: 100%;
+  height: 100%;
+  border: 1px dashed rgba(167, 139, 250, 0.28);
+  border-radius: 12px;
+  background: rgba(167, 139, 250, 0.035);
+}
+.na-layer-frame span {
+  position: absolute; top: 4px; left: 12px;
+  font-family: var(--na-font-display); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em;
+  color: var(--na-weight);
+}
+
+.na-part {
+  --part: var(--na-weight);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 8px 11px 10px;
+  overflow: hidden;
+  text-align: left;
+  color: var(--na-text);
+  font-family: var(--na-font-ui);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--part) 11%, transparent), transparent 60%), #0b0f16;
+  border: 1px solid color-mix(in srgb, var(--part) 45%, transparent);
+  border-radius: var(--na-radius-lg);
+  pointer-events: auto;
+  cursor: help;
+  transition: border-color var(--na-duration-base), box-shadow var(--na-duration-base);
+}
+.na-part:hover { border-color: var(--part); box-shadow: 0 0 18px color-mix(in srgb, var(--part) 32%, transparent); }
+.na-part[data-part='tokens'], .na-part[data-part='embedding'] { --part: var(--na-token); }
+.na-part[data-part='output'] { --part: var(--na-token); }
+.na-part[data-good] { --part: var(--na-loss-low); box-shadow: var(--na-glow-loss); }
+.na-part[data-wrong] { --part: var(--na-danger); }
+
+.na-part-title { font-family: var(--na-font-display); font-size: 15px; font-weight: 600; line-height: 19px; }
+.na-part-shape { font-family: var(--na-font-mono); font-size: 12.5px; line-height: 17px; color: var(--part); white-space: nowrap; }
+.na-part-weights { font-size: 12px; line-height: 16px; color: var(--na-muted); white-space: nowrap; }
+.na-part-weights b { display: inline-block; font-family: var(--na-font-mono); font-size: 12.5px; font-weight: 500; color: var(--na-text); }
+.na-part-more { flex: 1; font-family: var(--na-font-display); font-size: 24px; line-height: 32px; font-weight: 700; color: var(--part); }
+/* How much of the whole model lives here. */
+.na-part-share { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.05); }
+.na-part-share i { display: block; height: 100%; background: var(--part); transform-origin: 0 0; }
+
+.na-part-pic { flex: 1; min-height: 0; margin: 5px 0 6px; display: flex; }
+.na-part-pic i { display: block; background: var(--part); border-radius: 1px; }
+.na-part-bars { align-items: center; gap: 3px; }
+.na-part-bars i { width: 7px; height: 100%; opacity: 0.8; }
+.na-part-bars--feedForward { gap: 4px; }
+.na-part-bars--feedForward i { width: 11px; }
+.na-part-bars--output { align-items: flex-end; }
+.na-part-bars--output i { transform-origin: 50% 100%; opacity: 0.4; }
+.na-part-bars--output i:nth-child(4) { opacity: 1; }
+.na-part-lanes { flex-direction: column; justify-content: center; gap: 2px; }
+.na-part-lanes i { flex: 0 1 5px; min-height: 1px; width: 100%; transform-origin: 0 50%; background: linear-gradient(90deg, var(--part), color-mix(in srgb, var(--part) 25%, transparent)); }
+.na-part-chips { align-items: center; gap: 3px; }
+.na-part-chips i { height: 13px; border-radius: 3px; opacity: 0.35; }
+.na-part-chips i:nth-child(2n) { opacity: 0.8; }

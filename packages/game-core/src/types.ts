@@ -15,6 +15,9 @@ export type QualityTag =
   | 'off_domain'
   | 'leaked_val';
 
+/** Only mined crystals can be poisoned; the pages of the open world never are. */
+export type PageTag = QualityTag | 'poison';
+
 export interface Position3D {
   x: number;
   y: number;
@@ -26,7 +29,7 @@ export interface Shard {
   text: string;
   sourceId: string;
   position: Position3D;
-  tag: QualityTag; // HIDDEN ground-truth quality tag
+  tag: PageTag; // HIDDEN ground-truth quality tag
   regionId: string;
   length: number;
 }
@@ -69,8 +72,14 @@ export interface VaultEntry {
   status: 'keep' | 'discard';
   sourceId: string;
   regionId: string;
-  tag?: QualityTag;
+  tag?: PageTag;
   isRevealed?: boolean;
+  /** The text before the Refinery changed it, so a run can be repeated or undone. */
+  rawText?: string;
+  /** Set when the Refinery, not the player, threw the page away: the filter's name. */
+  refinedBy?: string;
+  /** This crystal's fault was put right once, and paid for. */
+  purified?: boolean;
 }
 
 export interface LensRule {

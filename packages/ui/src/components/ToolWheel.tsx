@@ -161,7 +161,7 @@ export const ToolWheel: React.FC<ToolWheelProps> = ({
                 isHighlighted
                   ? 'var(--na-accent-muted)'
                   : isSelected
-                  ? 'rgba(232, 163, 61, 0.25)'
+                  ? 'rgba(34, 211, 238, 0.25)'
                   : 'var(--na-surface)'
               }
               stroke={

@@ -108,11 +108,18 @@ export function setTrainerOverride(mode: TrainerOverride): void {
   }
 }
 
+let webGpuFailed = false;
+/** Called when WebGPU is announced by the browser but does not work; training uses WebAssembly from then on. */
+export function markWebGpuUnusable(unusable = true): void {
+  webGpuFailed = unusable;
+}
+
 export function selectEffectiveTrainerBackend(
   deviceTrainingBackend: 'webgpu' | 'cpu-wasm' | 'none',
   override: TrainerOverride = resolveTrainerOverride()
 ): TrainerBackendKind | 'none' {
   if (override === 'cpu') return 'cpu-wasm';
+  if (webGpuFailed && deviceTrainingBackend === 'webgpu') return 'cpu-wasm';
   if (override === 'webgpu') return deviceTrainingBackend === 'webgpu' ? 'webgpu' : 'cpu-wasm';
   return deviceTrainingBackend;
 }

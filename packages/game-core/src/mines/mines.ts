@@ -4,6 +4,8 @@
  */
 import { Shard } from '../types.js';
 import { ShardGenerator } from '../generator.js';
+import { CrystalFault, copiedFrom, crystalFault, rawCrystalText } from './faults.js';
+import type { VaultEntry } from '../types.js';
 import { PYTHON_EXAM, WIKI_EXAM, pythonCrystals, wikiCrystals } from './mineTexts.js';
 
 export type MineId = 'forest' | 'swamp' | 'ruins';
@@ -31,6 +33,8 @@ export const MINES: readonly MineDef[] = [
   { id: 'ruins', name: 'The Ancient Wiki Ruins', x: -70, z: 230, radius: 58, color: 0xf0b45a, hex: '#f0b45a', regionId: 'wiki_ruins', what: 'Encyclopedia entries with their markup', ghostPrompt: '== Oxygen ==\nOxygen is a', arena: { x: -70, z: 272 } }
 ];
 
+/** The Refinery, on the west side of the clearing. */
+export const REFINERY_SITE = { x: -16, z: -4 };
 /** The Attention Reactor's practice ground, west of the clearing. */
 export const REACTOR_SITE = { x: -34, z: -18 };
 
@@ -60,14 +64,65 @@ export const mineExam = (id: 'swamp' | 'ruins'): string => (id === 'swamp' ? PYT
 
 export const isMined = (sourceId: string | undefined): boolean => Boolean(sourceId?.startsWith('mine-'));
 
+/** A crystal as it is mined, faults included (see faults.ts). `mineTexts` holds the sound text. */
 export function crystalPage(id: MineId, index: number): Shard | null {
   const mine = mineById(id);
-  const text = mineTexts(id)[index];
-  if (!text) return null;
+  const supply = mineTexts(id);
+  if (!supply[index]) return null;
+  const text = rawCrystalText(id, index, supply);
+  const fault = crystalFault(index);
   return {
     id: `mine-${id}-${String(index).padStart(3, '0')}`, text, sourceId: `mine-${id}`, regionId: mine.regionId,
-    position: { x: mine.x, y: 0, z: mine.z }, tag: id === 'forest' ? 'clean' : 'off_domain', length: text.length
+    position: { x: mine.x, y: 0, z: mine.z }, tag: fault ? FAULT_TAGS[fault] : soundTag(id), length: text.length
   };
+}
+
+const FAULT_TAGS = { noise: 'ocr_noise', duplicate: 'duplicate', poison: 'poison' } as const;
+const soundTag = (id: MineId): 'clean' | 'off_domain' => (id === 'forest' ? 'clean' : 'off_domain');
+
+// ---------------------------------------------------------------- The assay
+
+/**
+ * `sound`: exactly the text the crystal should hold, or a copy rightly thrown away.
+ * `dirty`: still carries its fault. `damaged`: good text was lost to a filter.
+ */
+export type AssayResult = 'sound' | 'dirty' | 'damaged';
+
+export interface AssayedCrystal {
+  id: string;
+  fault: CrystalFault | null;
+  result: AssayResult;
+}
+
+const letters = (text: string): string => text.replace(/\s+/g, '');
+
+/** Compares what the Refinery left of each mined crystal with what it should hold. Pages the player threw away by hand are not judged. */
+export function assayCrystals(entries: readonly VaultEntry[]): AssayedCrystal[] {
+  const keptIds = new Set(entries.filter((e) => e.status === 'keep').map((e) => e.shardId));
+  const out: AssayedCrystal[] = [];
+  for (const e of entries) {
+    const [, id, digits] = /^mine-(forest|swamp|ruins)-(\d+)$/.exec(e.shardId) ?? [];
+    const thrownAway = e.status === 'discard';
+    if (!id || (thrownAway && !e.refinedBy)) continue;
+    const index = Number(digits);
+    const texts = mineTexts(id as MineId);
+    if (!texts[index]) continue;
+    // Crystals mined before faults existed hold sound text under the same id. Anything else unknown is not judged.
+    const raw = e.rawText ?? e.text;
+    const fault = raw === texts[index] ? null : crystalFault(index);
+    if (raw !== texts[index] && raw !== rawCrystalText(id as MineId, index, texts)) continue;
+    let result: AssayResult;
+    if (fault === 'duplicate') {
+      const original = `mine-${id}-${String(copiedFrom(index)).padStart(3, '0')}`;
+      result = thrownAway ? 'sound' : keptIds.has(original) ? 'dirty' : 'sound';
+    } else if (thrownAway) result = 'damaged';
+    else {
+      const [is, should] = [letters(e.text), letters(texts[index])];
+      result = is === should ? 'sound' : is.length > should.length ? 'dirty' : 'damaged';
+    }
+    out.push({ id: e.shardId, fault, result });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- Ghosts
@@ -88,7 +143,7 @@ export const ANVIL_LIMITS: readonly number[] = [512, 1024, 1536, 2048];
 /** Ingots to reach the next level from this one. */
 export const ANVIL_COSTS: readonly number[] = [8, 20, 40];
 export const FORGE_SIZES: readonly number[] = [320, 512, 768, 1024, 1536, 2048];
-export const INGOTS = { crystal: 1, ghost: 8, practice: 2 } as const;
+export const INGOTS = { crystal: 1, purified: 1, ghost: 8, practice: 2 } as const;
 
 const STAMINA_PER_STRIKE = 9;
 /** Pieces per character of unseen plays under the standard tokenizer: the yardstick for effort. */
@@ -113,6 +168,8 @@ export interface MinesProgress {
   banished: Partial<Record<MineId, string>>;
   ghosts: number;
   practice: number;
+  /** Faulty crystals the Refinery has put right. */
+  purified: number;
 }
 
 const KEY = 'na_mines_v1';
@@ -124,7 +181,7 @@ export function loadMinesProgress(): MinesProgress {
   const banished: MinesProgress['banished'] = {};
   for (const m of MINES) if (typeof saved.banished?.[m.id] === 'string') banished[m.id] = saved.banished[m.id];
   return {
-    ingots: count(saved.ingots), anvilLevel: count(saved.anvilLevel, ANVIL_LIMITS.length - 1), ghosts: count(saved.ghosts), practice: count(saved.practice),
+    ingots: count(saved.ingots), anvilLevel: count(saved.anvilLevel, ANVIL_LIMITS.length - 1), ghosts: count(saved.ghosts), practice: count(saved.practice), purified: count(saved.purified),
     mined: { forest: count(saved.mined?.forest), swamp: count(saved.mined?.swamp), ruins: count(saved.mined?.ruins) },
     visited: Array.isArray(saved.visited) ? MINES.map((m) => m.id).filter((id) => saved.visited.includes(id)) : [],
     banished

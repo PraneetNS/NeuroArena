@@ -46,7 +46,7 @@ export interface TextGenerator {
   destroy?(): void;
   generate(
     prompt: string,
-    options: { temperature?: number; topK?: number; topP?: number; repetitionPenalty?: number; maxTokens?: number; seed?: number; signal?: AbortSignal }
+    options: { temperature?: number; topK?: number; topP?: number; minP?: number; repetitionPenalty?: number; maxTokens?: number; seed?: number; signal?: AbortSignal }
   ): AsyncIterable<{ token: string; tokenId: number; step: number; entropy: number; surprise: number; top5: Array<{ id: number; prob: number; logit: number; tokenStr?: string }> }>;
 }
 

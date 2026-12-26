@@ -1,13 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GraphNode as GraphNodeType, GraphEdge, PortDefinition } from '../types.js';
-import { GraphNode } from './GraphNode.js';
+import { GraphNode, portY } from './GraphNode.js';
+import { useCalm } from '../../motion/index.js';
+import { Pulses } from '../../pipeline/Pulses.js';
+import { pulseSize } from '../../pipeline/pulse.js';
 
 export interface CanvasGridProps {
   nodes: GraphNodeType[];
   edges: GraphEdge[];
   selectedNodeIds: string[];
   isRunning: boolean;
-  onSelectNode: (e: React.MouseEvent, id: string) => void;
+  /** Pace of the travelling light, from pulseRate(). */
+  pulseRate: number;
+  dModel: number;
+  batchSize: number;
+  isLossFalling: boolean;
+  onSelectNode: (e: React.MouseEvent | React.KeyboardEvent, id: string) => void;
   onMoveNode: (id: string, dx: number, dy: number) => void;
   onConnectPorts: (sourceNodeId: string, sourcePortId: string, targetNodeId: string, targetPortId: string) => void;
   onOpenCodex: (node: GraphNodeType) => void;
@@ -20,6 +28,10 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
   edges,
   selectedNodeIds,
   isRunning,
+  pulseRate,
+  dModel,
+  batchSize,
+  isLossFalling,
   onSelectNode,
   onMoveNode,
   onConnectPorts,
@@ -30,6 +42,10 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
   // Pan and Zoom transform state
   const [pan, setPan] = useState({ x: 80, y: 80 });
   const [zoom, setZoom] = useState(1.0);
+  /** Glides for a moment when the view refits itself, never while the player pans or zooms. */
+  const [isFitting, setIsFitting] = useState(false);
+  const calm = useCalm();
+  const size = useMemo(() => pulseSize(dModel, batchSize), [dModel, batchSize]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   // Show the whole pipeline when the canvas first appears, changes size, or gains a node.
@@ -44,8 +60,9 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
       const left = Math.min(...all.map((n) => n.x));
       const top = Math.min(...all.map((n) => n.y));
       const width = Math.max(...all.map((n) => n.x + n.width)) - left;
-      const height = Math.max(...all.map((n) => n.y + n.height)) - top + 60;
-      const scale = Math.min(1.15, (el.clientWidth - 48) / width, (el.clientHeight - 48) / height);
+      const height = Math.max(...all.map((n) => n.y + n.height)) - top + 96; // cards grow with their text, and long connections hang below
+      const scale = Math.min(1.15, (el.clientWidth - 56) / width, (el.clientHeight - 28) / height);
+      setIsFitting(true);
       setZoom(scale);
       setPan({ x: (el.clientWidth - width * scale) / 2 - left * scale, y: (el.clientHeight - height * scale) / 2 - top * scale });
     };
@@ -54,6 +71,19 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
     observer.observe(el);
     return () => observer.disconnect();
   }, [nodes.length]);
+  useEffect(() => {
+    if (!isFitting) return;
+    const t = setTimeout(() => setIsFitting(false), 500);
+    return () => clearTimeout(t);
+  }, [isFitting]);
+  // Nothing moves while nobody can see it.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const seen = new IntersectionObserver(([entry]) => { el.dataset.asleep = String(!entry.isIntersecting); });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
   const isPanning = useRef(false);
   const startPanPos = useRef({ x: 0, y: 0 });
 
@@ -87,6 +117,7 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
     const newPanX = mouseX - (mouseX - pan.x) * (newZoom / zoom);
     const newPanY = mouseY - (mouseY - pan.y) * (newZoom / zoom);
 
+    setIsFitting(false);
     setZoom(newZoom);
     setPan({ x: newPanX, y: newPanY });
   };
@@ -108,6 +139,7 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
     } else {
       // Pan canvas
       isPanning.current = true;
+      setIsFitting(false);
       startPanPos.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
       onClearSelection();
     }
@@ -156,7 +188,7 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
     // Output port is on right side
     const startX = node.x + node.width;
     const portIndex = node.outputs.findIndex((p) => p.id === port.id);
-    const startY = node.y + 70 + portIndex * 24;
+    const startY = node.y + portY(portIndex);
 
     setDraggingEdge({
       sourceNodeId: nodeId,
@@ -192,19 +224,24 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
       const idx = node.inputs.findIndex((p) => p.id === portId);
       return {
         x: node.x,
-        y: node.y + 70 + (idx >= 0 ? idx * 24 : 0)
+        y: node.y + portY(Math.max(0, idx))
       };
     } else {
       const idx = node.outputs.findIndex((p) => p.id === portId);
       return {
         x: node.x + node.width,
-        y: node.y + 70 + (idx >= 0 ? idx * 24 : 0)
+        y: node.y + portY(Math.max(0, idx))
       };
     }
   };
 
   // Bezier curve path helper
   const getBezierPath = (x1: number, y1: number, x2: number, y2: number) => {
+    // A connection that passes other nodes hangs below them, so it does not seem to join them.
+    if (x2 - x1 > 200) {
+      const drop = Math.max(y1, y2) + Math.min(240, 170 + (x2 - x1) * 0.07);
+      return `M ${x1} ${y1} C ${x1 + 90} ${drop}, ${x2 - 90} ${drop}, ${x2} ${y2}`;
+    }
     const dx = Math.abs(x2 - x1) * 0.55;
     const cx1 = x1 + Math.max(30, dx);
     const cy1 = y1;
@@ -217,15 +254,14 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
   const getEdgeColor = (type: string) => {
     switch (type) {
       case 'Dataset':
-        return '#4FB3A9';
       case 'TokenStream':
-        return '#E8A33D';
+        return 'var(--na-token)';
       case 'Model':
-        return '#B48EE0';
+        return 'var(--na-weight)';
       case 'Metrics':
-        return '#6BBF7A';
+        return 'var(--na-loss-low)';
       default:
-        return '#9AA3AE';
+        return '#93A1B0';
     }
   };
 
@@ -272,7 +308,7 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
 
       {/* World Plane transformed by pan and zoom */}
       <div
-        className="na-workbench-world"
+        className={`na-workbench-world ${isFitting ? 'is-fitting' : ''}`}
         style={{
           transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`
         }}
@@ -286,27 +322,24 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
             const p1 = getPortCoordinates(edge.sourceNodeId, edge.sourcePortId, false);
             const p2 = getPortCoordinates(edge.targetNodeId, edge.targetPortId, true);
             const pathData = getBezierPath(p1.x, p1.y, p2.x, p2.y);
-            const edgeCol = getEdgeColor(edge.type);
+            const intoEvaluator = edge.type === 'Model' && nodes.find((n) => n.id === edge.targetNodeId)?.kind === 'evaluator';
+            const edgeCol = intoEvaluator && isRunning && isLossFalling ? 'var(--na-loss-low)' : getEdgeColor(edge.type);
+            const length = Math.hypot(p2.x - p1.x, p2.y - p1.y) * 1.15;
 
             return (
               <g key={edge.id}>
-                {/* Glow/Underline for edge */}
-                <path d={pathData} stroke="rgba(0,0,0,0.5)" strokeWidth="4.5" fill="none" />
+                {/* Glow around the edge: thicker for wider models and bigger batches */}
+                <path d={pathData} stroke={edgeCol} strokeWidth={size.pipe * 0.8} opacity={0.08 + 0.1 * size.glow} fill="none" />
                 {/* Main colored bezier edge */}
                 <path
                   d={pathData}
                   stroke={edgeCol}
                   className="na-edge-path"
                 />
-                {/* Active Data Flow Particles (animated dasharray when runtime active) */}
-                {isRunning && (
-                  <path
-                    d={pathData}
-                    stroke="#FFFFFF"
-                    strokeWidth="2.5"
-                    className="na-edge-flow-particle"
-                    fill="none"
-                  />
+                {!calm && <Pulses path={pathData} length={length} color={edgeCol} radius={size.radius} glow={size.glow} rate={pulseRate} count={length > 200 ? 2 : 1} />}
+                {/* Corrections go back from the trainer to the model. */}
+                {!calm && isRunning && edge.type === 'Model' && !intoEvaluator && (
+                  <Pulses path={pathData} length={length} color="var(--na-weight)" radius={size.radius * 1.4} glow={1} rate={1} backward={0} />
                 )}
               </g>
             );
@@ -354,7 +387,7 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
               top: `${Math.min(marquee.startY, marquee.currentY)}px`,
               width: `${Math.abs(marquee.currentX - marquee.startX)}px`,
               height: `${Math.abs(marquee.currentY - marquee.startY)}px`,
-              backgroundColor: 'rgba(232, 163, 61, 0.12)',
+              backgroundColor: 'rgba(34, 211, 238, 0.12)',
               border: '1px solid var(--na-accent)',
               borderRadius: '2px',
               pointerEvents: 'none'

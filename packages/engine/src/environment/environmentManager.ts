@@ -181,7 +181,7 @@ export class EnvironmentManager {
 
     // 4. Update Fog & Light Shafts
     this.fog.enabled = this.features.fog;
-    this.fog.enableLightShafts = this.features.lightShafts;
+    this.fog.enableLightShafts = this.features.lightShafts && QUALITY_TIER_TABLE[this.currentQuality].lightShafts;
     this.fog.update(timeState);
 
     // 5. Update Grass System & Player Trampling
@@ -211,7 +211,7 @@ export class EnvironmentManager {
       this.water.group.visible = false;
     }
     // 8. Update Atmosphere Particles
-    if (this.features.particles) {
+    if (this.features.particles && QUALITY_TIER_TABLE[this.currentQuality].atmosphereParticles > 0) {
       this.particles.group.visible = true;
       this.particles.update(dt, timeState, this.camera.position);
     } else {

@@ -1,12 +1,13 @@
 /* ==========================================================================
-   NEUROARENA DESIGN SYSTEM — A SCHOLARLY EXPLORER'S INSTRUMENT
-   Calm. Warm. Precise. Restraint over decoration.
+   NEUROARENA DESIGN SYSTEM — THE NEON BLUEPRINT
+   Dark slate, frosted glass, hairlines of light. Colour always means something:
+   cyan is tokens and actions, purple is weights, emerald is low loss.
    ========================================================================== */
 
 /* 1. Self-hosted font imports via fontsource */
-@import '@fontsource/fraunces/400.css';
-@import '@fontsource/fraunces/600.css';
-@import '@fontsource/fraunces/700.css';
+@import '@fontsource/chakra-petch/500.css';
+@import '@fontsource/chakra-petch/600.css';
+@import '@fontsource/chakra-petch/700.css';
 @import '@fontsource/ibm-plex-sans/400.css';
 @import '@fontsource/ibm-plex-sans/500.css';
 @import '@fontsource/ibm-plex-sans/600.css';
@@ -16,11 +17,18 @@
 @import './workbench.css';
 @import './hud.css';
 @import './lab.css';
+@import './vault.css';
+@import './study.css';
+@import '../juice/juice.css';
+@import '../mascot/mascot.css';
+@import '../pipeline/pipeline.css';
+@import '../landscape/landscape.css';
+@import '../beams/beams.css';
 
 :root {
   color-scheme: dark; /* scrollbars and form controls match the panels */
   /* Typography Families */
-  --na-font-display: 'Fraunces', Georgia, serif;
+  --na-font-display: 'Chakra Petch', 'IBM Plex Sans', system-ui, sans-serif;
   --na-font-ui: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --na-font-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
 
@@ -59,10 +67,10 @@
 
   /* Consistent Radii (Small and Restrained) */
   --na-radius-none: 0px;
-  --na-radius-sm: 2px;
-  --na-radius-base: 4px;
-  --na-radius-md: 6px;
-  --na-radius-lg: 8px;
+  --na-radius-sm: 3px;
+  --na-radius-base: 5px;
+  --na-radius-md: 7px;
+  --na-radius-lg: 10px;
   --na-radius-full: 9999px;
 
   /* Layering / Z-Index */
@@ -85,41 +93,57 @@
   --na-ease-standard: cubic-bezier(0.2, 0.0, 0, 1.0);
   --na-ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1.0);
   --na-ease-exit: cubic-bezier(0.3, 0.0, 0.8, 0.15);
+  --na-ease-spring: linear(0, 0.102, 0.314, 0.54, 0.732, 0.872, 0.962, 1.012, 1.034, 1.038, 1.033, 1.025, 1.016, 1.009, 1.004, 1.001, 1); /* the same curve as SPRING_EASE in motion/ease.ts */
 
-  /* Default Dark Palette (Calm Scholarly Instrument) */
-  --na-ink: #0E1116;
-  --na-surface: #151A21;
-  --na-raised: #1D242D;
-  --na-overlay: rgba(14, 17, 22, 0.82);
-  --na-line: #2A333F;
-  --na-line-strong: #3A4657;
+  /* Default Dark Palette (Neon Blueprint) */
+  --na-ink: #070A0F;
+  --na-surface: #0D1117;
+  --na-raised: #161B22;
+  --na-overlay: rgba(7, 10, 15, 0.82);
+  --na-line: #232B36;
+  --na-line-strong: #36414F;
 
-  --na-text: #E8E4DA;
-  --na-text-secondary: #C5C1B6;
-  --na-muted: #9AA3AE;
+  --na-text: #E6EDF3;
+  --na-text-secondary: #C0CAD5;
+  --na-muted: #93A1B0;
   --na-faint: #656E7B;
 
-  --na-accent: #E8A33D;        /* Lantern Amber */
-  --na-accent-hover: #F5B453;
-  --na-accent-muted: rgba(232, 163, 61, 0.15);
-  --na-accent-glow: rgba(232, 163, 61, 0.25);
+  --na-accent: #22D3EE;        /* tokens and actions */
+  --na-accent-hover: #67E8F9;
+  --na-accent-muted: rgba(34, 211, 238, 0.15);
+  --na-accent-glow: rgba(34, 211, 238, 0.25);
 
-  --na-accent-cool: #4FB3A9;   /* Signal Teal */
-  --na-accent-cool-hover: #62C5BB;
-  --na-accent-cool-muted: rgba(79, 179, 169, 0.15);
+  --na-accent-cool: #A78BFA;   /* weights */
+  --na-accent-cool-hover: #C4B5FD;
+  --na-accent-cool-muted: rgba(167, 139, 250, 0.15);
 
-  --na-success: #6BBF7A;
-  --na-success-muted: rgba(107, 191, 122, 0.15);
-  --na-warning: #E0B04A;
-  --na-warning-muted: rgba(224, 176, 74, 0.15);
-  --na-danger: #D9564A;
-  --na-danger-muted: rgba(217, 86, 74, 0.15);
+  --na-success: #34D399;
+  --na-success-muted: rgba(52, 211, 153, 0.15);
+  --na-warning: #FBBF24;
+  --na-warning-muted: rgba(251, 191, 36, 0.15);
+  --na-danger: #FB6A6A;
+  --na-danger-muted: rgba(251, 106, 106, 0.15);
+
+  /* What a colour means, everywhere */
+  --na-token: #22D3EE;
+  --na-weight: #A78BFA;
+  --na-loss-low: #34D399;
+  --na-loss-high: #FB6A6A;
+
+  /* Frosted glass. Weak computers get the solid fallback through [data-glass='off'] on <html>. */
+  --na-glass: rgba(13, 17, 23, 0.72);
+  --na-glass-strong: rgba(13, 17, 23, 0.88);
+  --na-glass-blur: blur(14px) saturate(1.35);
+  --na-glass-edge: rgba(148, 190, 255, 0.14);
+  --na-glow-token: 0 0 18px rgba(34, 211, 238, 0.35);
+  --na-glow-weight: 0 0 18px rgba(167, 139, 250, 0.35);
+  --na-glow-loss: 0 0 18px rgba(52, 211, 153, 0.35);
 
   /* Data Quality Tokens */
-  --na-quality-clean: #6BBF7A;
-  --na-quality-noisy: #E0B04A;
+  --na-quality-clean: #34D399;
+  --na-quality-noisy: #FBBF24;
   --na-quality-duplicate: #8E9AAF;
-  --na-quality-contaminated: #D9564A;
+  --na-quality-contaminated: #FB6A6A;
   --na-quality-unknown: #6B7785;
 
   /* Elevations */
@@ -134,6 +158,8 @@
   /* Focus Ring */
   --na-focus-ring: 0 0 0 2px var(--na-ink), 0 0 0 4px var(--na-accent);
 }
+
+[data-glass='off'] { --na-glass: #0D1117; --na-glass-strong: #0D1117; --na-glass-blur: none; }
 
 /* Light Theme (Archival Warm Parchment) - Distinguishable Panels & WCAG AA Contrast */
 [data-theme='light'],
@@ -193,6 +219,14 @@
   }
 }
 
+/* The same as the system setting, for players who switch it on in the game */
+[data-reduced-motion='true'] *, [data-reduced-motion='true'] *::before, [data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 [data-reduced-motion='true'] {
   --na-duration-instant: 0ms !important;
   --na-duration-fast: 0ms !important;
@@ -218,18 +252,9 @@ body, html {
   box-shadow: var(--na-focus-ring) !important;
 }
 
-/* Modal overlay default hidden state */
-.modal-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(8px);
-  align-items: center;
-  justify-content: center;
-}
+/* Thin, dark scrollbars everywhere */
+* { scrollbar-width: thin; scrollbar-color: var(--na-line-strong) transparent; }
 
-.modal-overlay.active {
-  display: flex !important;
-}
+/* Panels that are not built with React (the hardware report) */
+.modal-overlay { display: none; position: fixed; inset: 0; z-index: 100; background: var(--na-overlay); align-items: center; justify-content: center; }
+.modal-overlay.active { display: flex !important; }

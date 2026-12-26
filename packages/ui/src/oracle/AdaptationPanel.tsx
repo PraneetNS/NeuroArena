@@ -80,7 +80,7 @@ export const AdaptationPanel: React.FC<{ onOpenCodex?: (entryId?: string) => voi
   const picked = token === null ? null : AUSTEN_HEATMAP[token];
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--na-space-5)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 'var(--na-space-4)', alignContent: 'start' }}>
+    <div style={{ flex: 1, overflowY: 'auto', padding: 'var(--na-space-5)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: 'var(--na-space-4)', alignContent: 'start' }}>
       <section style={card}>
         <h3 style={heading}>Teaching the Elder to read Austen</h3>
         <p style={note}>
@@ -95,7 +95,7 @@ export const AdaptationPanel: React.FC<{ onOpenCodex?: (entryId?: string) => voi
           {STEPS.map((s) => <Choice key={s} active={steps === s} onClick={() => setSteps(s)}>{s}</Choice>)}
         </div>
         <MeasuredChart replay={replay} steps={steps} />
-        <p style={{ ...note, color: cell.passes ? 'var(--na-success, #6BBF7A)' : 'var(--na-warning)' }}>
+        <p style={{ ...note, color: cell.passes ? 'var(--na-success, #34D399)' : 'var(--na-warning)' }}>
           {cell.passes ? '✓ ' : '✖ '}
           After {steps} steps, Austen improved by {(BASE_AUSTEN - cell.austenHeldTok).toFixed(2)} nats and Shakespeare got worse by {cell.genValDrift.toFixed(2)}
           {cell.genValDrift <= FORGETTING_LIMIT ? ', inside the 0.10 limit.' : ', past the 0.10 limit: the model is forgetting.'}
@@ -106,7 +106,7 @@ export const AdaptationPanel: React.FC<{ onOpenCodex?: (entryId?: string) => voi
         <h3 style={heading}>Which tokens got easier</h3>
         <p style={note}>
           A passage neither model trained on, scored token by token. Average loss fell from {mean('base').toFixed(2)} to {mean('tuned').toFixed(2)} nats.
-          Teal tokens became easier to predict, amber ones harder.
+          Green tokens became easier to predict, amber ones harder.
         </p>
         <div style={{ fontFamily: 'var(--na-font-display)', fontSize: 'var(--na-text-md)', lineHeight: 1.9, whiteSpace: 'pre-wrap' }}>
           {AUSTEN_HEATMAP.map((t, i) => {
@@ -117,7 +117,7 @@ export const AdaptationPanel: React.FC<{ onOpenCodex?: (entryId?: string) => voi
                 key={i}
                 onMouseEnter={() => setToken(i)}
                 style={{
-                  backgroundColor: change < 0 ? `rgba(79, 179, 169, ${strength})` : `rgba(232, 163, 61, ${strength})`,
+                  backgroundColor: change < 0 ? `rgba(52, 211, 153, ${strength})` : `rgba(251, 191, 36, ${strength})`,
                   outline: token === i ? '1px solid var(--na-text)' : 'none', borderRadius: 2
                 }}
               >

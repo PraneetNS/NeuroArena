@@ -24,6 +24,7 @@ export const GATE_LOCKS: readonly GateLock[] = [
 ];
 
 export interface Guess {
+  id: number;
   word: string;
   p: number;
 }
@@ -31,6 +32,7 @@ export interface Guess {
 export interface LockReading {
   /** Tokens of the prompt, as the model reads them. */
   tokens: string[];
+  ids: number[];
   /** attention[layer][head][query][key]: how much each token looked at each earlier one. */
   attention: number[][][][];
   /** The model's best five whole-word guesses for the next word. */
@@ -61,8 +63,9 @@ export function readLock(model: TinyGPT, bpe: ByteBPE, lock: GateLock): LockRead
   const rank = words.findIndex((w) => w.id === answerId) + 1;
   return {
     tokens: ids.map((id) => bpe.decode([id])),
+    ids,
     attention,
-    guesses: words.slice(0, 5).map((w) => ({ word: bpe.decode([w.id]).trim(), p: w.p })),
+    guesses: words.slice(0, 5).map((w) => ({ id: w.id, word: bpe.decode([w.id]).trim(), p: w.p })),
     rank,
     pAnswer: probs[answerId],
     open: rank >= 1 && rank <= lock.within

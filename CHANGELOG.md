@@ -7,6 +7,47 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Companions, adapters and a shared world (December 2026)
+
+**Added**
+- **Talk to Bit** (`U`) and the four figures in the world: SmolLM2 through Transformers.js and ONNX Runtime Web, in its own worker. 360M weights in 4-bit on graphics cards with 16-bit shaders, 135M otherwise. Opt-in download, pinned revisions, runtime served by the game itself. Facts and memories are found by meaning (MiniLM).
+- **LoRA adapters** for the Elder, trained in WGSL compute shaders or WebAssembly; both routes agree to four decimals. 73,728 numbers, stored in about 150 KB.
+- **Habits**: a small policy network with a replay buffer that learns what the player does next, from play and from whether its suggestions are followed.
+- **Online service**: adapters and habits sync in the background (PostgreSQL, S3 or R2), overflowing memories move to pgvector, players can see each other and are matched for live duels over WebSockets.
+- **apps/edge**: the same service for Cloudflare Workers, with R2, Hyperdrive and a Durable Object.
+
+### Neon Blueprint: a new look and feel (December 2026)
+
+**Added**
+- **Neon Blueprint**, the new default art style: flat dark slate, a glowing grid on the land, crisp outlines, bloom on Medium and High. All earlier styles remain under `T`.
+- **Token harvesting.** Pages and crystals break into blocks, one colour per token id, that fly into the backpack with rising clicks and a running count.
+- **Inside your model**: a React Flow graph in the Workbench with real shapes and weight counts, and pulses that follow learning rate and training speed.
+- **Loss landscape** in the Camp, a "Roll downhill" station in the Lab with real gradient descent, and a measured map of the loss around the player's own model.
+- **Attention beams** at the Oracle, in the Observatory and through the X-Ray Goggles, computed from the model that is speaking.
+- **Bit**, a robot driven by a state machine, plus popups, sparks, confetti, a gentle camera shake, and sounds that follow the loss.
+- Frosted glass panels with spring motion, a new title screen, and a virtualised Vault with a token view. "Reduce motion" is honoured everywhere.
+
+**Fixed**
+- **Automatic quality never adapted.** Each change was reported back as a choice, which reset it, so fast computers stayed on low quality and slow ones could not step down. Its limit also came from a benchmark taken while the world was loading. Now only hardware facts limit it, and it remembers where it settled.
+- Particles and light shafts were switched back on every frame on the lowest levels.
+- The Min-P slider at the Oracle did nothing, and Repetition penalty did nothing on graphics cards.
+- The training loss chart could start at zero and appear to rise.
+- Preset M was listed with 2.47 million weights; it has 2.89 million, and now trains with the reading length shown.
+- Head entropy in the Observatory was in nats but labelled bits; the Codex page on Min-P and the Loom's results table no longer crash.
+
+### The Refinery, Spark and the online service (December 2026)
+
+**Added**
+- **Faulty crystals.** Three in every eight carry noise, are worn copies, or are poisoned with a planted sentence. Each mine has its own kind.
+- **The Refinery** (`C`): regex filters with live highlighting, a deduplicator with an adjustable threshold, an assay of every crystal, undo, and ingots for crystals put right. Patterns run in a worker that is ended when one never finishes.
+- **Spark**, a 60,288-weight, 2-layer transformer: 10 s on a laptop graphics card, 23 s on its processor.
+- **Optional online service** (`apps/server`): accounts with a recovery code instead of a password, one save per player that no other computer overwrites unasked, and rankings of models by bits per letter on unseen text in three weight classes. Hono and PostgreSQL (Supabase, Neon, or PGlite in development).
+
+**Fixed**
+- When a browser announced WebGPU but had no usable graphics card, training stopped with an error. It now moves to WebAssembly with a model the processor can afford, and says so. The same happens if the graphics card is lost and cannot be recovered.
+- Measuring a new model for ghosts blocked the game for 0.4 s (Scout) to 2.6 s (the largest preset). It now runs in a worker.
+- The "unseen" plays used to decide whether a ghost haunts the Forest were 92% covered by the world's leaked pages, so models trained on those looked better than they were. The text now comes from a stretch no page contains.
+
 ### Sprints, the GPU rig and X-Ray Goggles (December 2026)
 
 **Added**
