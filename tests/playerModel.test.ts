@@ -44,10 +44,14 @@ test('a model file with a missing or broken description is refused before it is 
 test('no trained model is ever dropped to make room, and an unreadable one is skipped', async () => {
   for (let i = 0; i < 15; i++) await savePlayerModel({ ...makeModel(`many-${i}`), trainedAt: i });
   await savePlayerModel({ ...makeModel('broken'), bestValLoss: undefined as unknown as number });
+  await savePlayerModel({ ...makeModel('bad-tokenizer'), tokenizerJson: '{' });
+  const cut = makeModel('cut-weights');
+  await savePlayerModel(cut);
+  cut.weights = cut.weights.slice(0, 50); // the in-memory store keeps this object
   const ids = (await listPlayerModels()).map((m) => m.id);
   assert.equal(ids.length, 15);
-  assert.ok(!ids.includes('broken'));
-  for (const id of [...ids, 'broken']) await deletePlayerModel(id);
+  for (const id of ['broken', 'bad-tokenizer', 'cut-weights']) assert.ok(!ids.includes(id), id);
+  for (const id of [...ids, 'broken', 'bad-tokenizer', 'cut-weights']) await deletePlayerModel(id);
 });
 
 test('saved models come back newest first', async () => {

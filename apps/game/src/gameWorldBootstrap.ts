@@ -31,7 +31,7 @@ import {
   ART_STYLE_KEY,
   ArtStyleId
 } from '@na/engine';
-import { ByteBPE, PlayerModel, TextGenerator, createPlayerGenerator, decodePlayerModel, deletePlayerModel, GpuContext, encodePlayerModel, listPlayerModels, savePlayerModel, toTinyGPT, loadShippedBrowserAssets, fetchValidatedAsset, SHIPPED_TOKENIZER_ID, CORPUS_PROVENANCE, NGramEngine, NGRAM_CANONICAL_GATES, assertSameTokenizerForGate, resolveTrainerOverride, selectEffectiveTrainerBackend, getTrainingBudget, setTrainerOverride } from '@na/ml-core';
+import { ByteBPE, PlayerModel, TextGenerator, createPlayerGenerator, decodePlayerModel, deletePlayerModel, getPlayerId, GpuContext, encodePlayerModel, listPlayerModels, savePlayerModel, toTinyGPT, loadShippedBrowserAssets, fetchValidatedAsset, SHIPPED_TOKENIZER_ID, CORPUS_PROVENANCE, NGramEngine, NGRAM_CANONICAL_GATES, assertSameTokenizerForGate, resolveTrainerOverride, selectEffectiveTrainerBackend, getTrainingBudget, setTrainerOverride } from '@na/ml-core';
 import type { LabTab } from '@na/ui/lab/LabModal.js';
 import type { RealRuntime } from '@na/ui/workbench/RealRuntime.js';
 
@@ -1371,14 +1371,15 @@ export class NeuroArenaGame {
     URL.revokeObjectURL(link.href);
   }
 
-  /** Loads a friend's file for a battle. A file of the player's own model just selects that model. */
-  private async loadFriendModel(file: File): Promise<string> {
-    const model = { ...decodePlayerModel(new Uint8Array(await file.arrayBuffer())), imported: true };
+  /** Loads a model file and returns its id. Only the player's own backups come back as their own work. */
+  private async loadModelFile(file: File): Promise<string> {
+    const model = decodePlayerModel(new Uint8Array(await file.arrayBuffer()));
+    model.imported = model.owner !== getPlayerId();
     const known = this.playerModels.find((m) => m.id === model.id);
     if (known && !known.imported) return known.id;
     await savePlayerModel(model);
     this.forgetGenerator(model.id);
-    this.adoptModels([...this.playerModels.filter((m) => m.id !== model.id), model], false);
+    this.adoptModels([...this.playerModels.filter((m) => m.id !== model.id), model].sort((a, b) => b.trainedAt - a.trainedAt), false);
     return model.id;
   }
 
@@ -1488,10 +1489,8 @@ export class NeuroArenaGame {
           this.saveModelFile(id);
         },
         onImportModel: async (file: File) => {
-          const model = { ...decodePlayerModel(new Uint8Array(await file.arrayBuffer())), trainedAt: Date.now() };
-          await savePlayerModel(model);
-          this.forgetGenerator(model.id);
-          this.adoptModels([model, ...this.playerModels.filter((m) => m.id !== model.id)], true);
+          this.oracleModelId = await this.loadModelFile(file);
+          this.renderOracle();
         },
         onDeleteModel: (id: string) => {
           this.forgetGenerator(id);
@@ -1597,7 +1596,7 @@ export class NeuroArenaGame {
             { id: ELDER_ID, name: 'The Elder' }
           ],
           onSpeak: (id: string, prompt: string, seed: number) => this.continueLine(id, prompt, seed),
-          onLoadFriend: (file: File) => this.loadFriendModel(file),
+          onLoadFriend: (file: File) => this.loadModelFile(file),
           onSaveModel: (id: string) => this.saveModelFile(id)
         },
         onStationDone: (_id, all) => {

@@ -331,6 +331,18 @@ try {
     check('a bad model file is explained', await evaluate(`/could not be loaded/.test(document.querySelector('.na-lab [role=alert]')?.textContent)`));
     await chooseFile('[data-testid="friend-model"]', 'bo.napm', Buffer.from(file, 'base64'));
     await until(`document.querySelectorAll('.na-lab select')[1].selectedOptions[0].textContent.startsWith('Bo <b>')`, 15, "the friend's model is chosen, its name shown as plain text");
+    check("a friend's file at the Oracle is marked as theirs, the player's own backup is not", await evaluate(`(async () => {
+      const ml = await __loadMLCore();
+      const load = async (id, owner) => {
+        const bytes = ml.encodePlayerModel({ ...__game.playerModels.find((m) => m.id === 'run-1'), id, owner });
+        await __game.loadModelFile(new File([bytes], 'm.napm'));
+        const { imported } = __game.playerModels.find((m) => m.id === id);
+        await ml.deletePlayerModel(id);
+        __game.adoptModels(__game.playerModels.filter((m) => m.id !== id), false);
+        return imported;
+      };
+      return (await load('t1', 'someone')) === true && (await load('t2', ml.getPlayerId())) === false && (await load('t3', undefined)) === true;
+    })()`));
     await click('.na-lab button', '^Start the battle$');
     for (let i = 0; i < 5; i++) {
       await until(`document.querySelectorAll('.na-battle:not(.na-battle--past) blockquote').length === 2`, 40, `battle round ${i + 1}`);

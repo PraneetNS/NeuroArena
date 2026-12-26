@@ -40,6 +40,9 @@ export const NA_STORAGE_PREFIXES = [
   'na_settings'
 ];
 
+/** Keys the game owns: the only ones a save file may contain or restore. */
+const isGameKey = (key: string): boolean => NA_STORAGE_PREFIXES.some((p) => key.startsWith(p)) || key.includes('neuroarena');
+
 /**
  * Format raw byte counts to human-readable strings.
  */
@@ -162,7 +165,7 @@ export async function exportSaveFile(): Promise<string[]> {
   if (typeof localStorage !== 'undefined') {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && (NA_STORAGE_PREFIXES.some((p) => key.startsWith(p)) || key.includes('neuroarena'))) {
+      if (key && isGameKey(key)) {
         saveMap[key] = localStorage.getItem(key) || '';
       }
     }
@@ -242,6 +245,10 @@ export async function importSaveFile(file: File): Promise<{ success: boolean; ke
     }
 
     // Check everything before replacing anything.
+    const data: unknown = parsed.data;
+    if (typeof data !== 'object' || data === null || Array.isArray(data) || !Object.values(data).every((v) => typeof v === 'string')) {
+      return { success: false, keyCount: 0, error: 'The settings in this file are damaged. Nothing was changed.' };
+    }
     const isPage = (e: any): boolean => Boolean(e) && typeof e.shardId === 'string' && typeof e.text === 'string' && (e.status === 'keep' || e.status === 'discard');
     if (parsed.vault !== undefined && !(Array.isArray(parsed.vault) && parsed.vault.every(isPage))) {
       return { success: false, keyCount: 0, error: 'The pages in this file are damaged. Nothing was changed.' };
@@ -251,6 +258,7 @@ export async function importSaveFile(file: File): Promise<{ success: boolean; ke
 
     let restoredCount = 0;
     for (const [key, val] of Object.entries(parsed.data)) {
+      if (!isGameKey(key)) continue;
       try {
         localStorage.setItem(key, val);
         restoredCount++;
@@ -291,7 +299,7 @@ export async function resetGameData(): Promise<void> {
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && (NA_STORAGE_PREFIXES.some((p) => key.startsWith(p)) || key.includes('neuroarena'))) {
+      if (key && isGameKey(key)) {
         keysToRemove.push(key);
       }
     }
