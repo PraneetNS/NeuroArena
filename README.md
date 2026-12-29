@@ -201,4 +201,6 @@ Pages, progress and models are stored in your browser. Nothing is uploaded unles
 
 ## Licences
 
-See [LICENSES.md](LICENSES.md). The hero is a CC0 model by Quaternius. All texts are in the public domain.
+Code is released under the [MIT License](LICENSE). See [LICENSES.md](LICENSES.md) for third-party asset and library licences. The hero is a CC0 model by Quaternius. All texts are in the public domain.
+
+To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
