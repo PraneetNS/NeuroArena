@@ -1,4 +1,5 @@
 import React from 'react';
+import { getBadgeSymbol } from './badgeSymbols.js';
 import {
   CleanQualityIcon,
   NoisyQualityIcon,
@@ -63,6 +64,14 @@ export const Badge: React.FC<BadgeProps> = ({
     leadingIndicator = icon || getDefaultQualityIcon(variant);
   } else if (icon) {
     leadingIndicator = icon;
+  } else if (getBadgeSymbol(variant)) {
+    // Distinct shape per status, so pass/warn/fail never rely on hue alone.
+    // The badge text already names the state, so hide the glyph from AT.
+    leadingIndicator = (
+      <span aria-hidden="true" style={{ flexShrink: 0, lineHeight: 1 }}>
+        {getBadgeSymbol(variant)}
+      </span>
+    );
   } else if (dot) {
     leadingIndicator = (
       <span
