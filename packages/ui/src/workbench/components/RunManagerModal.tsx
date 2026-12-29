@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RunSummary, VerdictRecord } from '../types.js';
 import { Button } from '../../components/Button.js';
 import { Badge } from '../../components/Badge.js';
+import { getGapSymbol } from '../../components/badgeSymbols.js';
 
 export interface RunManagerModalProps {
   isOpen: boolean;
@@ -169,7 +170,7 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
                                 <strong style={{ color: 'var(--na-accent)' }}>{r.verdict.testLoss.toFixed(3)}</strong>
                                 {' '}
                                 <span style={{ color: r.verdict.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-muted)' }}>
-                                  ({r.verdict.gap >= 0 ? '+' : ''}{r.verdict.gap.toFixed(3)})
+                                  (<span aria-hidden="true">{getGapSymbol(r.verdict.gap)}</span> {r.verdict.gap >= 0 ? '+' : ''}{r.verdict.gap.toFixed(3)})
                                 </span>
                               </span>
                             ) : (
@@ -243,7 +244,7 @@ export const RunManagerModal: React.FC<RunManagerModalProps> = ({
                       <td style={{ padding: '6px 8px', color: 'var(--na-accent-cool)' }}>{v.valLoss.toFixed(4)}</td>
                       <td style={{ padding: '6px 8px', color: 'var(--na-accent)', fontWeight: 700 }}>{v.testLoss.toFixed(4)}</td>
                       <td style={{ padding: '6px 8px', color: v.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-success)', fontWeight: 600 }}>
-                        {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
+                        <span aria-hidden="true">{getGapSymbol(v.gap)}</span> {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
                       </td>
                     </tr>
                   ))}

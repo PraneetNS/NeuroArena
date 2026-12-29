@@ -15,6 +15,7 @@ import { Slider } from '../../components/Slider.js';
 import { Toggle } from '../../components/Toggle.js';
 import { NumberField } from '../../components/NumberField.js';
 import { Badge } from '../../components/Badge.js';
+import { getGapSymbol } from '../../components/badgeSymbols.js';
 import { spring } from '../../motion/index.js';
 import {
   DatasetIcon,
@@ -144,7 +145,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {/* Status and Type Badges */}
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '14px' }}>
           <Badge variant="neutral">ID: {node.id}</Badge>
-          <Badge variant={node.state === 'ready' ? 'accent-cool' : node.state === 'running' ? 'accent' : node.state === 'error' ? 'danger' : 'warning'} dot>
+          <Badge variant={node.state === 'ready' ? 'success' : node.state === 'running' ? 'accent' : node.state === 'error' ? 'danger' : 'warning'} dot>
             {node.state.toUpperCase()}
           </Badge>
           {node.state === 'stale' && <Badge variant="warning">STALE</Badge>}
@@ -912,7 +913,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         data-testid="verdict-gap"
                         style={{ color: v.gap > 0.15 ? 'var(--na-danger)' : 'var(--na-success)' }}
                       >
-                        {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
+                        <span aria-hidden="true">{getGapSymbol(v.gap)}</span> {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
                       </strong>
                     </div>
                     <div style={{ fontSize: '9px', color: 'var(--na-muted)', marginTop: '2px' }}>

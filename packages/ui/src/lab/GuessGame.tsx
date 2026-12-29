@@ -117,7 +117,7 @@ export const GuessGame: React.FC<GuessGameProps> = ({ kit, duel, live, onPicked,
             key={o.id} ref={i === 0 ? firstOption : undefined} className="na-lab-option" aria-disabled={answered} onClick={() => pick(o.id)}
             data-state={picked === null ? undefined : o.id === round.answer ? 'right' : o.id === picked ? 'wrong' : undefined}
           >
-            {o.text}
+            {picked !== null && o.id === round.answer ? <span aria-hidden="true">✓ </span> : picked !== null && o.id === picked ? <span aria-hidden="true">✖ </span> : null}{o.text}
             {picked !== null && <><i style={{ width: `${(o.p / best) * 100}%` }} /><small>{duel ? kit.modelName : 'model'}: {percent(o.p)}{o.id === round.modelPick ? ', its pick' : ''}</small></>}
           </button>
         ))}

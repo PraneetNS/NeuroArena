@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getBadgeSymbol } from '../packages/ui/src/components/badgeSymbols.ts';
+import { getBadgeSymbol, getGapSymbol } from '../packages/ui/src/components/badgeSymbols.ts';
 
 test('status badge variants pair hue with a distinct ART_BIBLE symbol', () => {
   assert.equal(getBadgeSymbol('success'), '\u2713');
@@ -17,4 +17,10 @@ test('status badge variants pair hue with a distinct ART_BIBLE symbol', () => {
 test('neutral and quality badges keep their existing indicators', () => {
   assert.equal(getBadgeSymbol('neutral'), null);
   assert.equal(getBadgeSymbol('clean'), null);
+});
+
+test('test-val gap values pair their colour with a symbol', () => {
+  assert.equal(getGapSymbol(0.16), '\u2716');
+  assert.equal(getGapSymbol(0.15), '\u2713');
+  assert.equal(getGapSymbol(-0.02), '\u2713');
 });
