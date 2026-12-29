@@ -51,11 +51,11 @@ interface Kit {
 
 const show = (token: string): string => token.replace(/\n/g, '↵').replace(/ /g, '·');
 
-const Bar: React.FC<{ label: React.ReactNode; value: number; text: string; tone?: string }> = ({ label, value, text, tone }) => (
+const Bar: React.FC<{ label: React.ReactNode; value: number; text: string; tone?: string; symbol?: string }> = ({ label, value, text, tone, symbol }) => (
   <div className="na-lab-bar">
     <span>{label}</span>
     <i><b style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: tone }} /></i>
-    <em>{text}</em>
+    <em>{symbol && <span aria-hidden="true">{symbol} </span>}{text}</em>
   </div>
 );
 
@@ -137,7 +137,7 @@ const Junk: React.FC<{ kit: Kit }> = ({ kit }) => {
       {sorted.map((r) => (
         <Bar
           key={`${r.kind}${r.junkShare}`} label={r.junkShare === 0 ? 'No junk' : `${Math.round(r.junkShare * 100)}% ${JUNK_KINDS.find((k) => k.id === r.kind)!.label.toLowerCase()}`}
-          value={r === clean ? 0 : (r.loss - clean!.loss) / 0.5} text={r.loss.toFixed(2)} tone={r.junkShare === 0 ? 'var(--na-success)' : 'var(--na-danger)'}
+          value={r === clean ? 0 : (r.loss - clean!.loss) / 0.5} text={r.loss.toFixed(2)} tone={r.junkShare === 0 ? 'var(--na-success)' : 'var(--na-danger)'} symbol={r.junkShare === 0 ? '✓' : '✖'}
         />
       ))}
       {results.length > 0 && <p className="na-lab-note">The number is the loss on unseen plays; the bar is how much worse that is than clean pages. Pure guessing scores {chance.toFixed(2)}. This quick model counts word pairs and triples, so it trains in a blink. Each score is the average of four tries.</p>}
@@ -365,10 +365,10 @@ const Models: React.FC<{ models: LabModelInfo[]; done: StationId[]; onGo?: LabMo
       {byAge.map((m) => (
         <Bar
           key={m.id} label={<>{m.name}{m.imported ? ' (friend)' : ''}<small>{m.pages} pages, {Math.round(m.trainTokens / 1000)}k tokens</small></>} value={(chance - m.bestValLoss) / (chance - 3.5)}
-          text={m.bestValLoss.toFixed(2)} tone={m.bigramLoss !== undefined && m.bestValLoss < m.bigramLoss ? 'var(--na-success)' : 'var(--na-accent)'}
+          text={m.bestValLoss.toFixed(2)} tone={m.bigramLoss !== undefined && m.bestValLoss < m.bigramLoss ? 'var(--na-success)' : 'var(--na-accent)'} symbol={m.bigramLoss !== undefined && m.bestValLoss < m.bigramLoss ? '✓' : '◆'}
         />
       ))}
-      {byAge.length > 0 && <p className="na-lab-note">Longer bars are better models. The number is the loss on unseen plays, where lower is better. Green beats counting.</p>}
+      {byAge.length > 0 && <p className="na-lab-note">Longer bars are better models. The number is the loss on unseen plays, where lower is better. ✓ beats counting.</p>}
       <h4>Goals</h4>
       <ul className="na-lab-goals">{goals.map((g) => <li key={g.title} data-done={g.done}><b>{g.title}</b><span>{g.teaches}</span></li>)}</ul>
       {onGo && <button className="na-button na-button--primary na-button--md" onClick={() => onGo('workbench')}>Train at the Workbench</button>}

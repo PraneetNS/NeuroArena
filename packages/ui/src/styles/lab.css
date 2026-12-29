@@ -47,7 +47,7 @@
 .na-lab-option i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--na-weight); }
 .na-lab-curve { width: 100%; height: 92px; background: linear-gradient(var(--na-line) 1px, transparent 1px) 0 0 / 100% 23px, var(--na-ink); border: 1px solid var(--na-line); border-radius: var(--na-radius-base); box-sizing: border-box; } .na-lab-curve polyline { fill: none; stroke: var(--na-success); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .na-lab-goals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; } .na-lab-goals li { display: grid; grid-template-columns: 26px 1fr; gap: 2px 0; font-size: var(--na-text-sm); line-height: 1.4; }
-.na-lab-goals li::before { content: ''; grid-row: span 2; width: 14px; height: 14px; margin-top: 1px; box-sizing: border-box; border: 1.5px solid var(--na-muted); border-radius: 3px; } .na-lab-goals li[data-done='true']::before { background: var(--na-success); border-color: var(--na-success); }
+.na-lab-goals li::before { content: ''; grid-row: span 2; width: 14px; height: 14px; margin-top: 1px; box-sizing: border-box; border: 1.5px solid var(--na-muted); border-radius: 3px; } .na-lab-goals li[data-done='true']::before { content: '✓'; display: grid; place-content: center; font-size: 11px; line-height: 1; color: var(--na-success); border-color: var(--na-success); }
 .na-lab-goals b { font-weight: 600; } .na-lab-goals span { color: var(--na-muted); }
 
 /* The Lab: stations on the left */
@@ -120,7 +120,7 @@
 
 @media (max-width: 760px) {
   .na-modal[data-panel='lab'] { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } [data-panel='lab'] > nav { padding: 8px; } [data-panel='lab'] > nav :is(p, h2) { display: none; } [data-panel='lab'] ol { display: flex; margin: 0; overflow-x: auto; } [data-panel='lab'] ol button { white-space: nowrap; }
-  .na-lab-options, .na-lab-columns, .na-battle, .na-lab-goals, .na-forge-compare, .na-refinery-columns { grid-template-columns: 1fr; } .na-lab-body { padding: 0 16px 18px; } .na-lab-body > header { margin: 0 -16px; padding: 12px 12px 10px 16px; } .na-forge-anvil { flex-direction: column; align-items: flex-start; } .na-lab-bar { grid-template-columns: 110px 1fr 46px; }
+  .na-lab-options, .na-lab-columns, .na-battle, .na-lab-goals, .na-forge-compare, .na-refinery-columns { grid-template-columns: 1fr; } .na-lab-body { padding: 0 16px 18px; } .na-lab-body > header { margin: 0 -16px; padding: 12px 12px 10px 16px; } .na-forge-anvil { flex-direction: column; align-items: flex-start; } .na-lab-bar { grid-template-columns: 110px 1fr 60px; }
 }
 
 /* Talking to companions, and teaching the Elder */

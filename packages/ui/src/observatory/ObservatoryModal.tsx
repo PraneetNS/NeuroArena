@@ -212,7 +212,7 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
 
         <div className="na-obs-main">
           {isLoadingElder && <p className="na-obs-wait">Loading the Elder…</p>}
-          {elderError && <p role="alert" className="na-oracle-note" data-bad>{elderError}</p>}
+          {elderError && <p role="alert" className="na-oracle-note" data-bad><span aria-hidden="true">✖</span> {elderError}</p>}
 
           {!isLoadingElder && inspection && activeTab === 'attention' && (
             <AttentionInstrument

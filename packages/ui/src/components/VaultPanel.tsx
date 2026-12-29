@@ -187,17 +187,17 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
         <CloseButton onClick={onClose} label="Close Vault" />
       </header>
 
-      {(importError || worldVersionNotice) && <p role="alert" className="na-vault-alert">{importError || worldVersionNotice}</p>}
+      {(importError || worldVersionNotice) && <p role="alert" className="na-vault-alert"><span aria-hidden="true">▲</span> {importError || worldVersionNotice}</p>}
 
       <section className="na-vault-summary" aria-label="Your pages in numbers">
         <div className="na-vault-capacity">
-          <div><b>{stats.count}</b> <span>of {capacity.toLocaleString('en-US')} pages</span></div>
+          <div><b>{stats.count}</b> <span>of {capacity.toLocaleString('en-US')} pages</span>{full > 0.9 && <span aria-hidden="true"> ▲</span>}</div>
           <i data-full={full > 0.9}><em style={{ transform: `scaleX(${Math.min(1, full)})` }} /></i>
           <small title={stats.nextTierUnlock}>{stats.nextTierUnlock ? `${stats.tierTitle}. ${stats.nextTierUnlock}` : stats.tierTitle}</small>
         </div>
         <dl>
           <div><dt>Tokens to learn from</dt><dd data-tone="token">{stats.tokens.toLocaleString('en-US')}</dd></div>
-          <div title="How much of the text is not repeated somewhere else in your Vault"><dt>Unrepeated text</dt><dd data-tone={stats.keptCount > 0 && stats.uniqueRatio < 0.6 ? 'bad' : undefined}>{(stats.uniqueRatio * 100).toFixed(0)}%</dd></div>
+          <div title="How much of the text is not repeated somewhere else in your Vault"><dt>Unrepeated text</dt><dd data-tone={stats.keptCount > 0 && stats.uniqueRatio < 0.6 ? 'bad' : undefined}>{stats.keptCount > 0 && stats.uniqueRatio < 0.6 && <span aria-hidden="true">✖ </span>}{(stats.uniqueRatio * 100).toFixed(0)}%</dd></div>
           <div title="Two Vaults with the same pages have the same fingerprint"><dt>Fingerprint</dt><dd>{stats.fingerprint ? stats.fingerprint.slice(0, 8) : 'none'}</dd></div>
         </dl>
         {mix.length > 0 && (
