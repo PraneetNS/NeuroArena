@@ -2,37 +2,49 @@
 
 ## 1. Monorepo Package Topology
 
-NeuroArena is structured as a pnpm workspace consisting of four foundational shared libraries and two deployment applications:
+NeuroArena is structured as a pnpm workspace with four shared packages (`packages/*`) and four applications (`apps/*`). The Mermaid diagram below matches the `@na/*` dependencies declared in each workspace `package.json`:
 
+```mermaid
+flowchart TB
+    subgraph Apps["apps/*"]
+        game["@na/game\n(3D RPG web client)"]
+        bench["@na/bench\n(parity & TFLOPS bench)"]
+        edge["@na/edge\n(Cloudflare Worker)"]
+        server["@na/server\n(Hono API + WS)"]
+    end
+
+    subgraph Packages["packages/*"]
+        engine["@na/engine\n(Three.js WebGPU, shaders, audio)"]
+        ui["@na/ui\n(React modals, Observatory, Codex)"]
+        gamecore["@na/game-core\n(spatial grids, Shard Vault, shingles)"]
+        mlcore["@na/ml-core\n(WebGPU transformer training & inference)"]
+    end
+
+    game --> engine
+    game --> ui
+    game --> gamecore
+    game --> mlcore
+
+    bench --> engine
+    bench --> ui
+    bench --> mlcore
+
+    edge --> server
+
+    engine --> mlcore
+    ui --> gamecore
+    ui --> mlcore
+    gamecore --> mlcore
 ```
-                            +-----------------------+
-                            |     @na/ml-core       |
-                            | WebGPU Transformer   |
-                            | Training & Inference  |
-                            +-----------+-----------+
-                                        |
-               +------------------------+------------------------+
-               |                                                 |
-               v                                                 v
-    +-----------------------+                         +-----------------------+
-    |     @na/game-core     |                         |        @na/ui         |
-    | Spatial Grids, Pacing |                         | React Modal System,   |
-    | Shard Vault, Shingles |                         | Observatory & Codex   |
-    +-----------+-----------+                         +-----------+-----------+
-               |                                                 |
-               v                                                 v
-    +-----------------------+                         +-----------------------+
-    |      @na/engine       |                         |       @na/bench       |
-    | Three.js WebGPU,      |                         | Parity Testing,       |
-    | Shaders, Audio, Skies |                         | TFLOPS Benchmarking   |
-    +-----------+-----------+                         +-----------------------+
-               |
-               v
-    +-----------------------+
-    |       @na/game        |
-    | Full Interactive 3D   |
-    | Open-World RPG Game   |
-    +-----------------------+
+
+### Key Data Flow
+
+```mermaid
+flowchart LR
+    world["World"] --> vault["Shard Vault\n(@na/game-core)"]
+    vault --> tokenizer["Tokenizer\n(@na/ml-core)"]
+    tokenizer --> trainer["WebGPU Trainer\n(@na/ml-core)"]
+    trainer --> oracle["Oracle / Observatory\n(@na/ui & @na/game)"]
 ```
 
 ---
