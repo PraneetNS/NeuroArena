@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { ShardInteractionState } from './shardWorld.js';
 import { VaultState, VaultManager, WorldState, LensRule, DEFAULT_LENS_RULES } from '@na/game-core';
-import { ProgressRing, VaultPanel, Button, ToolWheel, ToolWheelItem, SettingsIcon, CleanIcon, TokenIcon, ScanIcon, DatasetIcon, ModelIcon } from '@na/ui';
+import { ProgressRing, VaultPanel, Button } from '@na/ui';
+import { KeyHint } from '@na/ui/components/KeyHint.js';
 import { CloseButton, ModalFrame } from '@na/ui/components/ModalFrame.js';
 import { Segments } from '@na/ui/components/Segments.js';
 import { Reveal } from '@na/ui/components/Reveal.js';
@@ -22,8 +23,7 @@ export interface ShardHUDProps {
   onCancelSweep?: () => void;
   onSetLensRule?: (rule: LensRule) => void;
   onSaveLensRule?: (rule: LensRule) => void;
-  onSelectTool?: (toolId: string) => void;
-  onToggleScan?: () => void;
+  onHarvestHold?: (holding: boolean) => void;
   /** Fired when the player marks a page as discarded or removes it. */
   onDiscard?: () => void;
 }
@@ -43,8 +43,7 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
   onCancelSweep: _onCancelSweep,
   onSetLensRule,
   onSaveLensRule,
-  onSelectTool,
-  onToggleScan,
+  onHarvestHold,
   onDiscard
 }) => {
   const {
@@ -59,37 +58,12 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
     sweepCandidatesCount,
     activeRule,
     allRules,
-    lastSweepSummary,
-    selectedToolId
+    lastSweepSummary
   } = interaction;
 
-  const [isToolWheelOpen, setIsToolWheelOpen] = useState(false);
   const [isRuleModalOpen, setIsRuleModalOpen] = useState(false);
   const [customRule, setCustomRule] = useState<LensRule>(activeRule || DEFAULT_LENS_RULES[0]);
   const [newRuleName, setNewRuleName] = useState('My rule');
-
-  const tools: ToolWheelItem[] = [
-    { id: 'sweep_net', label: 'Sweep Net', description: 'Every good page within 18 m', icon: <CleanIcon /> },
-    { id: 'single_harvest', label: 'By hand', description: 'One page: hold E', icon: <TokenIcon /> },
-    { id: 'lens_scanner', label: 'Lens', description: 'See what a page is made of', icon: <ScanIcon /> },
-    { id: 'vault', label: 'Vault', description: 'Sort your pages', icon: <DatasetIcon /> },
-    { id: 'workbench', label: 'Workbench', description: 'Build and train a model', icon: <ModelIcon /> }
-  ];
-
-  const handleToolSelect = (item: ToolWheelItem) => {
-    setIsToolWheelOpen(false);
-    if (onSelectTool) onSelectTool(item.id);
-
-    if (item.id === 'sweep_net') {
-      if (onTriggerSweep) onTriggerSweep();
-    } else if (item.id === 'lens_scanner') {
-      if (onToggleScan) onToggleScan();
-    } else if (item.id === 'vault') {
-      if (onOpenVault) onOpenVault();
-    } else if (item.id === 'workbench') {
-      if (onOpenWorkbench) onOpenWorkbench();
-    }
-  };
 
   const limits: Array<[key: 'minDictionaryHitRate' | 'maxNonAlphaRatio' | 'maxRepetitionScore', label: string, sign: string, min: number, max: number, usual: number]> = [
     ['minDictionaryHitRate', 'Real words', 'at least', 0.5, 1, 0.9],
@@ -106,9 +80,18 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
           <div className="na-hud-panel na-tool-card">
             <ProgressRing value={holdProgress} size={46} strokeWidth={4} showLabel={isHolding && holdProgress > 0} />
             <div>
-              <b>{isHolding ? 'Collecting…' : 'Hold E to collect'}</b>
+              <b>{isHolding ? 'Collecting…' : <>Hold <KeyHint>E</KeyHint> to harvest</>}</b>
               <q>{targetShard.text.replace(/\s+/g, ' ').slice(0, 60)}</q>
             </div>
+            <Button className="na-touch-harvest" variant="primary"
+              onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); onHarvestHold?.(true); }}
+              onLostPointerCapture={() => onHarvestHold?.(false)}
+              onPointerUp={() => onHarvestHold?.(false)}
+              onPointerCancel={() => onHarvestHold?.(false)}
+              onKeyDown={event => { if (event.key === ' ' || event.key === 'Enter') onHarvestHold?.(true); }}
+              onKeyUp={() => onHarvestHold?.(false)}
+              onBlur={() => onHarvestHold?.(false)}
+            >Hold to harvest</Button>
           </div>
         )}
         {isSweeping && (
@@ -121,14 +104,13 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
           </div>
         )}
 
-        <div className="na-hud-panel na-sweep-dock">
+        {(targetShard || isScanMode || isSweeping || sweepCooldown > 0) && <div className="na-hud-panel na-sweep-dock">
           <div><span>Sweep Net keeps</span>{activeRule?.name || 'Clean English'}</div>
           <Button size="sm" variant="ghost" onClick={() => setIsRuleModalOpen(true)} title="Choose what the Sweep Net keeps">Rules</Button>
-          <Button size="sm" variant="ghost" iconOnly icon={<SettingsIcon size={16} />} onClick={() => setIsToolWheelOpen(true)} title="All instruments" aria-label="All instruments" />
           <Button size="sm" variant={sweepCooldown > 0 ? 'secondary' : 'primary'} disabled={sweepCooldown > 0 || isSweeping} onClick={() => onTriggerSweep?.()}>
             {sweepCooldown > 0 ? `${sweepCooldown.toFixed(1)} s` : 'Sweep [F]'}
           </Button>
-        </div>
+        </div>}
 
         <Reveal show={Boolean(lastSweepSummary) && !isScanMode} from="top" className="na-hud-panel na-sweep-report" role="status">
           {lastSweepSummary && <>
@@ -137,6 +119,10 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
               <div><dt>Tokens gained</dt><dd>{lastSweepSummary.tokens.toLocaleString('en-US')}</dd></div>
               <div><dt>Left behind by your rule</dt><dd>{lastSweepSummary.skipped}</dd></div>
             </dl>
+            <div className="na-sweep-actions">
+              <Button size="sm" onClick={onOpenVault}>Vault</Button>
+              {lastSweepSummary.collected > 0 && <Button size="sm" variant="primary" onClick={onOpenWorkbench}>Open Workbench</Button>}
+            </div>
           </>}
         </Reveal>
         <Reveal show={isScanMode} from="top" className="na-hud-panel na-lens-bar">
@@ -160,10 +146,6 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
           </>}
         </Reveal>
       </div>
-
-      <ModalFrame isOpen={isToolWheelOpen} onClose={() => setIsToolWheelOpen(false)} panel="wheel" label="Instruments">
-        <ToolWheel items={tools} selectedId={selectedToolId} onSelect={handleToolSelect} />
-      </ModalFrame>
 
       <ModalFrame isOpen={isRuleModalOpen} onClose={() => setIsRuleModalOpen(false)} panel="rules" label="Sweep Net rules">
         <header className="na-panel-head">

@@ -3,7 +3,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { TutorialDirector, TutorialState } from '@na/game-core';
-import { Reveal } from '../components/Reveal.js';
+import { Button } from '../components/Button.js';
 import { MotionRoot } from '../motion/index.js';
 
 export type PerformanceQualityTier = 'ultra-low' | 'low' | 'medium' | 'high';
@@ -33,6 +33,7 @@ export interface LumenSubtitlesProps {
   artStyles?: { value: string; options: ReadonlyArray<{ id: string; label: string; hint: string }>; onPick: (id: string) => void };
   /** A panel is open: shrink to one line along the bottom so the instruction stays readable. */
   compact?: boolean;
+  onOpenSettings?: () => void;
 }
 
 const TONE: Record<TutorialState['lumenMood'], string> = {
@@ -42,8 +43,8 @@ const TEXT_SIZE = { small: 14, medium: 16, large: 19 } as const;
 const QUALITY: Array<[PerformanceOverrideMode, string]> = [['auto', 'Auto'], ['ultra-low', 'Very low'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
 const TRAINER: Array<[PerformanceTrainerOverride, string]> = [['auto', 'Auto'], ['webgpu', 'GPU'], ['cpu', 'CPU']];
 
-const Chips = <T extends string>({ label, value, options, onPick }: { label: string; value: T; options: ReadonlyArray<readonly [T, string]>; onPick: (v: T) => void }) => (
-  <fieldset>
+const Chips = <T extends string>({ label, id, value, options, onPick }: { label: string; id: string; value: T; options: ReadonlyArray<readonly [T, string]>; onPick: (v: T) => void }) => (
+  <fieldset data-setting={id}>
     <legend>{label}</legend>
     {options.map(([id, text]) => (
       <button key={id} className="na-chip" aria-pressed={value === id} onClick={() => onPick(id)}>{text}</button>
@@ -51,12 +52,12 @@ const Chips = <T extends string>({ label, value, options, onPick }: { label: str
   </fieldset>
 );
 
-export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onExportTelemetry, performanceSettings: perf, looks, artStyles, compact = false }) => {
+export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onOpenSettings, compact = false }) => {
   const [state, setState] = useState<TutorialState>(() => director.getState());
-  const [settingsOpen, setSettingsOpen] = useState(false);
+
   const [minimised, setMinimised] = useState(false);
-  const [size, setSize] = useState(director.getAccessibilitySettings().subtitleSize);
-  const [calm, setCalm] = useState(director.getAccessibilitySettings().reducedMotion);
+  const size = director.getAccessibilitySettings().subtitleSize;
+
   useEffect(() => director.subscribe(setState), [director]);
 
   const { progress } = state;
@@ -73,58 +74,14 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onExpo
 
   return (
     <MotionRoot><aside className="na-lumen" aria-label="Lumen, your guide">
-      <Reveal show={settingsOpen} from="bottom" className="na-hud-panel na-lumen-settings">
-          {perf && (
-            <>
-              <Chips label="Quality" value={perf.overrideMode} options={QUALITY} onPick={perf.onChangeOverride} />
-              {perf.onChangeTrainerOverride && <Chips label="Train on" value={perf.trainerOverride ?? 'auto'} options={TRAINER} onPick={perf.onChangeTrainerOverride} />}
-              {(perf.trainingBackend !== 'webgpu' || perf.trainerOverride === 'cpu') && (
-                <p data-testid="settings-compatibility-mode-banner">
-                  Training on the CPU uses a smaller model and takes about {Math.max(1, Math.round((perf.estimatedRunSec ?? 60) / 60))} min per run.
-                </p>
-              )}
-            </>
-          )}
-          {artStyles && (
-            <fieldset>
-              <legend>Art style</legend>
-              {artStyles.options.map((o) => <button key={o.id} className="na-chip" aria-pressed={artStyles.value === o.id} title={o.hint} onClick={() => artStyles.onPick(o.id)}>{o.label}</button>)}
-            </fieldset>
-          )}
-          {looks && (
-            <fieldset>
-              <legend>Suit</legend>
-              {looks.options.map((o) => (
-                <button key={o.id} className="na-chip" aria-pressed={looks.value === o.id} disabled={!o.unlocked} title={o.hint} onClick={() => looks.onPick(o.id)}>
-                  {o.label}{o.unlocked ? '' : ' (locked)'}
-                </button>
-              ))}
-            </fieldset>
-          )}
-          <Chips
-            label="Text size" value={size} options={[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']]}
-            onPick={(v) => { setSize(v); director.setAccessibilitySettings({ subtitleSize: v }); }}
-          />
-          <label>
-            <input type="checkbox" checked={calm} onChange={(e) => { setCalm(e.target.checked); director.setAccessibilitySettings({ reducedMotion: e.target.checked }); }} /> Reduce motion
-          </label>
-          {perf && (
-            <label>
-              <input type="checkbox" checked={perf.showFpsCounter} onChange={(e) => perf.onToggleFpsCounter(e.target.checked)} /> Show frame rate and engine diagnostics
-            </label>
-          )}
-          <div>
-            <button className="na-chip" onClick={() => director.replayTutorial()}>Restart the guide</button>{' '}
-            {onExportTelemetry && <button className="na-chip" onClick={onExportTelemetry}>Export session log</button>}
-          </div>
-      </Reveal>
+
       <div className="na-hud-panel na-frosted na-lumen-card" style={{ '--lumen-tone': TONE[state.lumenMood] } as React.CSSProperties}>
         <div className="na-lumen-head">
           <b>{progress.finished ? 'Lumen' : state.currentStep.title}</b>
           {!progress.finished && <span>{Math.min(progress.completedStepIds.length + 1, state.totalSteps)} of {state.totalSteps}</span>}
           <span style={{ flex: 1 }} />
           {!progress.finished && !minimised && <button onClick={() => director.skipSection(state.currentStep.section)}>Skip</button>}
-          <button aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>Settings</button>
+          {onOpenSettings && <button aria-label="Settings" onClick={onOpenSettings}>Settings</button>}
           <button aria-label={minimised ? 'Show guide' : 'Hide guide'} onClick={() => setMinimised(!minimised)}>{minimised ? '▴' : '▾'}</button>
         </div>
         {!minimised && <div className="na-lumen-text" key={state.currentStep.id} style={{ fontSize: TEXT_SIZE[size] }} aria-live="polite">{lines.map((line, i) => <p key={i}>{line}</p>)}</div>}
@@ -133,3 +90,44 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onExpo
     </aside></MotionRoot>
   );
 };
+
+export const WorldPreferences: React.FC<LumenSubtitlesProps> = ({ director, onExportTelemetry, performanceSettings: perf, looks, artStyles }) => (
+  <div className="na-world-preferences">{perf && (
+            <>
+              <Chips id="quality" label="Quality" value={perf.overrideMode} options={QUALITY} onPick={perf.onChangeOverride} />
+              {perf.onChangeTrainerOverride && <Chips id="trainer" label="Train on" value={perf.trainerOverride ?? 'auto'} options={TRAINER} onPick={perf.onChangeTrainerOverride} />}
+              {(perf.trainingBackend !== 'webgpu' || perf.trainerOverride === 'cpu') && (
+                <p data-testid="settings-compatibility-mode-banner">
+                  Training on the CPU uses a smaller model and takes about {Math.max(1, Math.round((perf.estimatedRunSec ?? 60) / 60))} min per run.
+                </p>
+              )}
+            </>
+          )}
+          {artStyles && (
+            <fieldset data-setting="art">
+              <legend>Art style</legend>
+              {artStyles.options.map((o) => <button key={o.id} className="na-chip" aria-pressed={artStyles.value === o.id} title={o.hint} onClick={() => artStyles.onPick(o.id)}>{o.label}</button>)}
+            </fieldset>
+          )}
+          {looks && (
+            <fieldset data-setting="suit">
+              <legend>Suit</legend>
+              {looks.options.map((o) => (
+                <button key={o.id} className="na-chip" aria-pressed={looks.value === o.id} disabled={!o.unlocked} title={o.hint} onClick={() => looks.onPick(o.id)}>
+                  {o.label}{o.unlocked ? '' : ' (locked)'}
+                </button>
+              ))}
+            </fieldset>
+          )}
+          {perf && (
+            <label>
+              <input data-setting="diagnostics" type="checkbox" checked={perf.showFpsCounter} onChange={(e) => perf.onToggleFpsCounter(e.target.checked)} /> Show frame rate and engine diagnostics
+            </label>
+          )}
+          <div>
+            <Button size="sm" onClick={() => director.replayTutorial()}>Restart the guide</Button>{' '}
+            {onExportTelemetry && <Button size="sm" onClick={onExportTelemetry}>Export session log</Button>}
+          </div>
+
+  </div>
+);

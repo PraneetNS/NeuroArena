@@ -6,7 +6,7 @@
  * then lazy-loads the 3D game engine and shaders with a real-progress loading screen.
  */
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import '@na/ui/styles';
 import { GlobalErrorBoundary } from './landing/ErrorBoundary.js';
@@ -15,6 +15,10 @@ import { LoadingScreen } from './landing/LoadingScreen.js';
 import { exportSaveFile } from './landing/dataSafety.js';
 import { Duel, duelFromHash } from '@na/ui/lab/duelLink.js';
 import { CapabilityReportModal } from './capability.js';
+import { applyInterfaceSettings } from './interface/settings.js';
+import { fontUrls } from '@na/ui/design/fonts.js';
+import { isCalm } from '@na/ui/motion/ease.js';
+import { titleAudio } from './landing/titleAudio.js';
 
 const isDirectLaunch = () => {
   if (typeof window === 'undefined') return false;
@@ -31,6 +35,7 @@ const DuelPage = React.lazy(() => import('@na/ui/lab/DuelPage.js'));
 
 /** Forgets the challenge so a reload does not start it again. */
 const clearDuel = () => history.replaceState(null, '', window.location.pathname + window.location.search);
+type Game = Awaited<ReturnType<typeof import('./gameWorldBootstrap.js').initApp>>;
 
 export const AppRoot: React.FC = () => {
   const [duel, setDuel] = useState<Duel | null>(() => duelFromHash(window.location.hash));
@@ -40,6 +45,29 @@ export const AppRoot: React.FC = () => {
   const [loadProgress, setLoadProgress] = useState(10);
   const [loadStepLabel, setLoadStepLabel] = useState('Loading');
   const [diagModal, setDiagModal] = useState<CapabilityReportModal | null>(null);
+  const [previewLive, setPreviewLive] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const boot = useRef<Promise<Game> | null>(null);
+  const entering = useRef(false);
+
+  const startBoot = useCallback((preview: boolean) => {
+    if (!boot.current) boot.current = import('./gameWorldBootstrap.js').then(({ initApp }) => initApp((percent, label) => {
+      setLoadProgress(percent);
+      setLoadStepLabel(label);
+    }, preview));
+    return boot.current;
+  }, []);
+
+  const previewWorld = useCallback(() => {
+    if (entering.current || isCalm()) return;
+    void startBoot(true).then(game => {
+      if (!entering.current) setPreviewLive(Boolean(game?.isTitlePreviewLive));
+    }, () => { /* Keep the still while the player is at the title. */ });
+  }, [startBoot]);
+
+  useEffect(() => {
+    if (appState === 'gate') return titleAudio();
+  }, [appState]);
 
   useEffect(() => {
     // Set up diagnostics modal container
@@ -69,30 +97,26 @@ export const AppRoot: React.FC = () => {
     return () => window.removeEventListener('hashchange', onHash);
   }, [appState]);
 
-  const launchEngine = async () => {
+  const launchEngine = async (lab = false) => {
+    if (entering.current) return;
+    entering.current = true;
     if (duelFromHash(window.location.hash)) clearDuel();
     setAppState('loading');
-    setLoadProgress(15);
-    setLoadStepLabel('Loading');
-
-    try {
+    if (!boot.current) {
       setLoadProgress(35);
       setLoadStepLabel('Loading the engine');
+    }
 
-      // Dynamic import splits three/webgpu and @na/engine into secondary chunk
-      const { initApp } = await import('./gameWorldBootstrap.js');
-
-      setLoadProgress(45);
-      setLoadStepLabel('Shaping the land');
-      await initApp((percent, label) => {
-        setLoadProgress(percent);
-        setLoadStepLabel(label);
-      });
-
+    try {
+      const game = await startBoot(false);
+      game?.enterFromTitle();
       setLoadProgress(100);
       setLoadStepLabel('Ready');
 
-      setAppState('running');
+      window.setTimeout(() => {
+        setAppState('running');
+        if (lab) game?.toggleLab(true);
+      }, isCalm() ? 90 : 160);
 
       // Hook WebGPU device loss recovery
       if (typeof navigator !== 'undefined' && (navigator as any).gpu) {
@@ -113,8 +137,8 @@ export const AppRoot: React.FC = () => {
       }
     } catch (err: any) {
       console.error('[NeuroArena] Failed during engine bootstrap:', err);
-      setLoadStepLabel(`The game could not start: ${err?.message || 'unknown error'}. Reload the page to try again.`);
-      throw err; // Captured by GlobalErrorBoundary
+      setLoadStepLabel('The world could not finish loading. Reload to try again.');
+      setLoadError(true);
     }
   };
 
@@ -130,6 +154,8 @@ export const AppRoot: React.FC = () => {
       {appState === 'gate' && (
         <CapabilityGate
           onLaunchGame={launchEngine}
+          live={previewLive}
+          onPreview={previewWorld}
           duel={duel}
           onAcceptDuel={() => setAppState('duel')}
           onOpenDiagnostics={handleOpenDiagnostics}
@@ -138,12 +164,12 @@ export const AppRoot: React.FC = () => {
 
       {appState === 'duel' && duel && (
         <Suspense fallback={<LoadingScreen progress={40} stepLabel="Fetching the challenge" />}>
-          <DuelPage duel={duel} onEnterWorld={launchEngine} onClose={() => { clearDuel(); setDuel(null); setAppState('gate'); }} />
+          <DuelPage duel={duel} onEnterWorld={() => launchEngine()} onClose={() => { clearDuel(); setDuel(null); setAppState('gate'); }} />
         </Suspense>
       )}
 
       {appState === 'loading' && (
-        <LoadingScreen progress={loadProgress} stepLabel={loadStepLabel} />
+        <LoadingScreen progress={loadProgress} stepLabel={loadStepLabel} error={loadError} />
       )}
     </GlobalErrorBoundary>
   );
@@ -153,6 +179,16 @@ function bootstrap() {
   // The landing screens own #app-shell; the game owns #app-ui-container. Sharing one node broke React's cleanup.
   const container = document.getElementById('app-shell');
   if (!container) return;
+  applyInterfaceSettings();
+  for (const href of fontUrls) {
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'font';
+    link.type = 'font/woff2';
+    link.crossOrigin = 'anonymous';
+    link.href = href;
+    document.head.append(link);
+  }
 
   if ((import.meta as any).env?.PROD && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {

@@ -3,7 +3,7 @@
  * save tools and hardware details are one click away.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   getStorageEstimate,
   requestStoragePersistence,
@@ -16,6 +16,8 @@ import { DUEL_ROUNDS, Duel, scoreOf } from '@na/ui/lab/duelLink.js';
 import { ONLINE_URL, loadAccount } from '../online/onlineClient.js';
 import { AccountPanel } from '../online/AccountPanel.js';
 import { FeedbackModal } from './feedbackExport.js';
+import { Button } from '@na/ui/components/Button.js';
+import { InterfacePreferences } from '../interface/settings.js';
 import './landing.css';
 
 export interface CapabilityAudit {
@@ -36,7 +38,9 @@ export interface CapabilityGateProps {
   /** A friend's challenge from the link that opened the page. */
   duel?: Duel | null;
   onAcceptDuel?: () => void;
-  onLaunchGame: () => void;
+  onLaunchGame: (lab?: boolean) => void;
+  live?: boolean;
+  onPreview?: () => void;
   onOpenDiagnostics?: () => void;
 }
 
@@ -44,7 +48,9 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
   onLaunchGame,
   onOpenDiagnostics,
   duel,
-  onAcceptDuel
+  onAcceptDuel,
+  live,
+  onPreview
 }) => {
   const [audit, setAudit] = useState<CapabilityAudit | null>(null);
   const [storage, setStorage] = useState<StorageEstimateInfo | null>(null);
@@ -52,11 +58,20 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [showResetModal, setShowResetModal] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const saveInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     runAudit();
     loadStorageInfo();
   }, []);
+
+  useEffect(() => {
+    if (!duel && audit?.webgpu && /nvidia|amd|apple/i.test(audit.details.adapterVendor ?? '') &&
+      navigator.hardwareConcurrency >= 8 && matchMedia('(pointer: fine) and (min-width: 900px) and (prefers-reduced-motion: no-preference)').matches) {
+      const timer = window.setTimeout(() => onPreview?.(), 1500);
+      return () => window.clearTimeout(timer);
+    }
+  }, [audit, duel, onPreview]);
 
   const runAudit = async () => {
     const missingReasons: string[] = [];
@@ -190,7 +205,7 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
   const hasSave = typeof localStorage !== 'undefined' && localStorage.getItem('na_tutorial_progress') !== null;
 
   return (
-    <div className="na-title">
+    <div className="na-title" data-live={live}>
       <div className="na-title-shade">
         <main>
           <h1>Neuro<span>Arena</span></h1>
@@ -198,16 +213,16 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
             <section className="challenge" aria-label="Challenge">
               <h2>{duel.name} challenges you</h2>
               <p>Guess the hidden word in eight lines from plays. {duel.name} got {scoreOf(duel.hits)} of {DUEL_ROUNDS}. It takes about two minutes.</p>
-              <button className="enter" onClick={onAcceptDuel} autoFocus>Accept the challenge</button>
+              <Button className="enter" variant="primary" size="lg" onClick={onAcceptDuel} autoFocus>Accept the challenge</Button>
             </section>
           )}
-          <p className="lead">Walk an open world made of words. Collect its pages, throw out the junk, and train a language model that is entirely your own.</p>
-          <ol>
-            <li><b>Collect</b> Every glowing page is real text. Some is damaged or worthless.</li>
-            <li><b>Train</b> A small GPT learns your pages, on this computer, in a minute.</li>
-            <li><b>Talk</b> Give it a first line and hear what it made of them.</li>
-          </ol>
-          <button className="enter" onClick={onLaunchGame} autoFocus={!duel} data-quiet={Boolean(duel)}>{hasSave ? 'Continue' : 'Enter the world'}</button>
+          <p className="lead">Explore a world made of words. Collect pages, train your own language model, then hear what it learned.</p>
+          <div className="na-title-actions">
+            <Button className="enter" variant={duel ? 'secondary' : 'primary'} size="lg" onClick={() => onLaunchGame()} autoFocus={!duel}>
+              {hasSave ? 'Continue' : 'Enter the world'}
+            </Button>
+            <Button size="lg" onClick={() => onLaunchGame(true)}>Lab</Button>
+          </div>
           {audit && !audit.webgpu && (
             <p className="under" data-testid="compatibility-mode-notice">
               This browser has no WebGPU, so training will use the processor with a smaller model. Everything else works the same.
@@ -218,14 +233,16 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
 
           <div className="more">
             <details name="na-more">
+              <summary>Settings</summary>
+              <div><InterfacePreferences /></div>
+            </details>
+            <details name="na-more">
               <summary>Your save</summary>
               <div>
                 <div className="row">
                   <button className="na-button na-button--secondary na-button--sm" onClick={() => void handleExport()}>Download save file</button>
-                  <label className="na-button na-button--secondary na-button--sm">
-                    Load save file
-                    <input type="file" accept=".json" onChange={handleImportFile} hidden />
-                  </label>
+                  <Button size="sm" onClick={() => saveInput.current?.click()}>Load save file</Button>
+                  <input ref={saveInput} type="file" accept=".json" onChange={handleImportFile} hidden />
                   {storage && !storage.isPersistent && (
                     <button className="na-button na-button--secondary na-button--sm" onClick={() => void handleRequestPersistence()}>Protect from browser clean-up</button>
                   )}
@@ -233,6 +250,10 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
                 </div>
                 <span role="status">{status ?? (storage ? `Using ${storage.formattedUsed}. The file contains your pages, models and progress.` : 'The file contains your pages, models and progress.')}</span>
               </div>
+            </details>
+            <details name="na-more">
+              <summary>Credits</summary>
+              <div><p>NeuroArena is open source. Character models by Quaternius. Works by Shakespeare and Jane Austen appear in the world.</p></div>
             </details>
             {ONLINE_URL && (
               <details name="na-more">

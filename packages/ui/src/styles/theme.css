@@ -4,15 +4,7 @@
    cyan is tokens and actions, purple is weights, emerald is low loss.
    ========================================================================== */
 
-/* 1. Self-hosted font imports via fontsource */
-@import '@fontsource/chakra-petch/500.css';
-@import '@fontsource/chakra-petch/600.css';
-@import '@fontsource/chakra-petch/700.css';
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans/600.css';
-@import '@fontsource/ibm-plex-mono/400.css';
-@import '@fontsource/ibm-plex-mono/500.css';
+@import '../design/design.css';
 @import './components.css';
 @import './workbench.css';
 @import './hud.css';
@@ -30,7 +22,7 @@
   /* Typography Families */
   --na-font-display: 'Chakra Petch', 'IBM Plex Sans', system-ui, sans-serif;
   --na-font-ui: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --na-font-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  --na-font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
 
   /* Modular Typography Scale */
   --na-text-xs: 0.75rem;     /* 12px */
@@ -67,10 +59,10 @@
 
   /* Consistent Radii (Small and Restrained) */
   --na-radius-none: 0px;
-  --na-radius-sm: 3px;
-  --na-radius-base: 5px;
-  --na-radius-md: 7px;
-  --na-radius-lg: 10px;
+  --na-radius-sm: 2px;
+  --na-radius-base: 4px;
+  --na-radius-md: 6px;
+  --na-radius-lg: 8px;
   --na-radius-full: 9999px;
 
   /* Layering / Z-Index */
@@ -84,11 +76,11 @@
   --na-z-tooltip: 800;
 
   /* Motion */
-  --na-duration-instant: 0ms;
-  --na-duration-fast: 100ms;
-  --na-duration-base: 180ms;
-  --na-duration-slow: 300ms;
-  --na-duration-deliberate: 450ms;
+  --na-duration-instant: 90ms;
+  --na-duration-fast: var(--na-duration-quick);
+  --na-duration-base: 240ms;
+  --na-duration-slow: 400ms;
+  --na-duration-deliberate: var(--na-duration-cinematic);
 
   --na-ease-standard: cubic-bezier(0.2, 0.0, 0, 1.0);
   --na-ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1.0);
@@ -241,7 +233,7 @@ body, html {
   background-color: var(--na-ink);
   color: var(--na-text);
   line-height: var(--na-lh-base);
-  font-size: 16px;
+  font-size: var(--na-text-md);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

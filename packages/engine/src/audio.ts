@@ -13,7 +13,12 @@
 
 export type SurfaceType = 'grass' | 'sand' | 'rock' | 'water';
 
+type UiVoice = { oscillator: OscillatorNode; gain: GainNode; availableAt: number };
+
 export class SoundEngine {
+  private uiVoices: UiVoice[] = [];
+  private uiGain: GainNode | null = null;
+  private uiVolume = .65;
   private ctx: AudioContext | null = null;
   private isMutedState = false;
   private masterGain: GainNode | null = null;
@@ -200,77 +205,52 @@ export class SoundEngine {
     return this.sfxVolume;
   }
 
-  // --- UI Sound Design ---
-
-  public playUITick(): void {
-    if (this.isMutedState) return;
-    const ctx = this.getContext();
-    if (!ctx || !this.sfxGain) return;
-
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(1400, now);
-    osc.frequency.exponentialRampToValueAtTime(700, now + 0.025);
-
-    gain.gain.setValueAtTime(0.06, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
-
-    osc.connect(gain);
-    gain.connect(this.sfxGain);
-
-    osc.start(now);
-    osc.stop(now + 0.025);
+  // Interface voices run silently between cues. Scheduling a cue allocates no audio nodes.
+  public setUIVolume(volume: number): void {
+    this.uiVolume = Math.min(1, Math.max(0, volume));
+    if (this.ctx && this.uiGain) this.uiGain.gain.setTargetAtTime(this.uiVolume, this.ctx.currentTime, .025);
   }
 
-  public playUIOpen(): void {
-    if (this.isMutedState) return;
+  private playUITone(from: number, to: number, level: number, seconds: number): void {
+    if (this.isMutedState || this.uiVolume === 0) return;
     const ctx = this.getContext();
-    if (!ctx || !this.sfxGain) return;
-
+    if (!ctx || !this.masterGain || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(320, now);
-    osc.frequency.exponentialRampToValueAtTime(680, now + 0.12);
-
-    gain.gain.setValueAtTime(0.09, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-
-    osc.connect(gain);
-    gain.connect(this.sfxGain);
-
-    osc.start(now);
-    osc.stop(now + 0.16);
+    if (!this.uiGain) {
+      const group = ctx.createGain();
+      group.gain.value = this.uiVolume;
+      group.connect(this.masterGain);
+      this.uiGain = group;
+      for (let i = 0; i < 4; i++) {
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        oscillator.connect(gain).connect(group);
+        oscillator.start();
+        this.uiVoices.push({ oscillator, gain, availableAt: 0 });
+      }
+    }
+    const voice = this.uiVoices.find(candidate => candidate.availableAt <= now);
+    if (!voice) return;
+    const end = now + seconds;
+    voice.availableAt = end;
+    voice.oscillator.frequency.setValueAtTime(from, now);
+    voice.oscillator.frequency.exponentialRampToValueAtTime(to, end);
+    voice.gain.gain.setValueAtTime(0, now);
+    voice.gain.gain.linearRampToValueAtTime(level, now + .004);
+    voice.gain.gain.exponentialRampToValueAtTime(.0001, end);
+    voice.gain.gain.setValueAtTime(0, end);
   }
 
-  public playUIClose(): void {
-    if (this.isMutedState) return;
-    const ctx = this.getContext();
-    if (!ctx || !this.sfxGain) return;
-
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(540, now);
-    osc.frequency.exponentialRampToValueAtTime(260, now + 0.09);
-
-    gain.gain.setValueAtTime(0.07, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-
-    osc.connect(gain);
-    gain.connect(this.sfxGain);
-
-    osc.start(now);
-    osc.stop(now + 0.11);
+  public playUITick(): void { this.playUITone(1400, 700, .04, .025); }
+  public playUIClick(): void { this.playUITone(510, 760, .065, .045); }
+  public playUIOpen(): void { this.playUITone(320, 680, .095, .16); }
+  public playUIClose(): void { this.playUITone(540, 260, .07, .11); }
+  public playUISuccess(): void {
+    this.playUITone(587, 880, .09, .23);
+    this.playUITone(880, 1174, .04, .31);
   }
-
+  public playUIWarning(): void { this.playUITone(430, 320, .065, .26); }
   public playHarvestChime(): void {
     if (this.isMutedState) return;
     const ctx = this.getContext();

@@ -8,7 +8,7 @@ export const typography = {
   fonts: {
     display: "'Chakra Petch', 'IBM Plex Sans', system-ui, sans-serif",
     ui: "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-    mono: "'IBM Plex Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace"
+    mono: "ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace"
   },
   scale: {
     xs: { size: '0.75rem', lineHeight: '1.33', weight: '400' }, // 12px
@@ -123,7 +123,8 @@ export const radii = {
   base: '4px',
   md: '6px',
   lg: '8px',
-  full: '9999px'
+  full: '9999px',
+  circle: '50%'
 };
 
 export const elevation = {
@@ -146,11 +147,11 @@ export const zIndex = {
 
 export const motion = {
   duration: {
-    instant: '0ms',
-    fast: '100ms',
-    base: '180ms',
-    slow: '300ms',
-    deliberate: '450ms'
+    instant: '90ms',
+    fast: '160ms',
+    base: '240ms',
+    slow: '400ms',
+    deliberate: '700ms'
   },
   easing: {
     standard: 'cubic-bezier(0.2, 0.0, 0, 1.0)',
@@ -164,11 +165,11 @@ export const durations = motion.duration;
 export const easings = motion.easing;
 
 export const motionMs = {
-  instant: 0,
-  fast: 100,
-  base: 180,
-  slow: 300,
-  deliberate: 450
+  instant: 90,
+  fast: 160,
+  base: 240,
+  slow: 400,
+  deliberate: 700
 };
 
 export const tokens = {

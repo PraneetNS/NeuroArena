@@ -5,6 +5,7 @@ import { getBpeTokenizer, tokenColor } from '@na/ml-core';
 import { Button } from './Button.js';
 import { CloseButton, ModalFrame } from './ModalFrame.js';
 import { Segments } from './Segments.js';
+import { EmptyState } from '../design/feedback.js';
 
 export interface VaultPanelProps {
   isOpen: boolean;
@@ -236,7 +237,11 @@ export const VaultPanel: React.FC<VaultPanelProps> = ({
           </article>
         </div>
       ) : (
-        <p className="na-vault-empty">{entries.length === 0 ? 'Your Vault is empty. Walk up to a glowing page and hold E to collect it.' : 'No pages match this search.'}</p>
+        <div className="na-vault-empty"><EmptyState
+          title={entries.length === 0 ? 'Your Vault is empty' : 'No pages match this search'}
+          detail={entries.length === 0 ? 'Walk up to a glowing page and hold E to harvest it.' : 'Change the search or choose another filter.'}
+          action={entries.length === 0 ? <Button onClick={onClose}>Back to the world</Button> : undefined}
+        /></div>
       )}
     </ModalFrame>
   );

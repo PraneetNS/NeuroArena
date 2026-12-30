@@ -8,6 +8,9 @@ import * as m from 'motion/react-m';
 import { Reveal } from '../components/Reveal.js';
 import { MotionRoot, spring } from '../motion/index.js';
 import { RigDefense } from './RigDefense.js';
+import { Button } from '../components/Button.js';
+import { TrainingCurve } from './TrainingCurve.js';
+import type { TrainingStepStats } from '../workbench/types.js';
 
 export interface CampResult {
   name: string;
@@ -29,6 +32,13 @@ export interface CampOverlayProps {
   onOpenLab?: () => void;
   /** Training speed now, for the rig's heat. */
   tokensPerSec?: number;
+  history?: readonly TrainingStepStats[];
+  bestStep?: number;
+  bestLoss?: number;
+  paused?: boolean;
+  onPause?: () => void;
+  onResume?: () => void;
+  onStop?: () => void;
   onOverheat?: (on: boolean) => void;
   onRigSound?: (kind: 'spark' | 'vent' | 'overheat' | 'cooled') => void;
   onNameModel?: (name: string) => void;
@@ -79,6 +89,7 @@ export const CampOverlay: React.FC<CampOverlayProps> = (p) => {
   const { step = 0, maxSteps = 1500, findings = [], result } = p;
   const [notesOpen, setNotesOpen] = useState(false);
   const [name, setName] = useState(result?.name ?? '');
+  const [confirmStop, setConfirmStop] = useState(false);
   useEffect(() => { if (result) setName(result.name); }, [result?.name]);
   const progress = maxSteps > 0 ? Math.min(1, step / maxSteps) : 0;
 
@@ -90,8 +101,9 @@ export const CampOverlay: React.FC<CampOverlayProps> = (p) => {
         <header className="na-camp-top">
           <button className="na-button na-button--secondary na-button--md" onClick={p.onReturnToWorld} title="Training keeps going while you explore">Back to the world</button>
           <div className="na-hud-panel na-frosted na-camp-meter" role="status">
-            <div><b>{p.isCompleted ? 'Finished' : step === 0 ? 'Preparing…' : `Step ${step.toLocaleString('en-US')} of ${maxSteps.toLocaleString('en-US')}`}</b>
-              {!p.isCompleted && p.etaSeconds !== undefined && p.etaSeconds > 1 && <span>about {p.etaSeconds} s left</span>}</div>
+            <div><b>{p.isCompleted ? 'Finished' : p.paused ? 'Paused' : step === 0 ? 'Preparing…' : `Step ${step.toLocaleString('en-US')} of ${maxSteps.toLocaleString('en-US')}`}</b>
+              {!p.isCompleted && !p.paused && p.etaSeconds !== undefined && p.etaSeconds > 1 && <span>about {p.etaSeconds} s left</span>}
+              {!p.isCompleted && !p.paused && Boolean(p.tokensPerSec) && <span>{Math.round(p.tokensPerSec!).toLocaleString('en-US')} tokens/s</span>}</div>
             <div><b>{p.trainLoss ? p.trainLoss.toFixed(2) : '–'}</b><span>loss on your pages</span></div>
             <div data-low={Boolean(p.valLoss && p.valLoss < 4.5)}><b>{p.valLoss ? p.valLoss.toFixed(2) : '–'}</b><span>loss on unseen plays</span></div>
             <i style={{ transform: `scaleX(${progress})` }} />
@@ -108,7 +120,7 @@ export const CampOverlay: React.FC<CampOverlayProps> = (p) => {
         {!p.isCompleted && (
           <>
             <div className="na-camp-left">
-              {p.onOverheat && <RigDefense tokensPerSec={p.tokensPerSec ?? 0} running={step > 0} onOverheat={p.onOverheat} onSound={p.onRigSound} />}
+              {p.onOverheat && <RigDefense tokensPerSec={p.tokensPerSec ?? 0} running={step > 0 && !p.paused} onOverheat={p.onOverheat} onSound={p.onRigSound} />}
               {(p.mascot || p.finalSample) && (
                 <div className="na-camp-says">
                   {p.mascot && <div className="na-camp-mascot">{p.mascot}</div>}
@@ -122,7 +134,10 @@ export const CampOverlay: React.FC<CampOverlayProps> = (p) => {
               )}
             </div>
             <div className="na-camp-right">
-              {p.landscape && <div className="na-camp-landscape">{p.landscape}</div>}
+              {p.history && <div className="na-hud-panel na-camp-chart">
+                <TrainingCurve history={p.history} maximum={maxSteps} bestStep={p.bestStep} bestLoss={p.bestLoss} />
+              </div>}
+              {p.landscape && <details className="na-camp-landscape"><summary>Loss landscape</summary>{p.landscape}</details>}
               <Reveal show={notesOpen} from="right" className="na-hud-panel na-camp-notes">
                 {findings.map((f, i) => (
                   <article key={f.id || i}>
@@ -134,6 +149,11 @@ export const CampOverlay: React.FC<CampOverlayProps> = (p) => {
               </Reveal>
             </div>
             <footer className="na-hud-panel na-camp-controls">
+              {p.onPause && p.onResume && <Button size="sm" onClick={p.paused ? p.onResume : p.onPause}>{p.paused ? 'Resume' : 'Pause'}</Button>}
+              {p.onStop && (confirmStop ? <>
+                <Button size="sm" variant="danger" onClick={p.onStop}>Stop this run</Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirmStop(false)}>Keep training</Button>
+              </> : <Button size="sm" variant="ghost" onClick={() => setConfirmStop(true)}>Stop</Button>)}
               {p.onOpenLab && <button className="na-chip na-chip--call" onClick={p.onOpenLab}>While you wait: guess the next word</button>}
               {CAMERAS.map(([mode, label]) => <Chip key={mode} on={p.cameraMode === mode} onClick={() => p.onChangeCameraMode(mode)}>{label}</Chip>)}
               <Chip on={!p.isMuted} onClick={p.onToggleMute}>Sound</Chip>

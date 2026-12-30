@@ -29,10 +29,11 @@ export const CodexModal: React.FC<CodexModalProps> = ({ isOpen, ...book }) => (
 
 /** "OPTIMIZATION // METRICS" becomes ["Optimization", "Metrics"]. */
 const partsOf = (category: string): string[] => category.split('//').map((t) => t.trim()).map((t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase());
+let lastEntry: CodexConceptId = 'token';
 
 const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
   onClose,
-  initialEntryId = 'token',
+  initialEntryId = lastEntry,
   completedStepIds: _completedStepIds = [],
   playerRuns = [],
   verdictHistory,
@@ -216,7 +217,7 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
           {[...chapters].map(([chapter, entries]) => (
             <React.Fragment key={chapter}>
               <h3>{chapter}</h3>
-              {entries.map((entry) => <button key={entry.id} aria-current={entry.id === selectedId} onClick={() => setSelectedId(entry.id)}>{entry.title}</button>)}
+              {entries.map((entry) => <button key={entry.id} aria-current={entry.id === selectedId} onClick={() => { lastEntry = entry.id; setSelectedId(entry.id); }}>{entry.title}</button>)}
             </React.Fragment>
           ))}
         </div>

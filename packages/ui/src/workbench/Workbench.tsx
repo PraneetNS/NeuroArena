@@ -1343,7 +1343,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
         {/* Central Controls */}
         <div className="na-workbench-toolbar">
           {!isRunning ? (
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div className="na-workbench-run-actions">
               <Button
                 variant="primary"
                 size="sm"
@@ -1500,23 +1500,13 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
         </div>
 
         {onClose && (
-          <Button variant="ghost" size="sm" onClick={onClose}>Close [B]</Button>
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close Workbench">Close [B]</Button>
         )}
       </header>
 
       {/* Validation Errors Teaching Banner */}
       {validationErrors.length > 0 && (
-        <div
-          style={{
-            backgroundColor: '#2A1818',
-            borderBottom: '1px solid #7F1D1D',
-            padding: '8px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px'
-          }}
-        >
+        <div className="na-workbench-warning" role="alert">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <span style={{ fontSize: '16px' }}>⚠️</span>
             <div>

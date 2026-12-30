@@ -79,11 +79,19 @@ import { SharedWorld } from './live/SharedWorld.js';
 import { GameFeel } from './gameFeel.js';
 import { ExamBits, Haunting, UNSEEN_PLAYS, examine, hauntingsFrom } from './ghosts.js';
 import { ShardHUD } from './shardHUD.js';
+import { Navigation, type NavigationTarget, type Surface } from './interface/Navigation.js';
+import { getInterfaceSettings, subscribeInterfaceSettings } from './interface/settings.js';
+import { setPanelOrigin } from '@na/ui/components/ModalFrame.js';
+import { Skeleton } from '@na/ui/design/feedback.js';
+import { InterfaceGamepad } from './interface/gamepad.js';
+import type { Tool } from './interface/tools.js';
+import { Notifications } from '@na/ui/design/notifications.js';
+import { WorldPreferences, type LumenSubtitlesProps } from '@na/ui/tutorial/LumenSubtitles.js';
 
 function lazyScreen<P extends object>(load: () => Promise<{ default: React.ComponentType<P> }>): React.FC<P> {
   const Screen = React.lazy(load);
   return (props) => React.createElement(React.Suspense, {
-    fallback: React.createElement('div', { className: 'glass-panel', role: 'status' }, 'Loading…')
+    fallback: React.createElement(Skeleton, { label: 'Loading instrument…' })
   }, React.createElement(Screen, props));
 }
 const loadWorkbench = () => import('@na/ui/workbench/Workbench.js').then(module => ({ default: module.Workbench }));
@@ -232,7 +240,7 @@ export class NeuroArenaGame {
   private codexContainer: HTMLElement;
   private codexRoot: ReactDOM.Root;
   private isCodexOpen = false;
-  private codexInitialEntry: CodexConceptId = 'token';
+  private codexInitialEntry?: CodexConceptId;
   private oracleContainer: HTMLElement;
   private oracleRoot: ReactDOM.Root;
   private isOracleOpen = false;
@@ -319,6 +327,15 @@ export class NeuroArenaGame {
   private benchmarkHarness: BenchmarkHarness | null = null;
   private deviceProfile: DeviceProfile | null = null;
   private adaptiveQuality: AdaptiveQuality | null = null;
+  private navigation: Surface | null = null;
+  private navigationBack: Surface | null = null;
+  private navigationSetting?: string;
+  private navigationRoot: ReactDOM.Root | null = null;
+  private readonly interfaceGamepad = new InterfaceGamepad();
+  private hubHold = 0;
+  private nextTitleFrame = 0;
+  private readonly notifications: Notifications;
+  private playerPausedTraining = false;
   private activeTier: QualityTier = 'high';
   private showFpsCounter = false;
 
@@ -342,9 +359,11 @@ export class NeuroArenaGame {
 
   private clock = new THREE.Clock();
 
-  constructor(private onBootProgress?: (percent: number, label: string) => void) {
+  constructor(private onBootProgress?: (percent: number, label: string) => void, private titlePreview = false) {
     this.canvasContainer = document.getElementById('app-canvas-container')!;
     this.uiContainer = document.getElementById('app-ui-container')!;
+    this.notifications = new Notifications(this.uiContainer);
+    if (titlePreview) this.uiContainer.inert = true;
 
     // 1. Initialize Engine & Audio with Persisted Preferred GPU
     const preferredGpu = getPreferredGpuSetting();
@@ -354,6 +373,17 @@ export class NeuroArenaGame {
     this.world.scene.add(this.player.group);
 
     this.audio = new SoundEngine();
+    this.uiContainer.addEventListener('pointerdown', event => {
+      if ((event.target as Element).closest('button, summary')) setPanelOrigin(event.clientX, event.clientY);
+    });
+    this.uiContainer.addEventListener('pointerover', event => {
+      if (event.pointerType !== 'mouse') return;
+      const control = (event.target as Element).closest('button:not(:disabled), summary');
+      if (control && !(event.relatedTarget instanceof Node && control.contains(event.relatedTarget))) this.audio.playUITick();
+    });
+    this.uiContainer.addEventListener('click', event => {
+      if ((event.target as Element).closest('button:not(:disabled), summary')) this.audio.playUIClick();
+    });
     this.player.onFootstep = () => {
       const y = this.player.position.y;
       let surface: 'grass' | 'sand' | 'rock' | 'water' = 'grass';
@@ -402,12 +432,15 @@ export class NeuroArenaGame {
 
     // 3. Initialize UI System & Diagnostics Overlay
     this.hud = new HUD(this.uiContainer, {
-      onVault: () => this.toggleVault(true),
-      onWorkbench: () => this.openWorkbench(),
-      onOracle: () => this.toggleOracle(true),
-      onCodex: () => this.toggleCodex(true),
-      onLab: () => this.toggleLab(true),
-      onAudioToggle: () => this.toggleMute()
+      onHub: (button, touch) => {
+        const rect = button.getBoundingClientRect();
+        setPanelOrigin(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        this.openNavigation(touch ? 'radial' : 'hub');
+      },
+      onContext: key => {
+        if (key === 'E') this.handleInteraction();
+        if (key === 'X') void this.openXray();
+      }
     });
 
     this.debugContainer = document.createElement('div');
@@ -493,6 +526,13 @@ export class NeuroArenaGame {
 
     this.director = new TutorialDirector();
     const calm = () => this.feel.setCalm(this.director.getAccessibilitySettings().reducedMotion);
+    const applyInterface = () => {
+      const settings = getInterfaceSettings();
+      this.director.setAccessibilitySettings({ subtitleSize: settings.size, reducedMotion: settings.reducedMotion });
+      this.audio.setUIVolume(settings.uiMuted ? 0 : settings.uiVolume / 100);
+    };
+    subscribeInterfaceSettings(applyInterface);
+    applyInterface();
     calm();
     this.director.subscribe(calm);
     this.lumenSubtitlesContainer = document.createElement('div');
@@ -749,13 +789,114 @@ export class NeuroArenaGame {
   private toggleMute(): void {
     const muted = !this.audio.isMuted();
     this.audio.setMuted(muted);
-    this.hud.setAudioMuted(muted);
+  }
+
+  public get isTitlePreviewLive(): boolean {
+    const recommended = this.deviceProfile?.recommendedTier;
+    return this.titlePreview && (recommended === 'medium' || recommended === 'high');
+  }
+
+  public enterFromTitle(): void {
+    const wasPreview = this.titlePreview;
+    this.titlePreview = false;
+    this.uiContainer.inert = false;
+    if (wasPreview) this.world.targetCameraAngleY = 0;
+  }
+
+  private openNavigation(surface: Surface, setting?: string, back: Surface | null = null): void {
+    if (!this.controllable) return;
+    if (surface !== 'commands' && !(surface === 'settings' && back === 'commands')) this.closeAllModals();
+    this.releaseMovementKeys();
+    this.navigation = surface;
+    this.navigationBack = back;
+    this.navigationSetting = setting;
+    if (!this.navigationRoot) {
+      const container = document.createElement('div');
+      container.id = 'app-navigation';
+      this.uiContainer.appendChild(container);
+      this.navigationRoot = ReactDOM.createRoot(container);
+    }
+    this.audio.playUIOpen();
+    this.renderNavigation();
+  }
+
+  private renderNavigation(): void {
+    const surface = this.navigation;
+    if (!surface || !this.navigationRoot) return;
+    const locked: Partial<Record<Tool, string>> = {};
+    if (!ONLINE_URL) locked.rankings = 'Online service is unavailable in this build.';
+    if (!this.ownModels.length) locked.xray = 'Train your own model first.';
+    else if (!this.gate.isNear(this.player.position, 9)) locked.xray = 'Available at the Sentence Door.';
+    if (this.activeNearbyTerminal?.type !== 'reactor') locked.reactor = 'Available at the Attention Reactor.';
+    this.navigationRoot.render(React.createElement(Navigation, {
+      key: surface,
+      surface,
+      setting: this.navigationSetting,
+      locked,
+      onClose: () => this.backFromNavigation(),
+      onPick: target => this.pickNavigation(target),
+      worldSettings: surface === 'settings' ? React.createElement(WorldPreferences, this.lumenProps()) : undefined
+    }));
+  }
+
+  private dismissNavigation(): void {
+    if (!this.navigation) return;
+    this.navigation = null;
+    this.navigationBack = null;
+    this.navigationSetting = undefined;
+    this.navigationRoot?.render(null);
+  }
+
+  private backFromNavigation(): void {
+    if (this.navigationBack) {
+      this.openNavigation(this.navigationBack);
+      return;
+    }
+    this.dismissNavigation();
+    this.audio.playUIClose();
+    if (!this.isCampActive && !this.isPanelOpen()) requestAnimationFrame(() => this.hud.hubButton.focus({ preventScroll: true }));
+  }
+
+  private pickNavigation(target: NavigationTarget): void {
+    if (target === 'settings' || target.startsWith('setting:')) {
+      this.openNavigation('settings', target === 'settings' ? undefined : target.slice(8), this.navigation);
+      return;
+    }
+    this.dismissNavigation();
+    if (target.startsWith('codex:')) {
+      this.toggleCodex(true, target.slice(6) as CodexConceptId);
+      return;
+    }
+    switch (target) {
+      case 'vault': this.toggleVault(true); break;
+      case 'refinery': this.toggleRefinery(true); break;
+      case 'map': this.minimap.toggle(true); break;
+      case 'workbench': this.openWorkbench(); break;
+      case 'forge': this.toggleForge(true); break;
+      case 'lab': this.toggleLab(true); break;
+      case 'oracle': this.toggleOracle(true); break;
+      case 'loom': this.toggleLoom(true); break;
+      case 'observatory': this.openObservatory(); break;
+      case 'codex': this.toggleCodex(true); break;
+      case 'reactor': if (this.activeNearbyTerminal?.type === 'reactor') this.startFight(null); break;
+      case 'xray': void this.openXray(); break;
+      case 'challenges': this.toggleLab(true, 'guess'); break;
+      case 'rankings': this.toggleRankings(true); break;
+      case 'share': this.toggleLab(true, this.ownModels.length ? 'battle' : 'guess'); break;
+      case 'lens':
+        this.shardWorld.toggleScanMode();
+        this.director.handleEvent(tutorialEvents.lensUsed());
+        break;
+      case 'sweep': this.shardWorld.triggerSweepNet(this.player.position); break;
+      case 'bit': this.openChat(BIT); break;
+      case 'controls': this.hud.toggleHelp(true); break;
+    }
   }
 
   /** True while a full-screen panel has the player's attention, so the world stops listening. */
   private isPanelOpen(): boolean {
     return (
-      this.capabilityModal.isOpen || this.isVaultOpen || this.isCodexOpen || this.isObservatoryOpen || this.isOracleOpen ||
+      this.navigation !== null || this.capabilityModal.isOpen || this.isVaultOpen || this.isCodexOpen || this.isObservatoryOpen || this.isOracleOpen ||
       this.isLoomOpen || this.isLabOpen || this.isForgeOpen || this.isRefineryOpen || this.chatWith !== null || this.isLiveDuelOpen || this.isRankingsOpen || this.isXrayOpen || this.isWorkbenchOpen || this.isBenchmarkOpen || this.isCharacterDevOpen || this.hud.isHelpOpen
     );
   }
@@ -766,13 +907,40 @@ export class NeuroArenaGame {
   }
 
   private setupKeybindings(): void {
-    window.addEventListener('blur', () => this.releaseMovementKeys());
+    window.addEventListener('blur', () => {
+      this.releaseMovementKeys();
+      clearTimeout(this.hubHold);
+      this.hubHold = 0;
+    });
+    window.addEventListener('keyup', e => {
+      if (e.code !== 'Tab' || !this.hubHold) return;
+      clearTimeout(this.hubHold);
+      this.hubHold = 0;
+      this.openNavigation('hub');
+    });
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.saveOnlineQuietly(); });
     window.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || !this.controllable || this.titlePreview || e.isComposing) return;
+      if (e.code === 'KeyK' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) this.navigation === 'commands' ? this.backFromNavigation() : this.openNavigation('commands');
+        return;
+      }
+      if (e.code === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        (!document.activeElement || document.activeElement === document.body) && !this.isPanelOpen() && !this.isCampActive) {
+        e.preventDefault();
+        if (!e.repeat) this.hubHold = window.setTimeout(() => {
+          this.hubHold = 0;
+          this.openNavigation('radial');
+        }, 350);
+        return;
+      }
       if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.code === 'Escape') {
         if (this.minimap.isOpen) this.minimap.toggle(false);
+        else if (this.navigation) this.backFromNavigation();
         else if (this.isPanelOpen()) this.closeAllModals();
         else if (this.isCampActive) this.exitCamp();
         return;
@@ -800,6 +968,7 @@ export class NeuroArenaGame {
         },
         KeyM: () => this.toggleMute()
       };
+      if (this.navigation) return;
       if (!e.repeat && !e.shiftKey && panels[e.code]) {
         e.preventDefault();
         this.releaseMovementKeys();
@@ -807,6 +976,7 @@ export class NeuroArenaGame {
         return;
       }
       if (this.isPanelOpen() || this.isCampActive) return;
+      if ((e.code === 'Space' || e.code === 'Enter') && e.target instanceof Element && e.target.closest('button,summary,[role="button"]')) return;
 
       if (!e.repeat) {
         if (e.code === 'KeyN') return this.minimap.toggle();
@@ -990,7 +1160,6 @@ export class NeuroArenaGame {
       this.workbenchContainer.style.position = 'fixed';
       this.workbenchContainer.style.inset = '0';
       this.workbenchContainer.style.zIndex = '150';
-      this.workbenchContainer.style.backgroundColor = 'var(--na-surface)';
       this.uiContainer.appendChild(this.workbenchContainer);
       this.workbenchRoot = ReactDOM.createRoot(this.workbenchContainer);
     }
@@ -1194,6 +1363,7 @@ export class NeuroArenaGame {
     this.latestStepStats = null;
     this.latestSample = null;
     this.isTrainingCompleted = false;
+    this.playerPausedTraining = false;
 
     this.feel.trainingStarted();
     this.companions.did('train');
@@ -1239,6 +1409,9 @@ export class NeuroArenaGame {
 
     assertSameTokenizerForGate(runtimeTokenizerId, gateTokenizerId, 'Camp Beat-5 gate');
     this.campScene?.setVaultBaselines(liveBigramLoss, liveTrigramLoss);
+    const notifiedBaselines = new Set<string>();
+    let lastCheckpointNotice = -Infinity;
+    let noticedCheckpoint = 0;
 
     this.campUnsubscribe = runtime.subscribe({
       onStep: (stats) => {
@@ -1252,10 +1425,22 @@ export class NeuroArenaGame {
         if (stats.valLoss > 0 && stats.valLoss < bestValSeen) {
           companion.emit({ type: 'loss_drop', delta: Number.isFinite(bestValSeen) ? bestValSeen - stats.valLoss : 0 });
           bestValSeen = stats.valLoss;
+          for (const [name, baseline] of [['bigram', liveBigramLoss], ['trigram', liveTrigramLoss]] as const) {
+            if (bestValSeen >= baseline || notifiedBaselines.has(name)) continue;
+            notifiedBaselines.add(name);
+            this.notifications.show(`Validation loss is below the ${name} baseline.`, 'healthy');
+            this.audio.playUISuccess();
+          }
         } else if (stats.valLoss > bestValSeen + 0.12) {
           companion.emit({ type: 'overfitting', gap: stats.valLoss - bestValSeen });
         } else if (stats.tokensPerSec > 0) {
           companion.emit({ type: 'training_tick', stepsPerSec: stats.tokensPerSec / 2048 });
+        }
+        if (runtime.bestStep > noticedCheckpoint && performance.now() - lastCheckpointNotice >= 3500) {
+          noticedCheckpoint = runtime.bestStep;
+          lastCheckpointNotice = performance.now();
+          this.notifications.show(`New best checkpoint at step ${noticedCheckpoint.toLocaleString('en-US')}.`, 'checkpoint');
+          this.audio.playUISuccess();
         }
       },
       onSample: (sample) => {
@@ -1266,11 +1451,16 @@ export class NeuroArenaGame {
         this.campScene?.onDiagnosticsFindings([finding]);
         this.director.handleEvent(tutorialEvents.troubleSeen(finding.id));
         this.characters.companion.emit(finding.id === 'train-val-leakage' ? { type: 'leakage_detected', score: 1 } : { type: 'loss_spike', delta: 1 });
+        if (finding.id === 'train-val-leakage') {
+          this.notifications.show('Possible validation leakage. Check the data split in Mentor’s notes.', 'divergence');
+          this.audio.playUIWarning();
+        }
       },
       onDiagnostics: (findings) => {
         this.campScene?.onDiagnosticsFindings(findings);
       },
       onStateChange: (state, error) => {
+        this.playerPausedTraining = state === 'paused';
         if (state === 'paused') this.feel.trainingPaused();
         if (state === 'error') {
           this.feel.trainingEnded(true);
@@ -1281,11 +1471,17 @@ export class NeuroArenaGame {
             this.closeAllModals();
             this.exitCamp();
           }
-          this.hud.say('Training stopped', `${error ?? 'Something went wrong.'} Your pages are safe. Open the Workbench to try again.`);
+          const divergence = /diverg|non.finite|gradient.*explod/i.test(error ?? '');
+          const fix = divergence ? 'Loss became unstable. Lower the learning rate in the Workbench and try again.' : `${error ?? 'Something went wrong.'} Open the Workbench to try again.`;
+          this.notifications.show(divergence ? 'Training paused by instability' : 'Training stopped', 'divergence');
+          this.audio.playUIWarning();
+          this.hud.say('Training stopped', fix);
         }
         if (state === 'completed') {
           this.isTrainingCompleted = true;
           this.feel.trainingEnded(false);
+          this.notifications.show('Training finished. Your best model is ready.', 'checkpoint');
+          this.audio.playUISuccess();
           const trained = runtime.playerModel;
           if (trained) this.companions.mind.remember(`The player trained the model ${trained.name} on ${trained.pages} pages. Its loss on unseen plays was ${trained.bestValLoss.toFixed(2)}.`);
           if (trained?.bigramLoss && trained.bestValLoss < trained.bigramLoss) this.feel.passed('Beats counting!');
@@ -1362,6 +1558,23 @@ export class NeuroArenaGame {
         valLoss: this.latestStepStats?.valLoss,
         etaSeconds: this.latestStepStats?.etaSeconds,
         tokensPerSec: this.latestStepStats?.tokensPerSec,
+        history: this.activeRuntime?.getHistory(),
+        bestStep: this.activeRuntime?.bestStep,
+        bestLoss: this.activeRuntime?.bestValLoss,
+        paused: this.playerPausedTraining,
+        onPause: () => this.activeRuntime?.pause(),
+        onResume: () => {
+          this.trainingPausedForFrames = false;
+          this.activeRuntime?.resume();
+        },
+        onStop: () => {
+          this.activeRuntime?.stop();
+          this.setFocusTraining(false);
+          this.trainingPausedForFrames = false;
+          this.feel.trainingEnded(false);
+          this.exitCamp();
+          this.notifications.show('Training stopped. Your pages are still in the Vault.', 'data');
+        },
         onOverheat: (on: boolean) => {
           this.activeRuntime?.setOverheated(on);
           this.feel.rig(on);
@@ -1426,6 +1639,7 @@ export class NeuroArenaGame {
   }
 
   private closeAllModals(): void {
+    this.dismissNavigation();
     this.closeWorkbench();
     this.closeObservatory();
     this.closeBenchmark();
@@ -1545,9 +1759,7 @@ export class NeuroArenaGame {
       else this.audio.playUIClose();
     }
     this.isCodexOpen = nextState;
-    if (entryId) {
-      this.codexInitialEntry = entryId;
-    }
+    if (nextState) this.codexInitialEntry = entryId;
     if (this.isCodexOpen) {
       this.director.handleEvent(tutorialEvents.codexOpened());
     }
@@ -2444,16 +2656,23 @@ export class NeuroArenaGame {
   }
 
   private renderLumenSubtitles(): void {
+    this.lumenSubtitlesRoot.render(React.createElement(LumenSubtitles, {
+      director: this.director,
+      compact: this.panelWasOpen || this.isCampActive,
+      onOpenSettings: () => this.openNavigation('settings')
+    }));
+    if (this.navigation === 'settings') this.renderNavigation();
+  }
+
+  private lumenProps(): LumenSubtitlesProps {
     const aqState = this.adaptiveQuality?.getState();
     const curTier = aqState?.currentTier ?? this.activeTier;
     const hwBackend = this.deviceProfile?.trainingBackend ?? 'webgpu';
     const trainerOverride = resolveTrainerOverride();
     const effectiveBackend = selectEffectiveTrainerBackend(hwBackend, trainerOverride);
     const budget = getTrainingBudget(effectiveBackend, curTier);
-    this.lumenSubtitlesRoot.render(
-      React.createElement(LumenSubtitles, {
+    return {
         director: this.director,
-        compact: this.panelWasOpen || this.isCampActive,
         onExportTelemetry: () => this.director.getTelemetry().downloadTelemetryReport(),
         artStyles: { value: this.world.artStyle, options: ART_STYLES, onPick: (id: string) => this.setArtStyle(id as ArtStyleId) },
         looks: {
@@ -2498,8 +2717,7 @@ export class NeuroArenaGame {
             this.renderLumenSubtitles();
           }
         }
-      })
-    );
+    };
   }
 
   private renderShardHUD(): void {
@@ -2538,13 +2756,7 @@ export class NeuroArenaGame {
         onSaveLensRule: (rule) => {
           this.shardWorld.saveLensRule(rule);
         },
-        onSelectTool: (toolId) => {
-          this.shardWorld.setSelectedTool(toolId);
-        },
-        onToggleScan: () => {
-          this.shardWorld.toggleScanMode();
-          this.director.handleEvent(tutorialEvents.lensUsed());
-        },
+        onHarvestHold: holding => { this.shardWorld.isHoldingE = holding && !this.isPanelOpen(); },
         onDiscard: () => this.director.handleEvent(tutorialEvents.discarded())
       })
     );
@@ -2634,6 +2846,8 @@ export class NeuroArenaGame {
       capacity: this.vaultManager.getCapacityTier().maxPages,
       tokens: stats.tokens,
       model: this.activeRuntime?.isRunning() ? 'Training…' : newest ? newest.name : 'None yet',
+      bestLoss: newest?.bestValLoss,
+      stamina: this.mines.stamina / MAX_STAMINA,
       prompt
     });
 
@@ -2731,9 +2945,23 @@ export class NeuroArenaGame {
     const rawDelta = this.clock.getDelta();
     const dt = Math.min(0.1, rawDelta);
     const time = this.clock.elapsedTime;
+    if (this.titlePreview) {
+      if (this.isTitlePreviewLive && !document.hidden && !getInterfaceSettings().reducedMotion && frameStart >= this.nextTitleFrame) {
+        this.nextTitleFrame = frameStart + 50;
+        this.world.targetCameraAngleY = .18 + Math.sin(time * .15) * .14;
+        this.world.updateCamera(this.player);
+        this.world.update(.05, this.player.position);
+        this.world.render();
+      }
+      return;
+    }
     const overlayDue = frameStart >= this.nextOverlayAt;
     if (overlayDue) {
       this.nextOverlayAt = frameStart + 100;
+      if (document.documentElement.dataset.uiTier !== this.activeTier) document.documentElement.dataset.uiTier = this.activeTier;
+      this.interfaceGamepad.update(frameStart, this.uiContainer,
+        () => this.navigation ? this.backFromNavigation() : this.openNavigation('radial'),
+        () => (document.activeElement ?? window).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })));
       if (this.activeRuntime || this.trainingControls) this.updateTrainingControls();
     }
 
@@ -2961,7 +3189,7 @@ const isBenchRoute = () =>
   window.location.hash.startsWith('#/bench-world') ||
   window.location.search.includes('bench-world');
 
-export async function initApp(onBootProgress?: (percent: number, label: string) => void) {
+export async function initApp(onBootProgress?: (percent: number, label: string) => void, titlePreview = false) {
   if (isWorkbenchRoute()) {
     const canvasContainer = document.getElementById('app-canvas-container');
     if (canvasContainer) {
@@ -3134,7 +3362,7 @@ export async function initApp(onBootProgress?: (percent: number, label: string) 
       setRuntimeTrainCorpus(trainTxt);
       setRuntimeAuxiliaryCorpora(valTxt, austenTxt);
       console.log('[NeuroArena] Instantiating NeuroArenaGame...');
-      const game = new NeuroArenaGame(onBootProgress);
+      const game = new NeuroArenaGame(onBootProgress, titlePreview);
       (window as any).__game = game;
       (window as any).__openBenchmark = () => game.openBenchmark();
       (window as any).__benchmarkHarness = (game as any).benchmarkHarness;
