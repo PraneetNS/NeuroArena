@@ -12,14 +12,17 @@ export class InterfaceGamepad {
     });
   }
 
-  public update(now: number, root: HTMLElement, onHub: () => void, onBack: () => void): void {
+  public update(now: number, root: HTMLElement, onHub: () => void, onBack: () => void, onUse: (holding: boolean) => void): void {
     if (this.index === undefined) return;
     const pad = navigator.getGamepads()[this.index];
     if (!pad || pad.mapping !== 'standard') return;
     const pressed = (i: number) => Boolean(pad.buttons[i]?.pressed);
-    const state = Number(pressed(0)) | Number(pressed(1)) << 1 | Number(pressed(3)) << 2;
+    const state = Number(pressed(0)) | Number(pressed(1)) << 1 | Number(pressed(3)) << 2 | Number(pressed(2)) << 3;
     const edge = state & ~this.previous;
+    const changed = state ^ this.previous;
     this.previous = state;
+    if (edge) document.documentElement.dataset.uiInput = 'gamepad';
+    if (changed & 8) onUse(Boolean(state & 8));
     if (edge & 4) return onHub();
     if (edge & 2) return onBack();
     const scope = [...root.querySelectorAll<HTMLElement>('[role="dialog"], .na-workbench, .na-camp')].reverse()

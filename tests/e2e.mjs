@@ -6,6 +6,7 @@
  *   pnpm test:e2e --cpu                    CPU/WASM training
  *   pnpm test:e2e --perf                   uncapped frame rate per quality tier, no gameplay
  *   pnpm test:e2e --ux                     Hub, command palette, settings and first training
+ *   pnpm test:e2e --ux-route               time the five-action route from a fresh title screen
  *   add --ux-trace                         include a DevTools transition trace on each tier
  *   add --ux-audit                         capture each screenshot at the three audit viewports
  *   add --ux-metrics to --perf             include rAF p95, JS heap and cold start
@@ -241,7 +242,7 @@ try {
       }
       const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
       const hit = document.elementFromPoint(x, y);
-      return { x, y, covered: !(hit && (el.contains(hit) || hit.contains(el))) && (hit ? hit.tagName + '.' + hit.className + ' "' + hit.textContent.slice(0, 40) + '"' : 'outside the window') };
+      return { x, y, covered: !(hit && el.contains(hit)) && (hit ? hit.tagName + '.' + hit.className + ' "' + hit.textContent.slice(0, 40) + '"' : 'outside the window') };
     })()`);
     if (!at || at.covered) {
       check(`click ${text ?? selector}`, false, at ? `covered by ${at.covered}` : 'not on screen');
@@ -433,6 +434,7 @@ try {
       await walkTo(-2, -36, 2.2);
       await press('f');
       await until('__game.shardWorld.lastSweepSummary?.collected > 0', 20, 'sweep collects pages');
+      await until("[...document.querySelectorAll('.na-sweep-actions button')].some(button => button.getClientRects().length && /Open Workbench/.test(button.textContent))", 8, 'the sweep report offers the Workbench');
       await click('.na-sweep-actions button', 'Open Workbench');
       await until("document.querySelector('.na-graph-node')", 15, 'sweep leads to Workbench');
       await click('button', '^Start training$');
@@ -497,17 +499,21 @@ try {
           await evaluate(`__game.adaptiveQuality.setMode('${tier}')`);
           await sleep(600);
           await send('Tracing.start', { categories: 'devtools.timeline,blink.user_timing', transferMode: 'ReportEvents' });
+          let peakAnimations = 0;
           for (let cycle = 0; cycle < 4; cycle++) {
             await palette();
-            await sleep(270);
+            await sleep(55);
+            peakAnimations = Math.max(peakAnimations, await evaluate("document.getAnimations().filter(a => a.playState === 'running').length"));
+            await sleep(215);
             await press('Escape');
             await sleep(190);
           }
           const trace = await finishTrace();
           writeFileSync(join(SHOTS, `ui-trace-${tier}.json`), JSON.stringify({ traceEvents: trace }));
           const timing = measureUiFrames(trace);
-          console.log('ui trace', tier, JSON.stringify(timing));
+          console.log('ui trace', tier, JSON.stringify({ ...timing, peakAnimations }));
           check(`${tier} records shared UI animation scheduling`, timing.transitions > 0);
+          check(`${tier} samples no more than 12 simultaneous animations`, peakAnimations <= 12);
           if (tier === 'ultra-low' && !lowend) check('ultra-low shared scheduling stays within 1 ms per frame', timing.maxFrameSchedulingMs <= 1);
         }
         await evaluate("delete document.documentElement.dataset.traceInterface; __game.adaptiveQuality.setMode('auto')");

@@ -10,7 +10,7 @@ export interface HUDState {
   tokens: number;
   model: string;
   bestLoss?: number;
-  prompt: { key: string; text: string } | null;
+  prompt: { key: string; text: string; glyph?: string; point?: { x: number; y: number } } | null;
   stamina?: number;
 }
 
@@ -143,9 +143,12 @@ export class HUD {
     const prompt = this.el('prompt');
     if (state.prompt) {
       const changed = prompt.hidden || prompt.children[1].textContent !== state.prompt.text;
-      prompt.children[0].textContent = state.prompt.key;
+      prompt.children[0].textContent = state.prompt.glyph ?? state.prompt.key;
       prompt.children[1].textContent = state.prompt.text;
       prompt.dataset.key = state.prompt.key;
+      prompt.dataset.anchored = String(Boolean(state.prompt.point));
+      prompt.style.setProperty('--na-anchor-x', `${state.prompt.point?.x ?? 50}%`);
+      prompt.style.setProperty('--na-anchor-y', `${state.prompt.point?.y ?? 72}%`);
       prompt.hidden = false;
       if (changed) animateUI(prompt, { opacity: 0, translate: '0 14px', scale: .97 }, {});
     } else prompt.hidden = true;

@@ -10,7 +10,7 @@ Chakra Petch 600 and IBM Plex Sans 400 are local Latin WOFF2 subsets with `font-
 
 ## Components
 
-Use Button and IconButton for actions, Panel or ModalFrame for surfaces, CloseButton for dismissal, and Tooltip for short explanations. Use Tabs for content views and Segments for peer choices. Pair ranges and toggles with visible labels. Use ProgressRing, Badge, KeyHint, SemanticMark, EmptyState and Skeleton for status and feedback. Use notifications for a milestone or warning that belongs outside the active panel, with text that carries the same information as the cue.
+Use Button and IconButton for actions, Panel or ModalFrame for surfaces, CloseButton for dismissal, and Tooltip for short explanations. Use Tabs for content views and Segments for peer choices. Pair ranges and toggles with visible labels. Use ProgressRing, StatCard, Badge, KeyHint, SemanticMark, EmptyState and Skeleton for status and feedback. Use notifications for a milestone or warning that belongs outside the active panel, with text that carries the same information as the cue.
 
 | Pattern | Use |
 | --- | --- |

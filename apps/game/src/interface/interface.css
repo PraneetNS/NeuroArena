@@ -74,6 +74,11 @@
 .na-hud .na-hud-stats { right: var(--na-safe-right); top: var(--na-safe-top); }
 .na-hud .na-hud-model { display: flex; border-inline-end: 0; }
 .na-hud .na-hud-prompt { color: var(--na-text); min-height: var(--na-touch-target); cursor: pointer; white-space: normal; width: max-content; max-width: 90vw; }
+.na-hud .na-hud-prompt[data-anchored='true'], .na-tool-card[data-anchored='true'] {
+  top: clamp(5.5rem, var(--na-anchor-y), 72%);
+  left: clamp(min(13rem, 50vw), var(--na-anchor-x), max(50vw, calc(100% - 13rem)));
+  bottom: auto;
+}
 .na-sweep-dock { right: var(--na-safe-right); bottom: calc(var(--na-safe-bottom) + 52px); }
 .na-touch-harvest { display: none; }
 .na-lumen:not(.na-lumen--bar) { left: var(--na-safe-left); bottom: var(--na-safe-bottom); }

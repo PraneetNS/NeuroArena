@@ -334,6 +334,8 @@ export class NeuroArenaGame {
   private readonly interfaceGamepad = new InterfaceGamepad();
   private hubHold = 0;
   private nextTitleFrame = 0;
+  private readonly promptProjection = new THREE.Vector3();
+  private lastPromptPoint: { x: number; y: number } | undefined;
   private readonly notifications: Notifications;
   private playerPausedTraining = false;
   private activeTier: QualityTier = 'high';
@@ -374,6 +376,7 @@ export class NeuroArenaGame {
 
     this.audio = new SoundEngine();
     this.uiContainer.addEventListener('pointerdown', event => {
+      document.documentElement.dataset.uiInput = event.pointerType === 'touch' ? 'touch' : 'keyboard';
       if ((event.target as Element).closest('button, summary')) setPanelOrigin(event.clientX, event.clientY);
     });
     this.uiContainer.addEventListener('pointerover', event => {
@@ -921,6 +924,7 @@ export class NeuroArenaGame {
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.saveOnlineQuietly(); });
     window.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || !this.controllable || this.titlePreview || e.isComposing) return;
+      if (e.isTrusted && document.documentElement.dataset.uiInput === 'gamepad') document.documentElement.dataset.uiInput = 'keyboard';
       if (e.code === 'KeyK' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -1067,6 +1071,7 @@ export class NeuroArenaGame {
 
   private handleInteraction(): void {
     if (this.lastInteractionState.targetShard) return; // holding E collects the page
+    if (this.lastPromptPoint) setPanelOrigin(innerWidth * this.lastPromptPoint.x / 100, innerHeight * this.lastPromptPoint.y / 100);
 
     if (this.arena.active) {
       const event = this.arena.interact(this.player.position);
@@ -2722,17 +2727,20 @@ export class NeuroArenaGame {
 
   private renderShardHUD(): void {
     const interaction = this.lastInteractionState;
+    const targetPoint = interaction.targetShard ? this.projectPrompt(interaction.targetShard.position, .2) : undefined;
     const vaultState = this.vaultManager.getState();
     const values = [interaction.targetShard, Math.round(interaction.holdProgress), interaction.isHolding,
       interaction.scanResult, interaction.isScanMode, interaction.isSweeping, Math.round(interaction.sweepProgress),
       interaction.sweepCooldown.toFixed(1), interaction.sweepCandidatesCount, interaction.activeRule,
       interaction.allRules.length, interaction.lastSweepSummary, interaction.selectedToolId,
-      this.shardWorld.activeSignalKey, vaultState.stats.fingerprint, this.isVaultOpen];
+      this.shardWorld.activeSignalKey, vaultState.stats.fingerprint, this.isVaultOpen, targetPoint?.x, targetPoint?.y, document.documentElement.dataset.uiInput];
     if (!this.isVaultOpen && values.every((value, index) => Object.is(value, this.lastShardHudValues[index]))) return;
     this.lastShardHudValues = values;
     this.shardHudRoot.render(
       React.createElement(ShardHUD, {
         interaction: this.lastInteractionState,
+        targetPoint,
+        gamepad: document.documentElement.dataset.uiInput === 'gamepad',
         vault: this.vaultManager,
         vaultState,
         worldState: this.shardWorld.worldState,
@@ -2813,6 +2821,12 @@ export class NeuroArenaGame {
     }, 3200);
   }
 
+  private projectPrompt(position: { x: number; y: number; z: number }, height = 1.5) {
+    const v = this.promptProjection.set(position.x, position.y + height, position.z).project(this.world.camera);
+    if (v.z < -1 || v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) return;
+    return { x: Math.round(Math.max(24, Math.min(76, (v.x + 1) * 50))), y: Math.round(Math.max(25, Math.min(70, (1 - v.y) * 50))) };
+  }
+
   private updateHUD(): void {
     const { stats } = this.vaultManager.getState();
     const region = this.shardWorld.worldState.regions.find((r) => r.id === this.currentActiveBiomeId);
@@ -2822,19 +2836,21 @@ export class NeuroArenaGame {
     const hour = Math.floor(this.world.environment.timeOfDay.timeHours);
     const partOfDay = hour < 5 || hour >= 20 ? 'Night' : hour < 11 ? 'Morning' : hour < 16 ? 'Afternoon' : 'Evening';
 
-    let prompt: { key: string; text: string } | null = null;
+    let prompt: Parameters<HUD['update']>[0]['prompt'] = null;
     const fightPrompt = this.arena.active ? this.arena.prompt(this.player.position) : this.ghostHere() ? 'Face the hallucination ghost' : null;
     const crystal = this.mines.prompt(this.player.position);
     if (!this.lastInteractionState.targetShard && !this.lastInteractionState.isSweeping && !this.isPanelOpen()) {
       const npc = this.characters.nearestNpc(this.player.position);
       if (this.arena.active || fightPrompt) prompt = fightPrompt ? { key: 'E', text: fightPrompt } : null;
-      else if (this.gate.isNear(this.player.position)) prompt = { key: 'X', text: this.gateLocks.length >= 3 ? 'The door is open. Look again with the X-Ray Goggles' : 'Put on the X-Ray Goggles and let your model try the lock' };
-      else if (npc) prompt = { key: 'E', text: `Talk to ${npc.descriptor.name}` };
+      else if (this.gate.isNear(this.player.position)) prompt = { key: 'X', point: this.projectPrompt(this.gate.group.position), text: this.gateLocks.length >= 3 ? 'The door is open. Look again with the X-Ray Goggles' : 'Put on the X-Ray Goggles and let your model try the lock' };
+      else if (npc) prompt = { key: 'E', point: this.projectPrompt({ x: npc.homePos[0], y: npc.homePos[1], z: npc.homePos[2] }), text: `Talk to ${npc.descriptor.name}` };
       else if (crystal) prompt = { key: 'E', text: crystal };
-      else if (this.world.loomStructure?.isPlayerNearby) prompt = { key: 'E', text: 'Use the Loom' };
-      else if (this.world.oracleStone?.isPlayerNearby) prompt = { key: 'E', text: 'Speak with the Oracle' };
-      else if (this.activeNearbyTerminal) prompt = { key: 'E', text: `Open ${this.activeNearbyTerminal.title}` };
+      else if (this.world.loomStructure?.isPlayerNearby) prompt = { key: 'E', point: this.projectPrompt(this.world.loomStructure.group.position), text: 'Use the Loom' };
+      else if (this.world.oracleStone?.isPlayerNearby) prompt = { key: 'E', point: this.projectPrompt(this.world.oracleStone.group.position), text: 'Speak with the Oracle' };
+      else if (this.activeNearbyTerminal) prompt = { key: 'E', point: this.projectPrompt(this.activeNearbyTerminal.group.position), text: `Open ${this.activeNearbyTerminal.title}` };
     }
+    this.lastPromptPoint = prompt?.point;
+    if (prompt && document.documentElement.dataset.uiInput === 'gamepad') prompt.glyph = 'X';
 
     const mine = this.mines.mineAt(this.player.position);
     const newest = this.ownModels[0];
@@ -2951,6 +2967,7 @@ export class NeuroArenaGame {
         this.world.targetCameraAngleY = .18 + Math.sin(time * .15) * .14;
         this.world.updateCamera(this.player);
         this.world.update(.05, this.player.position);
+        this.characters.update(.05, this.player.position, this.world.camera.position, (x, z) => this.world.terrain!.getHeight(x, z));
         this.world.render();
       }
       return;
@@ -2961,7 +2978,11 @@ export class NeuroArenaGame {
       if (document.documentElement.dataset.uiTier !== this.activeTier) document.documentElement.dataset.uiTier = this.activeTier;
       this.interfaceGamepad.update(frameStart, this.uiContainer,
         () => this.navigation ? this.backFromNavigation() : this.openNavigation('radial'),
-        () => (document.activeElement ?? window).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })));
+        () => (document.activeElement ?? window).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })),
+        holding => {
+          this.shardWorld.isHoldingE = holding && !this.isPanelOpen() && !this.isCampActive;
+          if (this.shardWorld.isHoldingE) this.handleInteraction();
+        });
       if (this.activeRuntime || this.trainingControls) this.updateTrainingControls();
     }
 

@@ -28,3 +28,10 @@ export function Skeleton({ label }: { label: string }) {
 export function SemanticMark({ tone }: { tone: SemanticTone }) {
   return <span className="na-semantic-mark" data-tone={tone} aria-hidden="true">{semantics[tone].symbol}</span>;
 }
+
+export function StatCard({ value, label, highlight }: { value: React.ReactNode; label: React.ReactNode; highlight?: boolean }) {
+  return <div className="na-stat-card" data-low={highlight}>
+    <b>{value}</b>
+    <span>{label}</span>
+  </div>;
+}

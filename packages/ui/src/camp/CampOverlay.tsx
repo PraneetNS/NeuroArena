@@ -11,6 +11,7 @@ import { RigDefense } from './RigDefense.js';
 import { Button } from '../components/Button.js';
 import { TrainingCurve } from './TrainingCurve.js';
 import type { TrainingStepStats } from '../workbench/types.js';
+import { StatCard } from '../design/feedback.js';
 
 export interface CampResult {
   name: string;
@@ -104,8 +105,8 @@ export const CampOverlay: React.FC<CampOverlayProps> = (p) => {
             <div><b>{p.isCompleted ? 'Finished' : p.paused ? 'Paused' : step === 0 ? 'Preparing…' : `Step ${step.toLocaleString('en-US')} of ${maxSteps.toLocaleString('en-US')}`}</b>
               {!p.isCompleted && !p.paused && p.etaSeconds !== undefined && p.etaSeconds > 1 && <span>about {p.etaSeconds} s left</span>}
               {!p.isCompleted && !p.paused && Boolean(p.tokensPerSec) && <span>{Math.round(p.tokensPerSec!).toLocaleString('en-US')} tokens/s</span>}</div>
-            <div><b>{p.trainLoss ? p.trainLoss.toFixed(2) : '–'}</b><span>loss on your pages</span></div>
-            <div data-low={Boolean(p.valLoss && p.valLoss < 4.5)}><b>{p.valLoss ? p.valLoss.toFixed(2) : '–'}</b><span>loss on unseen plays</span></div>
+            <StatCard value={p.trainLoss ? p.trainLoss.toFixed(2) : '–'} label="loss on your pages" />
+            <StatCard value={p.valLoss ? p.valLoss.toFixed(2) : '–'} label="loss on unseen plays" highlight={Boolean(p.valLoss && p.valLoss < 4.5)} />
             <i style={{ transform: `scaleX(${progress})` }} />
           </div>
           {findings.length > 0 && !p.isCompleted && (

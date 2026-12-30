@@ -10,6 +10,8 @@ import { MotionRoot } from '@na/ui/motion/index.js';
 
 export interface ShardHUDProps {
   interaction: ShardInteractionState;
+  targetPoint?: { x: number; y: number };
+  gamepad?: boolean;
   vault: VaultManager;
   vaultState: VaultState;
   worldState: WorldState;
@@ -30,6 +32,8 @@ export interface ShardHUDProps {
 
 export const ShardHUD: React.FC<ShardHUDProps> = ({
   interaction,
+  targetPoint,
+  gamepad,
   vault,
   vaultState,
   worldState,
@@ -77,10 +81,12 @@ export const ShardHUD: React.FC<ShardHUDProps> = ({
     <MotionRoot>
       <div className="na-shard-hud">
         {targetShard && !isSweeping && (
-          <div className="na-hud-panel na-tool-card">
+          <div className="na-hud-panel na-tool-card" data-anchored={Boolean(targetPoint)} style={targetPoint ? {
+            '--na-anchor-x': `${targetPoint.x}%`, '--na-anchor-y': `${targetPoint.y}%`
+          } as React.CSSProperties : undefined}>
             <ProgressRing value={holdProgress} size={46} strokeWidth={4} showLabel={isHolding && holdProgress > 0} />
             <div>
-              <b>{isHolding ? 'Collecting…' : <>Hold <KeyHint>E</KeyHint> to harvest</>}</b>
+              <b>{isHolding ? 'Collecting…' : <>Hold <KeyHint binding="harvest" gamepad={gamepad} /> to harvest</>}</b>
               <q>{targetShard.text.replace(/\s+/g, ' ').slice(0, 60)}</q>
             </div>
             <Button className="na-touch-harvest" variant="primary"
