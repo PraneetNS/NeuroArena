@@ -789,6 +789,10 @@ export class NeuroArenaGame {
     for (const terminal of this.terminals) this.world.scene.add(terminal.group);
   }
 
+  private captionSound(sound: string): void {
+    if (getInterfaceSettings().captions) this.notifications.captionSound(sound);
+  }
+
   private toggleMute(): void {
     const muted = !this.audio.isMuted();
     this.audio.setMuted(muted);
@@ -813,6 +817,7 @@ export class NeuroArenaGame {
     this.navigation = surface;
     this.navigationBack = back;
     this.navigationSetting = setting;
+    this.robotContainer.hidden = true;
     if (!this.navigationRoot) {
       const container = document.createElement('div');
       container.id = 'app-navigation';
@@ -857,7 +862,10 @@ export class NeuroArenaGame {
     }
     this.dismissNavigation();
     this.audio.playUIClose();
-    if (!this.isCampActive && !this.isPanelOpen()) requestAnimationFrame(() => this.hud.hubButton.focus({ preventScroll: true }));
+    if (!this.isCampActive && !this.isPanelOpen()) {
+      this.robotContainer.hidden = false;
+      requestAnimationFrame(() => this.hud.hubButton.focus({ preventScroll: true }));
+    }
   }
 
   private pickNavigation(target: NavigationTarget): void {
@@ -2178,7 +2186,9 @@ export class NeuroArenaGame {
       this.wailIn -= dt;
       if (this.wailIn <= 0) {
         this.wailIn = 5 + Math.random() * 4;
-        this.audio.playGhostWail(Math.max(0, 1 - Math.sqrt(waiting.d) / 60));
+        const near = Math.max(0, 1 - Math.sqrt(waiting.d) / 60);
+        this.audio.playGhostWail(near);
+        if (near > 0.01) this.captionSound('A ghost wails nearby');
       }
       this.arena.haunt(waiting.m.arena.x, waiting.m.arena.z, (x, z) => getTerrainHeight(x, z));
       this.arena.update(dt, time, p);
@@ -3048,6 +3058,7 @@ export class NeuroArenaGame {
     this.lastInteractionState = this.shardWorld.update(dt, time, this.player.position);
     if (!prevTargetShard && this.lastInteractionState.targetShard) {
       this.audio.playShardResonate();
+      this.captionSound('A page hums close by');
       this.characters?.companion.emit({ type: 'near_shard', distance: this.lastInteractionState.targetDistance });
     }
     if (overlayDue) this.renderShardHUD();
@@ -3097,6 +3108,7 @@ export class NeuroArenaGame {
       if (this.oracleHumTimer >= 3.2) {
         this.oracleHumTimer = 0;
         this.audio.playOracleHum();
+        this.captionSound('The Oracle hums');
       }
     } else {
       this.oracleHumTimer = Math.max(0, this.oracleHumTimer - dt);

@@ -20,8 +20,19 @@ import { fontUrls } from '@na/ui/design/fonts.js';
 import { isCalm } from '@na/ui/motion/ease.js';
 import { titleAudio } from './landing/titleAudio.js';
 
+/** Set before a reload that continues straight into the world with a save that was just replaced. */
+const ENTER_KEY = 'na_enter_after_reload';
+const entersAfterReload = (() => {
+  try {
+    const wanted = sessionStorage.getItem(ENTER_KEY);
+    sessionStorage.removeItem(ENTER_KEY);
+    return wanted;
+  } catch { return null; }
+})();
+
 const isDirectLaunch = () => {
   if (typeof window === 'undefined') return false;
+  if (entersAfterReload) return true;
   return (
     window.location.search.includes('direct=1') ||
     window.location.pathname.startsWith('/workbench') ||
@@ -49,6 +60,7 @@ export const AppRoot: React.FC = () => {
   const [loadError, setLoadError] = useState(false);
   const boot = useRef<Promise<Game> | null>(null);
   const entering = useRef(false);
+  const saveReplaced = useRef(false);
 
   const startBoot = useCallback((preview: boolean) => {
     if (!boot.current) boot.current = import('./gameWorldBootstrap.js').then(({ initApp }) => initApp((percent, label) => {
@@ -78,7 +90,7 @@ export const AppRoot: React.FC = () => {
     setDiagModal(modal);
 
     if (isDirectLaunch()) {
-      launchEngine();
+      launchEngine(entersAfterReload === 'lab');
     }
   }, []);
 
@@ -100,6 +112,13 @@ export const AppRoot: React.FC = () => {
   const launchEngine = async (lab = false) => {
     if (entering.current) return;
     entering.current = true;
+    // The world behind the title has already read the old save, and would go on to write it back.
+    if (saveReplaced.current && boot.current) {
+      setAppState('loading');
+      try { sessionStorage.setItem(ENTER_KEY, lab ? 'lab' : 'world'); } catch {}
+      window.location.reload();
+      return;
+    }
     if (duelFromHash(window.location.hash)) clearDuel();
     setAppState('loading');
     if (!boot.current) {
@@ -156,6 +175,7 @@ export const AppRoot: React.FC = () => {
           onLaunchGame={launchEngine}
           live={previewLive}
           onPreview={previewWorld}
+          onSaveReplaced={() => { saveReplaced.current = true; }}
           duel={duel}
           onAcceptDuel={() => setAppState('duel')}
           onOpenDiagnostics={handleOpenDiagnostics}

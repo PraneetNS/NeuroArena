@@ -3,7 +3,7 @@
  * save tools and hardware details are one click away.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import {
   getStorageEstimate,
   requestStoragePersistence,
@@ -19,6 +19,9 @@ import { FeedbackModal } from './feedbackExport.js';
 import { Button } from '@na/ui/components/Button.js';
 import { InterfacePreferences } from '../interface/settings.js';
 import './landing.css';
+
+const TitleBit = React.lazy(() => import('./TitleBit.js'));
+const DRIFTING = ['To be', 'love', 'crown', 'thou', 'night', 'speak'];
 
 export interface CapabilityAudit {
   webgpu: boolean;
@@ -41,6 +44,8 @@ export interface CapabilityGateProps {
   onLaunchGame: (lab?: boolean) => void;
   live?: boolean;
   onPreview?: () => void;
+  /** The save in this browser was loaded from elsewhere or deleted. */
+  onSaveReplaced?: () => void;
   onOpenDiagnostics?: () => void;
 }
 
@@ -50,7 +55,8 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
   duel,
   onAcceptDuel,
   live,
-  onPreview
+  onPreview,
+  onSaveReplaced
 }) => {
   const [audit, setAudit] = useState<CapabilityAudit | null>(null);
   const [storage, setStorage] = useState<StorageEstimateInfo | null>(null);
@@ -191,11 +197,15 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
     setStatus('Loading your save…');
     const res = await importSaveFile(file);
     setStatus(res.success ? 'Save loaded. Press the button above to continue.' : `This save could not be loaded: ${res.error}`);
-    if (res.success) await loadStorageInfo();
+    if (res.success) {
+      onSaveReplaced?.();
+      await loadStorageInfo();
+    }
   };
 
   const handleConfirmReset = async () => {
     await resetGameData();
+    onSaveReplaced?.();
     setShowResetModal(false);
     setResetConfirmText('');
     await loadStorageInfo();
@@ -206,6 +216,7 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
 
   return (
     <div className="na-title" data-live={live}>
+      <div className="na-title-tokens" aria-hidden="true">{DRIFTING.map((word, i) => <span key={word} style={{ '--i': i } as React.CSSProperties}>{word}</span>)}</div>
       <div className="na-title-shade">
         <main>
           <h1>Neuro<span>Arena</span></h1>
@@ -258,7 +269,7 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
             {ONLINE_URL && (
               <details name="na-more">
                 <summary>Online save and rankings</summary>
-                <div><AccountPanel onLoaded={() => void loadStorageInfo()} /></div>
+                <div><AccountPanel onLoaded={() => { onSaveReplaced?.(); void loadStorageInfo(); }} /></div>
               </details>
             )}
             <details name="na-more">
@@ -280,6 +291,8 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
           </div>
         </main>
       </div>
+
+      <div className="na-title-bit" aria-hidden="true"><Suspense fallback={null}><TitleBit /></Suspense></div>
 
       <FeedbackModal isOpen={isFeedbackOpen} onClose={() => setIsFeedbackOpen(false)} />
 

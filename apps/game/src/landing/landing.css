@@ -47,7 +47,7 @@ body:has(.na-title) #app-ui-container { visibility: hidden; }
 .na-dialog-back h2 { margin: 0; font: 600 var(--na-text-xl) var(--na-font-display); }
 .na-dialog-back p { margin: 0; line-height: 1.5; color: var(--na-text-secondary); } .na-dialog-back label, .na-dialog-back .row { font-size: var(--na-text-sm); }
 .na-dialog-back :is(input, select, textarea) { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px 11px; color: var(--na-text); background: var(--na-ink); border: 1px solid var(--na-line-strong); border-radius: var(--na-radius-base); font: inherit; resize: vertical; }
-.na-dialog-back pre { margin: 0; padding: 12px; overflow: auto; font: 400 12px/1.5 var(--na-font-mono); white-space: pre-wrap; background: var(--na-ink); border-radius: var(--na-radius-base); }
+.na-dialog-back pre { margin: 0; padding: 12px; overflow: auto; font: 400 var(--na-text-xs)/1.5 var(--na-font-mono); white-space: pre-wrap; background: var(--na-ink); border-radius: var(--na-radius-base); }
 
 .na-loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; font-family: var(--na-font-ui); color: var(--na-text); background: linear-gradient(rgba(103, 232, 249, 0.05) 1px, transparent 1px) 0 0 / 100% 40px, linear-gradient(90deg, rgba(103, 232, 249, 0.05) 1px, transparent 1px) 0 0 / 40px 100%, linear-gradient(rgba(9, 13, 19, 0.86), rgba(9, 13, 19, 0.94)), #0D1117 url('/hero.jpg') 60% center / cover no-repeat; }
 .na-loading h1 { font-size: clamp(44px, 6vw, 76px); }
@@ -58,6 +58,14 @@ body:has(.na-title) #app-ui-container { visibility: hidden; }
 .na-load-tip { width: min(27rem, 78vw); margin-top: var(--na-space-6); text-align: center; font-size: var(--na-text-base); color: var(--na-text-secondary); animation: na-title-reveal var(--na-duration-base) both; }
 .na-load-error { display: grid; gap: var(--na-space-4); justify-items: center; padding-top: var(--na-space-4); }
 .na-load-error p { display: block; text-align: center; }
+/* Six words rise out of the field and fade. Only transform and opacity move. */
+.na-title-tokens { position: absolute; inset: 0 0 0 58%; overflow: hidden; pointer-events: none; }
+.na-title-tokens span { position: absolute; left: calc(var(--i) * 16% + 2%); bottom: 12%; padding: 3px 9px; font: 500 var(--na-text-sm) var(--na-font-mono); color: var(--na-accent-hover); background: rgba(13, 17, 23, 0.72); border: 1px solid rgba(34, 211, 238, 0.4); border-radius: var(--na-radius-base); opacity: 0; animation: na-token-drift 13s linear calc(var(--i) * -5.3s) infinite; }
+.na-title-bit { position: absolute; right: clamp(20px, 5vw, 96px); bottom: 28px; pointer-events: none; }
+@keyframes na-token-drift { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: .8; } 70% { opacity: .5; } 100% { opacity: 0; transform: translateY(-46vh); } }
+@media (max-width: 900px), (max-height: 560px) { .na-title-tokens, .na-title-bit { display: none; } }
+@media (prefers-reduced-motion: reduce) { .na-title-tokens { display: none; } }
+[data-reduced-motion='true'] .na-title-tokens { display: none; }
 @keyframes na-title-reveal { from { opacity: 0; scale: .985; } }
 @keyframes na-load-hand-off { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
