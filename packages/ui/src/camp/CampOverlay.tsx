@@ -12,6 +12,7 @@ import { Button } from '../components/Button.js';
 import { TrainingCurve } from './TrainingCurve.js';
 import type { TrainingStepStats } from '../workbench/types.js';
 import { StatCard } from '../design/feedback.js';
+import { motionSettings } from '../design/motion.js';
 
 export interface CampResult {
   name: string;
@@ -91,6 +92,8 @@ export const CampOverlay: React.FC<CampOverlayProps> = (p) => {
   const [notesOpen, setNotesOpen] = useState(false);
   const [name, setName] = useState(result?.name ?? '');
   const [confirmStop, setConfirmStop] = useState(false);
+  // It draws a second 3D scene, so weak computers and short windows start with it closed.
+  const [showLandscape, setShowLandscape] = useState(() => motionSettings().enhanced && window.innerHeight >= 700);
   useEffect(() => { if (result) setName(result.name); }, [result?.name]);
   const progress = maxSteps > 0 ? Math.min(1, step / maxSteps) : 0;
 
@@ -138,7 +141,7 @@ export const CampOverlay: React.FC<CampOverlayProps> = (p) => {
               {p.history && <div className="na-hud-panel na-camp-chart">
                 <TrainingCurve history={p.history} maximum={maxSteps} bestStep={p.bestStep} bestLoss={p.bestLoss} />
               </div>}
-              {p.landscape && <details className="na-camp-landscape"><summary>Loss landscape</summary>{p.landscape}</details>}
+              {p.landscape && <details className="na-camp-landscape" open={showLandscape} onToggle={(e) => setShowLandscape(e.currentTarget.open)}><summary>Loss landscape</summary>{p.landscape}</details>}
               <Reveal show={notesOpen} from="right" className="na-hud-panel na-camp-notes">
                 {findings.map((f, i) => (
                   <article key={f.id || i}>

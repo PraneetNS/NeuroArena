@@ -7,12 +7,13 @@ export type InterfaceSettings = {
   contrast: boolean;
   patterns: boolean;
   reducedMotion: boolean;
+  captions: boolean;
   uiMuted: boolean;
   uiVolume: number;
 };
 
 const key = 'na_interface_v1';
-const defaults: InterfaceSettings = { size: 'medium', contrast: false, patterns: false, reducedMotion: false, uiMuted: false, uiVolume: 65 };
+const defaults: InterfaceSettings = { size: 'medium', contrast: false, patterns: false, reducedMotion: false, captions: false, uiMuted: false, uiVolume: 65 };
 
 function load(): InterfaceSettings {
   try {
@@ -22,6 +23,7 @@ function load(): InterfaceSettings {
       contrast: saved.contrast === true,
       patterns: saved.patterns === true,
       reducedMotion: saved.reducedMotion === true,
+      captions: saved.captions === true,
       uiMuted: saved.uiMuted === true,
       uiVolume: typeof saved.uiVolume === 'number' && Number.isFinite(saved.uiVolume) ? Math.min(100, Math.max(0, saved.uiVolume)) : defaults.uiVolume
     };
@@ -56,6 +58,7 @@ const CHECKS = [
   ['contrast', 'High contrast'],
   ['patterns', 'Colour-blind indicators'],
   ['reducedMotion', 'Reduce motion'],
+  ['captions', 'Captions for sounds'],
   ['uiMuted', 'Mute interface sounds']
 ] as const;
 

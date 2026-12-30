@@ -116,15 +116,15 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
               <span style={{ fontFamily: 'var(--na-font-mono)' }}>{(data.tokenCount ?? 0).toLocaleString()}</span>
             </div>
             {data.datasetFingerprint && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--na-text-xs)' }}>
                 <span style={{ color: 'var(--na-muted)' }}>Fingerprint:</span>
                 <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)' }}>{data.datasetFingerprint.slice(0, 8)}</span>
               </div>
             )}
             {/* Signal mini sparkline */}
             {data.signalDistribution?.dictionaryHitRate && (
-              <div style={{ height: '4px', display: 'flex', borderRadius: '2px', overflow: 'hidden', marginTop: '2px', backgroundColor: 'var(--na-ink)' }}>
-                <div style={{ width: `${Math.min(100, (data.signalDistribution.dictionaryHitRate.mean ?? 0.8) * 100)}%`, backgroundColor: '#A78BFA' }} title="Dictionary Hit Rate" />
+              <div style={{ height: '4px', display: 'flex', borderRadius: 'var(--na-radius-sm)', overflow: 'hidden', marginTop: '2px', backgroundColor: 'var(--na-ink)' }}>
+                <div style={{ width: `${Math.min(100, (data.signalDistribution.dictionaryHitRate.mean ?? 0.8) * 100)}%`, backgroundColor: 'var(--na-accent-cool)' }} title="Dictionary Hit Rate" />
               </div>
             )}
           </div>
@@ -157,7 +157,7 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
                 {data.forgedJson ? `Forged (${data.vocabSize})` : data.mode === 'custom' ? `Custom (${data.vocabSize})` : 'bpe1024-v2 (fixed)'}
               </span>
             </div>
-            <div style={{ fontSize: '10px', color: 'var(--na-accent-cool)' }}>
+            <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-accent-cool)' }}>
               {data.forgedJson ? 'Your forged tokenizer' : data.mode === 'custom' ? 'Re-tokenises VAL (nats/char)' : 'trained on Shakespeare'}
             </div>
           </div>
@@ -183,12 +183,12 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
               <span style={{ color: 'var(--na-muted)' }}>Tokens:</span>
               <span style={{ fontFamily: 'var(--na-font-mono)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 {tokens >= 1000000 ? `${(tokens / 1000000).toFixed(2)}M` : `${Math.round(tokens / 1000)}k`}
-                <span style={{ fontSize: '9px', color: 'var(--na-muted)', marginLeft: '4px' }}>
+                <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginLeft: '4px' }}>
                   ({data.tokensPerParam.toFixed(1)} t/p)
                 </span>
               </span>
             </div>
-            <div style={{ fontSize: '11px', color: chipColor, marginTop: '2px' }}>{advice}</div>
+            <div style={{ fontSize: 'var(--na-text-xs)', color: chipColor, marginTop: '2px' }}>{advice}</div>
           </div>
         );
       }
@@ -202,7 +202,7 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
                 {data.currentStep ?? 0} / {data.maxSteps ?? 500}
               </span>
             </div>
-            <div style={{ height: '4px', background: 'var(--na-line)', borderRadius: '2px', overflow: 'hidden' }}>
+            <div style={{ height: '4px', background: 'var(--na-line)', borderRadius: 'var(--na-radius-sm)', overflow: 'hidden' }}>
               <div
                 style={{
                   height: '100%',
@@ -213,7 +213,7 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
               />
             </div>
             {data.etaSeconds !== undefined && data.etaSeconds > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--na-text-xs)' }}>
                 <span style={{ color: 'var(--na-muted)' }}>ETA:</span>
                 <span style={{ fontFamily: 'var(--na-font-mono)' }}>{data.etaSeconds}s</span>
               </div>
@@ -231,7 +231,7 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
               </span>
             </div>
             {data.bestValLoss !== undefined && Number.isFinite(data.bestValLoss) && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--na-text-xs)' }}>
                 <span style={{ color: 'var(--na-muted)' }}>Best Val:</span>
                 <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-success)' }} data-testid="workbench-best-val">
                   {data.bestValLoss.toFixed(4)} @ {data.bestStep ?? '--'}
@@ -247,7 +247,7 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
             {Array.isArray(data.valHistory) && data.valHistory.length > 0 && (
               <div
                 data-testid="workbench-val-history"
-                style={{ fontSize: '9px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)', maxHeight: '42px', overflowY: 'auto' }}
+                style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)', maxHeight: '42px', overflowY: 'auto' }}
               >
                 {data.valHistory.map((h: any) => `${h.step}:${h.valLoss.toFixed(4)}`).join(' | ')}
               </div>
@@ -260,7 +260,7 @@ export const GraphNode: React.FC<GraphNodeProps> = ({
               style={{
                 marginTop: '4px',
                 padding: '3px 6px',
-                fontSize: '10px',
+                fontSize: 'var(--na-text-xs)',
                 fontWeight: 600,
                 backgroundColor: 'var(--na-raised)',
                 color: 'var(--na-accent)',

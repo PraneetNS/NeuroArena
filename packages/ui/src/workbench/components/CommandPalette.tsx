@@ -147,7 +147,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     alignItems: 'center',
                     gap: '12px',
                     padding: '8px 12px',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--na-radius-base)',
                     cursor: 'pointer',
                     backgroundColor: isSelected ? 'var(--na-surface)' : 'transparent',
                     borderLeft: isSelected ? '3px solid var(--na-accent)' : '3px solid transparent'

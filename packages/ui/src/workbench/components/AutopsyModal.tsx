@@ -44,8 +44,8 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
           maxHeight: '90vh',
           backgroundColor: 'var(--na-surface)',
           border: '1px solid var(--na-line-strong)',
-          borderRadius: '8px',
-          boxShadow: 'var(--na-elevation-4)',
+          borderRadius: 'var(--na-radius-lg)',
+          boxShadow: 'var(--na-elevation-3)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden'
@@ -64,12 +64,12 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '18px' }}>🔬</span>
+            <span style={{ fontSize: 'var(--na-text-md)' }}>🔬</span>
             <div>
               <div style={{ fontWeight: 600, fontSize: 'var(--na-text-base)', color: 'var(--na-text)' }}>
                 Training Run Autopsy & The Earned Reveal
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--na-muted)', fontFamily: 'var(--na-font-mono)' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', fontFamily: 'var(--na-font-mono)' }}>
                 Run ID: {report?.runId || 'Analyzing OPFS checkpoints...'}
               </div>
             </div>
@@ -100,7 +100,7 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                   backgroundColor: 'rgba(34, 211, 238, 0.1)',
                   border: '1px solid rgba(34, 211, 238, 0.3)',
                   padding: '14px 16px',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--na-radius-md)',
                   fontSize: 'var(--na-text-sm)',
                   lineHeight: 1.5,
                   color: 'var(--na-text)'
@@ -128,7 +128,7 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                         style={{
                           backgroundColor: 'var(--na-ink)',
                           border: `1px solid ${cardBorder}`,
-                          borderRadius: '6px',
+                          borderRadius: 'var(--na-radius-md)',
                           padding: '12px',
                           display: 'flex',
                           flexDirection: 'column',
@@ -136,22 +136,22 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontWeight: 600, fontSize: '13px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)' }}>
+                          <span style={{ fontWeight: 600, fontSize: 'var(--na-text-sm)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)' }}>
                             {ts.tag}
                           </span>
-                          <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>
+                          <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
                             {ts.count} shards
                           </span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                          <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Mean Loss:</span>
-                          <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '14px', fontWeight: 600, color: 'var(--na-text)' }}>
+                          <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Mean Loss:</span>
+                          <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-base)', fontWeight: 600, color: 'var(--na-text)' }}>
                             {ts.meanLoss.toFixed(3)}
                           </span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', borderTop: '1px solid var(--na-line)', paddingTop: '6px' }}>
-                          <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Impact vs Clean:</span>
-                          <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '12px', fontWeight: 600, color: multColor }}>
+                          <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Impact vs Clean:</span>
+                          <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', fontWeight: 600, color: multColor }}>
                             {mult.toFixed(2)}x loss
                           </span>
                         </div>
@@ -168,7 +168,7 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                   style={{
                     border: '1px solid var(--na-danger)',
                     backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                    borderRadius: '6px',
+                    borderRadius: 'var(--na-radius-md)',
                     padding: '12px',
                     display: 'flex',
                     flexDirection: 'column',
@@ -176,7 +176,7 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ fontSize: 'var(--na-text-xs)', fontWeight: 700, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    <div style={{ fontSize: 'var(--na-text-xs)', fontWeight: 700, color: 'var(--na-danger)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                       ⚠ Leaked Validation Pages ({report.leakedShards.length} found in Vault)
                     </div>
                     {onPurgeLeakedShards && (
@@ -189,8 +189,8 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                       </Button>
                     )}
                   </div>
-                  <div style={{ maxHeight: '180px', overflowY: 'auto', border: '1px solid var(--na-line)', borderRadius: '4px' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', textAlign: 'left' }}>
+                  <div style={{ maxHeight: '180px', overflowY: 'auto', border: '1px solid var(--na-line)', borderRadius: 'var(--na-radius-base)' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--na-text-xs)', textAlign: 'left' }}>
                       <thead>
                         <tr style={{ backgroundColor: 'var(--na-raised)', borderBottom: '1px solid var(--na-line)', color: 'var(--na-muted)' }}>
                           <th style={{ padding: '6px 10px' }}>Shard ID</th>
@@ -203,8 +203,8 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                         {report.leakedShards.map((ls, idx) => (
                           <tr key={ls.shardId || idx} style={{ borderBottom: '1px solid var(--na-line)' }}>
                             <td style={{ padding: '6px 10px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)' }}>{ls.shardId}</td>
-                            <td style={{ padding: '6px 10px', fontFamily: 'var(--na-font-mono)', fontSize: '10px', color: 'var(--na-muted)' }}>{ls.sourceId || ls.tag}</td>
-                            <td style={{ padding: '6px 10px', fontFamily: 'var(--na-font-mono)', fontWeight: 700, color: '#ef4444' }}>{ls.overlapPct.toFixed(2)}%</td>
+                            <td style={{ padding: '6px 10px', fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>{ls.sourceId || ls.tag}</td>
+                            <td style={{ padding: '6px 10px', fontFamily: 'var(--na-font-mono)', fontWeight: 700, color: 'var(--na-danger)' }}>{ls.overlapPct.toFixed(2)}%</td>
                             <td style={{ padding: '6px 10px', maxWidth: '280px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--na-muted)' }}>{ls.snippet}</td>
                           </tr>
                         ))}
@@ -222,13 +222,13 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                 <div
                   style={{
                     border: '1px solid var(--na-line)',
-                    borderRadius: '6px',
+                    borderRadius: 'var(--na-radius-md)',
                     overflow: 'hidden',
                     maxHeight: '260px',
                     overflowY: 'auto'
                   }}
                 >
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--na-text-xs)', textAlign: 'left' }}>
                     <thead>
                       <tr style={{ backgroundColor: 'var(--na-raised)', borderBottom: '1px solid var(--na-line)', color: 'var(--na-muted)' }}>
                         <th style={{ padding: '8px 12px' }}>Shard ID</th>
@@ -249,7 +249,7 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                               {ds.tag}
                             </Badge>
                           </td>
-                          <td style={{ padding: '8px 12px', fontFamily: 'var(--na-font-mono)', fontWeight: 600, color: '#ef4444' }}>
+                          <td style={{ padding: '8px 12px', fontFamily: 'var(--na-font-mono)', fontWeight: 600, color: 'var(--na-danger)' }}>
                             {ds.meanLoss.toFixed(3)}
                           </td>
                           <td style={{ padding: '8px 12px', maxWidth: '300px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--na-muted)' }} title={ds.snippet}>
@@ -261,7 +261,7 @@ export const AutopsyModal: React.FC<AutopsyModalProps> = ({
                                 variant="danger"
                                 size="sm"
                                 onClick={() => onDiscardShard(ds.shardId)}
-                                style={{ padding: '2px 8px', fontSize: '10px' }}
+                                style={{ padding: '2px 8px', fontSize: 'var(--na-text-xs)' }}
                               >
                                 Discard from Vault
                               </Button>

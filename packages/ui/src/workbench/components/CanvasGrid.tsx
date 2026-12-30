@@ -389,7 +389,7 @@ export const CanvasGrid: React.FC<CanvasGridProps> = ({
               height: `${Math.abs(marquee.currentY - marquee.startY)}px`,
               backgroundColor: 'rgba(34, 211, 238, 0.12)',
               border: '1px solid var(--na-accent)',
-              borderRadius: '2px',
+              borderRadius: 'var(--na-radius-sm)',
               pointerEvents: 'none'
             }}
           />

@@ -61,7 +61,7 @@ export const RigDefense: React.FC<RigDefenseProps> = ({ tokensPerSec, running, o
         <span data-testid="rig-temp">{r.celsius} °C</span>
       </header>
       <div className="na-rig-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label="Heat">
-        <i style={{ width: `${share * 100}%`, backgroundSize: `${100 / Math.max(share, 0.01)}% 100%` }} />
+        <i style={{ clipPath: `inset(0 ${(1 - share) * 100}% 0 0)` }} />
       </div>
       <div className="na-rig-vents">
         {r.sparks.map((on, i) => (

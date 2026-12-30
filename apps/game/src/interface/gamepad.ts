@@ -1,4 +1,5 @@
 import { focusStops } from '@na/ui/components/ModalFrame.js';
+import { nearestInDirection, type Direction } from '@na/ui/design/spatial.js';
 
 export class InterfaceGamepad {
   private index: number | undefined;
@@ -28,16 +29,31 @@ export class InterfaceGamepad {
     const scope = [...root.querySelectorAll<HTMLElement>('[role="dialog"], .na-workbench, .na-camp')].reverse()
       .find(element => element.getClientRects().length);
     if (!scope) return;
-    const direction = pressed(12) || pressed(14) || (pad.axes[1] ?? 0) < -.5 || (pad.axes[0] ?? 0) < -.5 ? -1
-      : pressed(13) || pressed(15) || (pad.axes[1] ?? 0) > .5 || (pad.axes[0] ?? 0) > .5 ? 1 : 0;
+    const [x = 0, y = 0] = pad.axes;
+    const direction: Direction | undefined = pressed(12) || y < -.5 ? 'up' : pressed(13) || y > .5 ? 'down'
+      : pressed(14) || x < -.5 ? 'left' : pressed(15) || x > .5 ? 'right' : undefined;
     if (!direction) this.repeatedAt = 0;
     if (edge & 1 && scope.contains(document.activeElement)) (document.activeElement as HTMLElement).click();
     if (!direction || now < this.repeatedAt) return;
     const stops = focusStops(scope);
     if (!stops.length) return;
-    const index = stops.indexOf(document.activeElement as HTMLElement);
-    const next = index < 0 ? 0 : (index + direction + stops.length) % stops.length;
-    stops[next].focus();
+    const at = document.activeElement as HTMLElement;
+    const index = stops.indexOf(at);
+    if (at instanceof HTMLInputElement && at.type === 'range' && (direction === 'left' || direction === 'right')) {
+      // React listens for the native setter, not for a changed property.
+      const before = at.value;
+      if (direction === 'right') at.stepUp(); else at.stepDown();
+      const after = at.value;
+      at.value = before;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(at, after);
+      at.dispatchEvent(new Event('input', { bubbles: true }));
+    } else {
+      const boxes = stops.map(stop => stop.getBoundingClientRect());
+      const next = index < 0 ? 0 : nearestInDirection(boxes[index], boxes, direction);
+      // Nothing further that way: step through the reading order, so every control stays reachable.
+      const step = direction === 'right' || direction === 'down' ? 1 : -1;
+      stops[next < 0 ? (index + step + stops.length) % stops.length : next].focus();
+    }
     this.repeatedAt = now + 220;
   }
 }

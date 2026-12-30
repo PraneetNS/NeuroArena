@@ -51,10 +51,12 @@ function Hub({ radial, items, onPick }: { radial: boolean; items: Entry[]; onPic
   const visible = items.filter(item => tools[item.id as Tool].group === group);
   return <>
     {radial ? <div className="na-hub-wheel" role="group" aria-label="Tool categories">
-      {toolGroups.map(category => {
+      {toolGroups.map((category, index) => {
         const Icon = groupIcons[category];
-        return <Button key={category} aria-pressed={group === category} variant={group === category ? 'primary' : 'secondary'} onClick={() => choose(category)} icon={<Icon aria-hidden="true" size={16} />}>{category}</Button>;
+        return <button key={category} type="button" aria-pressed={group === category} autoFocus={group === category} style={{ '--turn': `${index * 360 / toolGroups.length}deg` } as React.CSSProperties}
+          onClick={() => choose(category)} onFocus={() => choose(category)}><Icon aria-hidden="true" size={24} />{category}</button>;
       })}
+      <p aria-live="polite"><b>{group}</b>{visible.length} tools</p>
     </div> : <Segments label="Tool categories" options={groupOptions} value={group} onPick={choose} />}
     <div className="na-navigation-list na-navigation-list--hub" key={group}>
       {visible.map(item => <EntryButton key={item.id} item={item} onPick={onPick} />)}

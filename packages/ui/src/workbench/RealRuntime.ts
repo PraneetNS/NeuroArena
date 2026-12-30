@@ -987,7 +987,7 @@ export class RealRuntime implements WorkbenchRuntime {
    */
   private measureSpeed(step: number, tokensPerStep: number): { tokensPerSec: number; elapsedSeconds: number; etaSeconds: number } {
     const now = performance.now();
-    if (step <= 1 || (this.recentSteps.at(-1)?.[1] ?? 0) > step) this.recentSteps = [[this.startTime, 0]];
+    if (this.recentSteps.length === 0 || step <= 1 || this.recentSteps.at(-1)![1] > step) this.recentSteps = [[this.startTime, 0]];
     this.recentSteps.push([now, step]);
     while (this.recentSteps.length > 2 && now - this.recentSteps[1][0] > 3000) this.recentSteps.shift();
     const [t0, s0] = this.recentSteps[0];

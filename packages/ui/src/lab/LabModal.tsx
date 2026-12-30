@@ -57,7 +57,7 @@ const show = (token: string): string => token.replace(/\n/g, '↵').replace(/ /g
 const Bar: React.FC<{ label: React.ReactNode; value: number; text: string; tone?: string; symbol?: string }> = ({ label, value, text, tone, symbol }) => (
   <div className="na-lab-bar">
     <span>{label}</span>
-    <i><b style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: tone }} /></i>
+    <i><b style={{ clipPath: `inset(0 ${(1 - Math.max(0, Math.min(1, value))) * 100}% 0 0)`, background: tone }} /></i>
     <em>{symbol && <span aria-hidden="true">{symbol} </span>}{text}</em>
   </div>
 );

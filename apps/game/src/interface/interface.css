@@ -38,18 +38,22 @@
   border: var(--na-border-strong);
   border-radius: var(--na-radius-base);
 }
-.na-hub-wheel {
-  display: grid;
-  gap: var(--na-space-2);
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  max-width: 23rem;
-  margin-inline: auto;
-  background: radial-gradient(circle, var(--na-accent-muted), transparent 68%);
+/* Five categories on a ring. Each is turned out from the middle and turned back upright. */
+.na-hub-wheel { --ring: 102px; position: relative; width: 292px; height: 276px; margin-inline: auto; }
+.na-hub-wheel::before { content: ''; position: absolute; left: 50%; top: 53%; width: calc(var(--ring) * 2); aspect-ratio: 1; translate: -50% -50%; box-sizing: border-box; border: 1px dashed var(--na-line-strong); border-radius: var(--na-radius-circle); }
+.na-hub-wheel button {
+  position: absolute; left: calc(50% - 40px); top: calc(53% - 40px); width: 80px; height: 80px; padding: 0;
+  display: grid; place-content: center; justify-items: center; gap: var(--na-space-1);
+  font: 600 var(--na-text-sm) var(--na-font-ui); color: var(--na-text); cursor: pointer;
+  background: var(--na-raised); border: var(--na-border-strong); border-radius: var(--na-radius-circle);
+  transform: rotate(var(--turn)) translateY(calc(var(--ring) * -1)) rotate(calc(var(--turn) * -1));
 }
-.na-hub-wheel .na-button { grid-column: span 2; min-height: var(--na-touch-target); }
-.na-hub-wheel .na-button:first-child { grid-column: 3 / 5; }
-.na-hub-wheel .na-button:nth-child(2), .na-hub-wheel .na-button:nth-child(4) { grid-column: 1 / 3; }
-.na-hub-wheel .na-button:nth-child(3), .na-hub-wheel .na-button:nth-child(5) { grid-column: 5 / 7; }
+.na-hub-wheel button svg { color: var(--na-token); }
+.na-hub-wheel button:hover { border-color: var(--na-accent); }
+.na-hub-wheel button[aria-pressed='true'] { color: var(--na-ink); background: var(--na-accent); border-color: var(--na-accent); }
+.na-hub-wheel button[aria-pressed='true'] svg { color: inherit; }
+.na-hub-wheel p { position: absolute; left: 50%; top: 53%; translate: -50% -50%; margin: 0; text-align: center; font-size: var(--na-text-xs); color: var(--na-text-secondary); pointer-events: none; }
+.na-hub-wheel p b { display: block; font: 600 var(--na-text-lg) var(--na-font-display); color: var(--na-text); }
 .na-preferences { display: grid; gap: var(--na-space-3); font-size: var(--na-text-base); }
 .na-preferences fieldset { margin: 0; border: 0; padding: 0; }
 .na-preferences legend { margin-block-end: var(--na-space-1); }

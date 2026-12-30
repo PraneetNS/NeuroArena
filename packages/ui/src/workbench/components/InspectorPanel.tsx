@@ -16,6 +16,7 @@ import { Toggle } from '../../components/Toggle.js';
 import { NumberField } from '../../components/NumberField.js';
 import { Badge } from '../../components/Badge.js';
 import { getGapSymbol } from '../../components/badgeSymbols.js';
+import { revealResult } from '../../design/motion.js';
 import { spring } from '../../motion/index.js';
 import {
   DatasetIcon,
@@ -38,6 +39,13 @@ export interface InspectorPanelProps {
   isVerdictLoading?: boolean;
   leakQuestState?: LeakQuestState | null;
 }
+
+/** Reads out a verdict: sealed test, validation, then the gap between them lands. */
+const VerdictCard: React.FC<React.HTMLAttributes<HTMLDivElement>> = (props) => {
+  const card = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => revealResult([...card.current!.children].slice(0, 3)), []);
+  return <div ref={card} {...props} />;
+};
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   node,
@@ -87,7 +95,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     if (!stat) return null;
     const maxVal = Math.max(...stat.histogram, 1);
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--na-text)' }}>
           <span>{label}</span>
           <span style={{ color: 'var(--na-muted)' }}>
@@ -95,7 +103,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           </span>
         </div>
         {/* 5-bar sparkline histogram */}
-        <div style={{ display: 'flex', height: '14px', gap: '2px', alignItems: 'flex-end', backgroundColor: 'var(--na-ink)', padding: '2px', borderRadius: '2px' }}>
+        <div style={{ display: 'flex', height: '14px', gap: '2px', alignItems: 'flex-end', backgroundColor: 'var(--na-ink)', padding: '2px', borderRadius: 'var(--na-radius-sm)' }}>
           {stat.histogram.map((count, idx) => {
             const h = Math.max(15, Math.round((count / maxVal) * 100));
             return (
@@ -104,8 +112,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 style={{
                   flex: 1,
                   height: `${h}%`,
-                  backgroundColor: '#A78BFA',
-                  borderRadius: '1px',
+                  backgroundColor: 'var(--na-accent-cool)',
+                  borderRadius: 'var(--na-radius-sm)',
                   opacity: 0.7 + (idx * 0.06)
                 }}
                 title={`Bin ${idx + 1}: ${count}`}
@@ -154,20 +162,20 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {/* 1. DATASET INSPECTOR */}
         {node.kind === 'dataset' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
+            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
               <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '6px' }}>
                 VAULT KEPT SHARDS
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontFamily: 'var(--na-font-mono)' }}>
                 <div>
-                  <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Kept Shards</div>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Kept Shards</div>
                   <div style={{ fontSize: 'var(--na-text-base)', color: 'var(--na-accent)', fontWeight: 600 }}>
                     {data.shardCount ?? data.sampleCount ?? 0}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Token Count</div>
-                  <div style={{ fontSize: 'var(--na-text-base)', color: '#A78BFA', fontWeight: 600 }}>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Token Count</div>
+                  <div style={{ fontSize: 'var(--na-text-base)', color: 'var(--na-accent-cool)', fontWeight: 600 }}>
                     {(data.tokenCount ?? 0).toLocaleString()}
                   </div>
                 </div>
@@ -175,15 +183,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
 
             <div>
-              <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '4px' }}>DATASET FINGERPRINT</div>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '4px' }}>DATASET FINGERPRINT</div>
               <div
                 style={{
                   backgroundColor: 'var(--na-ink)',
                   padding: '6px 10px',
-                  borderRadius: '4px',
+                  borderRadius: 'var(--na-radius-base)',
                   border: '1px solid var(--na-line)',
                   fontFamily: 'var(--na-font-mono)',
-                  fontSize: '11px',
+                  fontSize: 'var(--na-text-xs)',
                   color: 'var(--na-accent-cool)',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -195,14 +203,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
             </div>
 
-            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
+            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Duplicate Estimate (3-gram hash):</span>
-                <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '12px', fontWeight: 600, color: (data.duplicateEstimate ?? 0) > 0.15 ? 'var(--na-warning)' : 'var(--na-text)' }}>
+                <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Duplicate Estimate (3-gram hash):</span>
+                <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', fontWeight: 600, color: (data.duplicateEstimate ?? 0) > 0.15 ? 'var(--na-warning)' : 'var(--na-text)' }}>
                   {(((data.duplicateEstimate ?? data.duplicateRate ?? 0)) * 100).toFixed(1)}%
                 </span>
               </div>
-              <div style={{ height: '4px', backgroundColor: 'var(--na-line)', borderRadius: '2px', overflow: 'hidden' }}>
+              <div style={{ height: '4px', backgroundColor: 'var(--na-line)', borderRadius: 'var(--na-radius-sm)', overflow: 'hidden' }}>
                 <div
                   style={{
                     height: '100%',
@@ -233,18 +241,18 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {/* 2. CLEANER INSPECTOR */}
         {node.kind === 'cleaner' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
+            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
               <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '4px' }}>
                 CLEANER RETENTION IMPACT
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--na-font-mono)', fontSize: '13px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-sm)' }}>
                 <span>Before: <strong>{data.beforeCount ?? 0}</strong></span>
                 <span>After: <strong style={{ color: 'var(--na-accent-cool)' }}>{data.afterCount ?? 0}</strong></span>
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '4px' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginTop: '4px' }}>
                 Removed: {Math.max(0, (data.beforeCount ?? 0) - (data.afterCount ?? 0))} shards ({data.beforeCount ? (((data.beforeCount - data.afterCount) / data.beforeCount) * 100).toFixed(1) : 0}%)
               </div>
-              <div style={{ fontSize: '10px', color: '#f59e0b', marginTop: '6px', fontStyle: 'italic', lineHeight: 1.3 }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-warning)', marginTop: '6px', fontStyle: 'italic', lineHeight: 1.3 }}>
                 Note: Filters act on measured signals; some bad shards survive and some clean shards are removed as intended.
               </div>
             </div>
@@ -289,7 +297,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <div>
-                  <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '3px' }}>Min Chars</div>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '3px' }}>Min Chars</div>
                   <NumberField
                     value={data.minTextLength ?? 400}
                     min={100}
@@ -299,7 +307,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   />
                 </div>
                 <div>
-                  <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '3px' }}>Max Chars</div>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '3px' }}>Max Chars</div>
                   <NumberField
                     value={data.maxTextLength ?? 4500}
                     min={1000}
@@ -331,21 +339,21 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         {node.kind === 'tokenizer' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {/* Locked Shipped Tokenizer Status */}
-            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
+            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <span style={{ fontSize: '10px', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
+                <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
                   Active Vocabulary
                 </span>
                 <Badge variant={data.mode === 'custom' ? 'warning' : 'accent-cool'}>
                   {data.mode === 'custom' ? 'CUSTOM (ADVANCED)' : 'FIXED · TUTORIAL / FEN'}
                 </Badge>
               </div>
-              <div style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', fontWeight: 600 }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', fontWeight: 600 }}>
                 {data.mode === 'custom'
                   ? (data.label || `Custom ByteBPE (${data.vocabSize || 1024} tokens)`)
                   : 'bpe1024-v2 (trained on Shakespeare)'}
               </div>
-              <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginTop: '4px', lineHeight: 1.35 }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginTop: '4px', lineHeight: 1.35 }}>
                 {data.mode === 'custom'
                   ? 'Custom tokenizer re-tokenises General VAL and recomputes every gate with this vocabulary. All cross-tokenizer comparisons use nats/char.'
                   : 'Locked to the shipped bpe1024-v2 vocabulary so Vault, Loom, Workbench, General VAL, and Elder-H share identical token IDs.'}
@@ -353,22 +361,22 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <div style={{ backgroundColor: 'var(--na-raised)', padding: '8px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Vocab / Compression</div>
+              <div style={{ backgroundColor: 'var(--na-raised)', padding: '8px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Vocab / Compression</div>
                 <div style={{ fontSize: 'var(--na-text-sm)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 600 }}>
                   {data.vocabSize || 1024} · {(data.charsPerTokenVal ?? data.compressionRatio ?? 2.31).toFixed(2)} ch/tok
                 </div>
               </div>
-              <div style={{ backgroundColor: 'var(--na-raised)', padding: '8px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Tokenizer ID</div>
-                <div style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-success)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ backgroundColor: 'var(--na-raised)', padding: '8px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Tokenizer ID</div>
+                <div style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-success)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {data.tokenizerId || 'bpe1024-v2'}
                 </div>
               </div>
             </div>
 
             {/* Advanced: Custom Tokenizer Option */}
-            <div style={{ backgroundColor: 'var(--na-surface)', padding: '10px', borderRadius: '4px', border: '1px dashed var(--na-line)' }}>
+            <div style={{ backgroundColor: 'var(--na-surface)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px dashed var(--na-line)' }}>
               <Toggle
                 label="Advanced: Custom Tokenizer (re-tokenises General VAL & gates)"
                 checked={data.mode === 'custom'}
@@ -406,8 +414,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
 
             {data.recomputedGates && (
-              <div style={{ backgroundColor: 'var(--na-raised)', padding: '8px', borderRadius: '4px', border: '1px solid var(--na-line)', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '4px' }}>
+              <div style={{ backgroundColor: 'var(--na-raised)', padding: '8px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)', fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '4px' }}>
                   RECOMPUTED VAULT GATES ({data.recomputedGates.tokenizerId})
                 </div>
                 <div>Bigram:  {data.recomputedGates.bigramTok.toFixed(4)} /tok ({data.recomputedGates.bigramChar.toFixed(4)} /char)</div>
@@ -429,7 +437,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   padding: '6px 10px',
                   backgroundColor: 'var(--na-ink)',
                   border: '1px solid var(--na-line)',
-                  borderRadius: '4px',
+                  borderRadius: 'var(--na-radius-base)',
                   color: 'var(--na-text)',
                   fontSize: 'var(--na-text-xs)',
                   fontFamily: 'var(--na-font-mono)',
@@ -446,7 +454,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 gap: '4px',
                 padding: '8px',
                 backgroundColor: 'var(--na-surface)',
-                borderRadius: '4px',
+                borderRadius: 'var(--na-radius-base)',
                 border: '1px solid var(--na-line)',
                 minHeight: '48px'
               }}
@@ -460,9 +468,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       padding: '2px 6px',
                       backgroundColor: 'rgba(255,255,255,0.06)',
                       borderBottom: `2px solid ${span.color}`,
-                      borderRadius: '2px',
+                      borderRadius: 'var(--na-radius-sm)',
                       fontFamily: 'var(--na-font-mono)',
-                      fontSize: '11px',
+                      fontSize: 'var(--na-text-xs)',
                       color: 'var(--na-text)'
                     }}
                   >
@@ -482,9 +490,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                           padding: '2px 6px',
                           backgroundColor: 'rgba(255,255,255,0.06)',
                           borderBottom: `2px solid ${colors[idx % colors.length]}`,
-                          borderRadius: '2px',
+                          borderRadius: 'var(--na-radius-sm)',
                           fontFamily: 'var(--na-font-mono)',
-                          fontSize: '11px'
+                          fontSize: 'var(--na-text-xs)'
                         }}
                       >
                         {token}
@@ -512,9 +520,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 style={{
                   background: 'rgba(217, 160, 74, 0.12)',
                   border: '1px solid rgba(217, 160, 74, 0.4)',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--na-radius-md)',
                   padding: '8px 10px',
-                  fontSize: '11px',
+                  fontSize: 'var(--na-text-xs)',
                   color: 'var(--na-text)',
                   lineHeight: 1.45
                 }}
@@ -566,7 +574,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 })}
               </div>
               {Object.keys(budget.lockedPresets).length > 0 && (
-                <div style={{ marginTop: '6px', fontSize: '10px', color: 'var(--na-muted)', lineHeight: 1.4 }}>
+                <div style={{ marginTop: '6px', fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', lineHeight: 1.4 }}>
                   {Object.entries(budget.lockedPresets).map(([k, reason]) => (
                     <div key={k}>• <strong>{k}</strong>: {reason}</div>
                   ))}
@@ -629,7 +637,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             )}
 
             {/* Parameters & VRAM */}
-            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
+            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Parameter Count:</span>
                 <span style={{ fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 600 }}>
@@ -645,14 +653,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
 
             {/* Data Scaling & Prediction Meter */}
-            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Dataset Volume:</span>
                 <span
                   style={{
-                    fontSize: '10px',
+                    fontSize: 'var(--na-text-xs)',
                     padding: '2px 6px',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--na-radius-base)',
                     backgroundColor: 'var(--na-ink)',
                     color:
                       data.starvationChip === 'severely-starved' || data.tokenHealthStatus === 'severely-starved' ? '#ef4444' :
@@ -665,18 +673,18 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: '15px', fontWeight: 700, color: 'var(--na-text)' }}>
+                <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-base)', fontWeight: 700, color: 'var(--na-text)' }}>
                   {((data.totalTokens ?? 0) >= 1000000)
                     ? `${((data.totalTokens ?? 0) / 1000000).toFixed(2)}M tokens`
                     : `${Math.round((data.totalTokens ?? 0) / 1000).toLocaleString()}k tokens`}
                 </div>
-                <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: '11px', color: 'var(--na-muted)' }}>
+                <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
                   {(data.tokensPerParam ?? 12.5).toFixed(2)} tok/param
                 </div>
               </div>
 
               {/* Progress toward empirical scaling knee (1.2M tokens) */}
-              <div style={{ height: '4px', backgroundColor: 'var(--na-line)', borderRadius: '2px', overflow: 'hidden' }}>
+              <div style={{ height: '4px', backgroundColor: 'var(--na-line)', borderRadius: 'var(--na-radius-sm)', overflow: 'hidden' }}>
                 <div
                   style={{
                     height: '100%',
@@ -687,7 +695,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
 
               {/* One-line advice */}
-              <div style={{ fontSize: '10.5px', color: 'var(--na-muted)', fontStyle: 'italic', backgroundColor: 'var(--na-ink)', padding: '4px 6px', borderRadius: '3px' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', fontStyle: 'italic', backgroundColor: 'var(--na-ink)', padding: '4px 6px', borderRadius: 'var(--na-radius-sm)' }}>
                 "{data.scalingAdvice || ((data.totalTokens ?? 0) < 400000 ? 'more data helps a lot here' : 'more steps help more than more data')}"
               </div>
             </div>
@@ -709,7 +717,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <div>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '3px' }}>Batch Size</div>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '3px' }}>Batch Size</div>
                 <NumberField
                   value={data.batchSize || 16}
                   min={4}
@@ -719,7 +727,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 />
               </div>
               <div>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '3px' }}>Max Steps</div>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '3px' }}>Max Steps</div>
                 <NumberField
                   value={data.maxSteps || 500}
                   min={50}
@@ -729,7 +737,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 />
               </div>
               <div>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '3px' }}>Warmup Steps</div>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '3px' }}>Warmup Steps</div>
                 <NumberField
                   value={data.warmupSteps || 50}
                   min={0}
@@ -739,7 +747,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 />
               </div>
               <div>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)', marginBottom: '3px' }}>Weight Decay</div>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '3px' }}>Weight Decay</div>
                 <NumberField
                   value={data.weightDecay || 0.01}
                   min={0}
@@ -769,7 +777,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             />
 
             {/* Live Progress Card */}
-            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
+            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Progress:</span>
                 <span style={{ fontFamily: 'var(--na-font-mono)' }}>{data.currentStep || 0} / {data.maxSteps || 500}</span>
@@ -800,7 +808,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 border: 'none',
                 borderRadius: 'var(--na-radius-sm)',
                 cursor: 'pointer',
-                boxShadow: '0 2px 8px var(--na-accent-muted)',
+                boxShadow: 'var(--na-glow-token)',
                 transition: 'background-color var(--na-duration-fast)'
               }}
             >
@@ -809,14 +817,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </button>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Fixed Val Loss</div>
+              <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Fixed Val Loss</div>
                 <div style={{ fontSize: 'var(--na-text-base)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', fontWeight: 600 }}>
                   {data.valLoss ? data.valLoss.toFixed(3) : '--'}
                 </div>
               </div>
-              <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>Fixed Perplexity</div>
+              <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Fixed Perplexity</div>
                 <div style={{ fontSize: 'var(--na-text-base)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-success)', fontWeight: 600 }}>
                   {data.perplexity ? data.perplexity.toFixed(2) : '--'}
                 </div>
@@ -829,7 +837,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               style={{
                 backgroundColor: 'var(--na-raised)',
                 padding: '10px',
-                borderRadius: '4px',
+                borderRadius: 'var(--na-radius-base)',
                 border: '1px solid var(--na-line-strong)',
                 display: 'flex',
                 flexDirection: 'column',
@@ -837,11 +845,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--na-text)', letterSpacing: '0.03em' }}>
+                <span style={{ fontSize: 'var(--na-text-xs)', fontWeight: 700, color: 'var(--na-text)', letterSpacing: '0.03em' }}>
                   ⚖ THE VERDICT (SEALED TEST)
                 </span>
                 {verdictQuota && (
-                  <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '10px', color: 'var(--na-muted)' }}>
+                  <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
                     Tier {verdictQuota.tier}: {verdictQuota.remainingInTier}/{verdictQuota.maxPerTier} left
                   </span>
                 )}
@@ -877,7 +885,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               )}
 
               {verdictQuota?.reason && !latestVerdict && (
-                <div style={{ fontSize: '10px', color: 'var(--na-muted)', lineHeight: 1.4 }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', lineHeight: 1.4 }}>
                   {verdictQuota.reason}
                 </div>
               )}
@@ -885,18 +893,19 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               {(latestVerdict || data.verdict) && (() => {
                 const v: VerdictRecord = latestVerdict || data.verdict;
                 return (
-                  <div
+                  <VerdictCard
+                    key={`${v.runId}-${v.step}-${v.testLoss}`}
                     data-testid="verdict-result-card"
                     style={{
                       backgroundColor: 'var(--na-ink)',
                       padding: '8px',
-                      borderRadius: '4px',
+                      borderRadius: 'var(--na-radius-base)',
                       border: '1px solid var(--na-line)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '4px',
                       fontFamily: 'var(--na-font-mono)',
-                      fontSize: '11px'
+                      fontSize: 'var(--na-text-xs)'
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -916,10 +925,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         <span aria-hidden="true">{getGapSymbol(v.gap)}</span> {v.gap >= 0 ? '+' : ''}{v.gap.toFixed(4)}
                       </strong>
                     </div>
-                    <div style={{ fontSize: '9px', color: 'var(--na-muted)', marginTop: '2px' }}>
+                    <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginTop: '2px' }}>
                       Scored on 3 sealed plays ({v.sealedSetSha256.slice(0, 8)}...); tokens never revealed.
                     </div>
-                  </div>
+                  </VerdictCard>
                 );
               })()}
 
@@ -930,9 +939,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   style={{
                     backgroundColor: 'var(--na-surface)',
                     padding: '8px',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--na-radius-base)',
                     border: '1px solid var(--na-line)',
-                    fontSize: '10px',
+                    fontSize: 'var(--na-text-xs)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '4px'
@@ -944,7 +953,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   <div style={{ color: 'var(--na-text-secondary)', lineHeight: 1.4 }}>
                     {formatLeakQuestSummary(leakQuestState)}
                   </div>
-                  <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: '9px', color: 'var(--na-muted)', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', display: 'flex', flexDirection: 'column', gap: '2px' }}>
                     <span>{leakQuestState.gates.a_leakedRunLowerVal ? '✓' : '○'} (a) Leaked run lower val than clean baseline</span>
                     <span>{leakQuestState.gates.b_verdictNoComparableTestGain ? '✓' : '○'} (b) Verdict: sealed test did not match val gain</span>
                     <span>{leakQuestState.gates.c_leakageFindingWithEvidence ? '✓' : '○'} (c) train-val-leakage Finding fired with evidence</span>
@@ -956,10 +965,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             </div>
 
             {/* Memorization Probe Rate */}
-            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: '4px', border: '1px solid var(--na-line)' }}>
+            <div style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-base)', border: '1px solid var(--na-line)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Memorization Probe Rate:</span>
-                <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: '12px', fontWeight: 600, color: (data.memorizationProbeRate ?? 0) > 0.4 ? 'var(--na-warning)' : 'var(--na-text)' }}>
+                <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Memorization Probe Rate:</span>
+                <span style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', fontWeight: 600, color: (data.memorizationProbeRate ?? 0) > 0.4 ? 'var(--na-warning)' : 'var(--na-text)' }}>
                   {(((data.memorizationProbeRate ?? 0.05)) * 100).toFixed(1)}%
                 </span>
               </div>
@@ -980,7 +989,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   padding: '6px 10px',
                   backgroundColor: 'var(--na-ink)',
                   border: '1px solid var(--na-line)',
-                  borderRadius: '4px',
+                  borderRadius: 'var(--na-radius-base)',
                   color: 'var(--na-text)',
                   fontSize: 'var(--na-text-xs)',
                   fontFamily: 'var(--na-font-mono)',
@@ -991,7 +1000,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px', marginBottom: '8px' }}>
                 <div>
-                  <div style={{ fontSize: '9px', color: 'var(--na-muted)' }}>Temp</div>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Temp</div>
                   <input
                     type="number"
                     step="0.1"
@@ -999,11 +1008,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     max="2.0"
                     value={data.generationParams?.temperature ?? 0.8}
                     onChange={(e) => update({ generationParams: { ...data.generationParams, temperature: parseFloat(e.target.value) } })}
-                    style={{ width: '100%', padding: '3px', backgroundColor: 'var(--na-ink)', border: '1px solid var(--na-line)', color: 'var(--na-text)', fontSize: '11px' }}
+                    style={{ width: '100%', padding: '3px', backgroundColor: 'var(--na-ink)', border: '1px solid var(--na-line)', color: 'var(--na-text)', fontSize: 'var(--na-text-xs)' }}
                   />
                 </div>
                 <div>
-                  <div style={{ fontSize: '9px', color: 'var(--na-muted)' }}>Top-K</div>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Top-K</div>
                   <input
                     type="number"
                     step="5"
@@ -1011,11 +1020,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     max="100"
                     value={data.generationParams?.topK ?? 40}
                     onChange={(e) => update({ generationParams: { ...data.generationParams, topK: parseInt(e.target.value, 10) } })}
-                    style={{ width: '100%', padding: '3px', backgroundColor: 'var(--na-ink)', border: '1px solid var(--na-line)', color: 'var(--na-text)', fontSize: '11px' }}
+                    style={{ width: '100%', padding: '3px', backgroundColor: 'var(--na-ink)', border: '1px solid var(--na-line)', color: 'var(--na-text)', fontSize: 'var(--na-text-xs)' }}
                   />
                 </div>
                 <div>
-                  <div style={{ fontSize: '9px', color: 'var(--na-muted)' }}>Top-P</div>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Top-P</div>
                   <input
                     type="number"
                     step="0.05"
@@ -1023,7 +1032,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     max="1.0"
                     value={data.generationParams?.topP ?? 0.9}
                     onChange={(e) => update({ generationParams: { ...data.generationParams, topP: parseFloat(e.target.value) } })}
-                    style={{ width: '100%', padding: '3px', backgroundColor: 'var(--na-ink)', border: '1px solid var(--na-line)', color: 'var(--na-text)', fontSize: '11px' }}
+                    style={{ width: '100%', padding: '3px', backgroundColor: 'var(--na-ink)', border: '1px solid var(--na-line)', color: 'var(--na-text)', fontSize: 'var(--na-text-xs)' }}
                   />
                 </div>
               </div>
@@ -1033,10 +1042,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   style={{
                     backgroundColor: 'var(--na-ink)',
                     padding: '8px 10px',
-                    borderRadius: '4px',
+                    borderRadius: 'var(--na-radius-base)',
                     border: '1px solid var(--na-line)',
                     fontFamily: 'var(--na-font-mono)',
-                    fontSize: '11px',
+                    fontSize: 'var(--na-text-xs)',
                     color: 'var(--na-text)',
                     lineHeight: 1.4,
                     minHeight: '40px'
@@ -1059,7 +1068,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   gap: '3px',
                   padding: '8px',
                   backgroundColor: 'var(--na-ink)',
-                  borderRadius: '4px',
+                  borderRadius: 'var(--na-radius-base)',
                   border: '1px solid var(--na-line)'
                 }}
               >
@@ -1074,11 +1083,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                         title={`Loss: ${pt.loss.toFixed(3)}`}
                         style={{
                           padding: '2px 5px',
-                          borderRadius: '3px',
+                          borderRadius: 'var(--na-radius-sm)',
                           backgroundColor: `rgba(${r}, ${g}, 70, 0.35)`,
                           border: `1px solid rgba(${r}, ${g}, 70, 0.7)`,
                           fontFamily: 'var(--na-font-mono)',
-                          fontSize: '11px',
+                          fontSize: 'var(--na-text-xs)',
                           color: '#fff'
                         }}
                       >
@@ -1087,7 +1096,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     );
                   })
                 ) : (
-                  <div style={{ color: 'var(--na-muted)', fontSize: '11px' }}>
+                  <div style={{ color: 'var(--na-muted)', fontSize: 'var(--na-text-xs)' }}>
                     Train the model to inspect per-token cross-entropy loss heatmaps.
                   </div>
                 )}
