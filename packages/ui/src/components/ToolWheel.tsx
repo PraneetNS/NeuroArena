@@ -225,7 +225,7 @@ export const ToolWheel: React.FC<ToolWheelProps> = ({
         <div
           style={{
             fontFamily: 'var(--na-font-mono)',
-            fontSize: '0.6875rem',
+            fontSize: 'var(--na-text-xs)',
             color: 'var(--na-muted)',
             marginTop: '2px',
             lineHeight: 1.2

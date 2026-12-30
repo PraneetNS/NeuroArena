@@ -23,8 +23,6 @@ select:focus-visible,
   display: flex;
   flex-direction: column;
   position: relative;
-  transition: border-color var(--na-duration-base) var(--na-ease-standard),
-              box-shadow var(--na-duration-base) var(--na-ease-standard);
 }
 
 .na-panel--raised {
@@ -234,7 +232,7 @@ select:focus-visible,
   border: 1px solid var(--na-line);
   border-bottom: 2px solid var(--na-line-strong);
   border-radius: var(--na-radius-sm);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--na-elevation-1);
   text-transform: uppercase;
 }
 
@@ -271,7 +269,7 @@ select:focus-visible,
   top: 2px;
   left: 2px;
   transition: transform 340ms var(--na-ease-spring);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--na-elevation-1);
 }
 
 .na-toggle[aria-checked="true"] .na-toggle__thumb {
@@ -439,7 +437,6 @@ select:focus-visible,
   font-size: var(--na-text-sm);
   cursor: pointer;
   text-align: left;
-  transition: border-color var(--na-duration-fast) var(--na-ease-standard);
 }
 
 .na-select-trigger:hover:not(:disabled) {
@@ -670,7 +667,6 @@ select:focus-visible,
   padding: var(--na-space-2);
   box-shadow: var(--na-elevation-2);
   z-index: 2;
-  transition: border-color var(--na-duration-fast) var(--na-ease-standard);
 }
 
 .na-toolwheel-segment {
@@ -707,3 +703,12 @@ select:focus-visible,
 /* --- Small dialogs --- */
 .na-dialog-body { padding: 18px 28px; overflow-y: auto; font-size: var(--na-text-base); line-height: 1.55; color: var(--na-text-secondary); }
 .na-dialog-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 28px 20px; }
+
+/* Phones: the title and the cross share the first row, everything else in a panel's header goes below and scrolls sideways. */
+@media (max-width: 600px) {
+  .na-panel-head { position: relative; flex-wrap: wrap; gap: var(--na-space-2); padding: var(--na-space-3) var(--na-space-4); }
+  .na-panel-head > :first-child { flex: 1 1 100%; padding-inline-end: 52px; }
+  .na-panel-head > .na-push { display: none; }
+  .na-panel-head > .na-close { position: absolute; top: var(--na-space-2); inset-inline-end: var(--na-space-2); }
+  .na-panel-head > .na-segments { max-width: 100%; overflow-x: auto; }
+}

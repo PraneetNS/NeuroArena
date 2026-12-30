@@ -31,8 +31,9 @@ export function animateUI(
   element: Element,
   from: Keyframe,
   to: Keyframe,
-  { duration = motionSettings().duration, easing = easings.decelerate, leaving = false }: {
+  { duration = motionSettings().duration, easing = easings.decelerate, leaving = false, delay = 0 }: {
     duration?: number;
+    delay?: number;
     easing?: string;
     leaving?: boolean;
   } = {}
@@ -50,7 +51,8 @@ export function animateUI(
   const animation = element.animate([frame(from), frame(to)], {
     duration: moving ? duration : durations.instant,
     easing: moving && CSS.supports('animation-timing-function', easing) ? easing : 'ease-out',
-    fill: leaving ? 'forwards' : 'none'
+    delay: moving ? delay : 0,
+    fill: leaving ? 'forwards' : delay ? 'backwards' : 'none'
   });
   byElement.set(element, animation);
   active.add(animation);
@@ -65,4 +67,13 @@ export function animateUI(
 
 export function springUI(element: Element, from: Keyframe): void {
   animateUI(element, from, {}, { easing: easings.spring });
+}
+
+/** Lines appear one after another, and the last lands like a stamp. For verdicts and other results worth a pause. */
+export function revealResult(lines: readonly Element[], step = durations.slow): void {
+  lines.slice(0, animationLimits.staggered).forEach((element, index, shown) => {
+    const last = index === shown.length - 1;
+    animateUI(element, last ? { opacity: 0, scale: 1.18 } : { opacity: 0 }, last ? { opacity: 1, scale: 1 } : { opacity: 1 },
+      { delay: index * step, easing: last ? easings.spring : easings.decelerate, ...(last ? { duration: durations.slow } : {}) });
+  });
 }

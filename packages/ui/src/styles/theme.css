@@ -98,7 +98,7 @@
   --na-text: #E6EDF3;
   --na-text-secondary: #C0CAD5;
   --na-muted: #93A1B0;
-  --na-faint: #656E7B;
+  --na-faint: #7D8896;
 
   --na-accent: #22D3EE;        /* tokens and actions */
   --na-accent-hover: #67E8F9;
@@ -166,7 +166,7 @@
   --na-text: #11151B;          /* High contrast deep obsidian (18:1 on white, WCAG AAA) */
   --na-text-secondary: #2C3540;
   --na-muted: #485362;         /* WCAG AA verified muted text (6.5:1 on surface) */
-  --na-faint: #758090;
+  --na-faint: #626C7A;
 
   --na-accent: #9A5200;        /* Deep lantern amber with WCAG AA compliance on light bg */
   --na-accent-hover: #7D4200;

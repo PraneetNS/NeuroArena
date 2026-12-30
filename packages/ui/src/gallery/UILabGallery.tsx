@@ -526,7 +526,7 @@ const GalleryContent: React.FC = () => {
                       <div style={{ fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-xs)', fontWeight: 600 }}>
                         {color.name}
                       </div>
-                      <div style={{ fontSize: '0.6875rem', color: 'var(--na-muted)' }}>
+                      <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
                         {color.desc}
                       </div>
                     </div>

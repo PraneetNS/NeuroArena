@@ -118,7 +118,7 @@ export const AdaptationPanel: React.FC<{ onOpenCodex?: (entryId?: string) => voi
                 onMouseEnter={() => setToken(i)}
                 style={{
                   backgroundColor: change < 0 ? `rgba(52, 211, 153, ${strength})` : `rgba(251, 191, 36, ${strength})`,
-                  outline: token === i ? '1px solid var(--na-text)' : 'none', borderRadius: 2
+                  outline: token === i ? '1px solid var(--na-text)' : 'none', borderRadius: 'var(--na-radius-sm)'
                 }}
               >
                 {t.text}

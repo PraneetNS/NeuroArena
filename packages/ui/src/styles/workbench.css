@@ -85,14 +85,13 @@
 .na-graph-node {
   --kind: var(--na-token);
   position: absolute;
-  background: #0b0f16;
+  background: var(--na-ink);
   border: 1px solid color-mix(in srgb, var(--kind) 34%, var(--na-line));
   border-radius: var(--na-radius-lg);
   box-shadow: var(--na-elevation-2);
   color: var(--na-text);
   display: flex;
   flex-direction: column;
-  transition: box-shadow var(--na-duration-base) var(--na-ease-standard), border-color var(--na-duration-base) var(--na-ease-standard);
   cursor: pointer;
 }
 .na-graph-node[data-kind='model'], .na-graph-node[data-kind='trainer'] { --kind: var(--na-weight); }
@@ -138,7 +137,7 @@
 [data-state='error'] .na-node-state::before { background: var(--na-danger); }
 .na-node-help {
   width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--na-radius-circle);
-  background: transparent; color: var(--na-muted); font: 600 12px var(--na-font-ui); cursor: pointer;
+  background: transparent; color: var(--na-muted); font: 600 var(--na-text-xs) var(--na-font-ui); cursor: pointer;
 }
 .na-node-help:hover { background: rgba(255, 255, 255, 0.08); color: var(--na-text); }
 
@@ -169,7 +168,7 @@
 .na-port-column--out .na-port-dot { left: auto; right: -7px; }
 .na-port-dot:hover { transform: scale(1.35); }
 /* Data and tokens are both cyan; data ports are hollow, so what fits together is still plain to see. */
-.na-port-type-Dataset { background: #0b0f16; color: var(--na-token); }
+.na-port-type-Dataset { background: var(--na-ink); color: var(--na-token); }
 .na-port-type-TokenStream { background: var(--na-token); color: var(--na-token); }
 .na-port-type-Model { background: var(--na-weight); color: var(--na-weight); }
 .na-port-type-Metrics { background: var(--na-loss-low); color: var(--na-loss-low); }
@@ -201,7 +200,8 @@
   overflow: hidden;
 }
 .na-workbench-inspector.is-collapsed { display: none; }
-.na-workbench-inspector .na-panel__header { flex: none; height: 44px; padding: 0 var(--na-space-3) 0 var(--na-space-4); border-color: var(--na-glass-edge); }
+.na-workbench-inspector .na-panel__title { font-size: var(--na-text-base); line-height: 1.25; }
+.na-workbench-inspector .na-panel__header { flex: none; min-height: 44px; padding: var(--na-space-1) var(--na-space-3) var(--na-space-1) var(--na-space-4); border-color: var(--na-glass-edge); }
 .na-inspector-content {
   flex: 1;
   overflow-y: auto;

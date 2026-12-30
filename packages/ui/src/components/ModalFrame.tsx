@@ -26,6 +26,8 @@ const dialogs: HTMLElement[] = [];
 const memory = new Map<string, Map<string, number>>();
 const stopSelector = 'button, [href], input, select, textarea, summary, [tabindex="0"]';
 let origin: { x: number; y: number; at: number } | undefined;
+let currentDeparture: (() => void) | undefined;
+let opening = 0;
 
 export function setPanelOrigin(x: number, y: number): void {
   origin = { x, y, at: performance.now() };
@@ -41,8 +43,10 @@ export function focusStops(box: HTMLElement): HTMLElement[] {
 function fadeAway(backdrop: HTMLElement, dialog: HTMLElement, panel: string): void {
   // Scroll positions are lost when a node leaves the page.
   const scrolled = [...dialog.querySelectorAll('*')].filter((el) => el.scrollTop > 0).map((el) => [el, el.scrollTop] as const);
+  const closedDuring = opening;
   queueMicrotask(() => {
-    if (backdrop.parentNode) return; // the whole page went, or something else still owns it
+    if (backdrop.parentNode || closedDuring !== opening) return;
+    currentDeparture?.();
     dialog.classList.remove(`na-${panel}`); // a panel on its way out no longer counts as open
     backdrop.inert = true;
     backdrop.style.pointerEvents = 'none';
@@ -50,9 +54,16 @@ function fadeAway(backdrop: HTMLElement, dialog: HTMLElement, panel: string): vo
     for (const [el, top] of scrolled) el.scrollTop = top;
     const timing = { easing: easings.accelerate, leaving: true };
     const animation = animateUI(backdrop, { opacity: 1 }, { opacity: 0 }, timing);
-    animateUI(dialog, { scale: 1 }, { scale: .98 }, timing);
-    if (animation) void animation.finished.then(() => backdrop.remove(), () => backdrop.remove());
-    else backdrop.remove();
+    const scale = animateUI(dialog, { scale: 1 }, { scale: .98 }, timing);
+    const dispose = () => {
+      if (currentDeparture === dispose) currentDeparture = undefined;
+      animation?.cancel();
+      scale?.cancel();
+      backdrop.remove();
+    };
+    currentDeparture = dispose;
+    if (animation) void animation.finished.then(dispose, dispose);
+    else dispose();
   });
 }
 
@@ -63,6 +74,8 @@ const Shell: React.FC<Omit<ModalFrameProps, 'isOpen'>> = ({ onClose, onEscape, p
   close.current = onEscape ?? onClose;
 
   useLayoutEffect(() => {
+    opening++;
+    currentDeparture?.();
     const before = document.activeElement as HTMLElement | null;
     const box = dialog.current!;
     const back = backdrop.current!;

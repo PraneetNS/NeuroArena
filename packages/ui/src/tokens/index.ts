@@ -36,7 +36,7 @@ export const paletteDark = {
   text: '#E6EDF3',
   textSecondary: '#C0CAD5',
   muted: '#93A1B0',
-  faint: '#656E7B',
+  faint: '#7D8896',
 
   // Accent & Semantics
   accent: '#22D3EE', // Token cyan

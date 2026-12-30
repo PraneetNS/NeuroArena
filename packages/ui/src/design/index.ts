@@ -1,5 +1,6 @@
 export * from './tokens.js';
 export * from './motion.js';
+export * from './spatial.js';
 export * from './feedback.js';
 export { Badge } from '../components/Badge.js';
 export { Button } from '../components/Button.js';

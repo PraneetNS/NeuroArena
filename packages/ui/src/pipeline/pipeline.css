@@ -87,7 +87,7 @@
 
 /* --- Connections: the wider the model, the thicker the pipe --- */
 .na-pipe { fill: none; animation: na-pipe-in 0.45s ease-out backwards; }
-.na-pipe-bed { stroke: currentColor; stroke-linecap: round; transition: stroke-width 0.5s var(--na-spring), stroke 0.6s; }
+.na-pipe-bed { stroke: currentColor; stroke-linecap: round; }
 .na-pipe-core { stroke: currentColor; stroke-width: 1.4; opacity: 0.75; transition: stroke 0.6s; }
 .na-pipe[data-skip] .na-pipe-bed { display: none; }
 .na-pipe[data-skip] .na-pipe-core { stroke-dasharray: 3 5; opacity: 0.5; }
@@ -100,12 +100,12 @@
   width: 100%;
   height: 100%;
   border: 1px dashed rgba(167, 139, 250, 0.28);
-  border-radius: 12px;
+  border-radius: var(--na-radius-lg);
   background: rgba(167, 139, 250, 0.035);
 }
 .na-layer-frame span {
   position: absolute; top: 4px; left: 12px;
-  font-family: var(--na-font-display); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em;
+  font-family: var(--na-font-display); font-size: var(--na-text-xs); line-height: 16px; font-weight: 600; letter-spacing: 0.04em;
   color: var(--na-weight);
 }
 
@@ -126,7 +126,6 @@
   border-radius: var(--na-radius-lg);
   pointer-events: auto;
   cursor: help;
-  transition: border-color var(--na-duration-base), box-shadow var(--na-duration-base);
 }
 .na-part:hover { border-color: var(--part); box-shadow: 0 0 18px color-mix(in srgb, var(--part) 32%, transparent); }
 .na-part[data-part='tokens'], .na-part[data-part='embedding'] { --part: var(--na-token); }
@@ -134,17 +133,17 @@
 .na-part[data-good] { --part: var(--na-loss-low); box-shadow: var(--na-glow-loss); }
 .na-part[data-wrong] { --part: var(--na-danger); }
 
-.na-part-title { font-family: var(--na-font-display); font-size: 15px; font-weight: 600; line-height: 19px; }
-.na-part-shape { font-family: var(--na-font-mono); font-size: 12.5px; line-height: 17px; color: var(--part); white-space: nowrap; }
-.na-part-weights { font-size: 12px; line-height: 16px; color: var(--na-muted); white-space: nowrap; }
-.na-part-weights b { display: inline-block; font-family: var(--na-font-mono); font-size: 12.5px; font-weight: 500; color: var(--na-text); }
-.na-part-more { flex: 1; font-family: var(--na-font-display); font-size: 24px; line-height: 32px; font-weight: 700; color: var(--part); }
+.na-part-title { font-family: var(--na-font-display); font-size: var(--na-text-base); font-weight: 600; line-height: 19px; }
+.na-part-shape { font-family: var(--na-font-mono); font-size: var(--na-text-xs); line-height: 17px; color: var(--part); white-space: nowrap; }
+.na-part-weights { font-size: var(--na-text-xs); line-height: 16px; color: var(--na-muted); white-space: nowrap; }
+.na-part-weights b { display: inline-block; font-family: var(--na-font-mono); font-size: var(--na-text-xs); font-weight: 500; color: var(--na-text); }
+.na-part-more { flex: 1; font-family: var(--na-font-display); font-size: var(--na-text-xl); line-height: 32px; font-weight: 700; color: var(--part); }
 /* How much of the whole model lives here. */
 .na-part-share { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.05); }
 .na-part-share i { display: block; height: 100%; background: var(--part); transform-origin: 0 0; }
 
 .na-part-pic { flex: 1; min-height: 0; margin: 5px 0 6px; display: flex; }
-.na-part-pic i { display: block; background: var(--part); border-radius: 1px; }
+.na-part-pic i { display: block; background: var(--part); border-radius: var(--na-radius-sm); }
 .na-part-bars { align-items: center; gap: 3px; }
 .na-part-bars i { width: 7px; height: 100%; opacity: 0.8; }
 .na-part-bars--feedForward { gap: 4px; }
@@ -155,5 +154,5 @@
 .na-part-lanes { flex-direction: column; justify-content: center; gap: 2px; }
 .na-part-lanes i { flex: 0 1 5px; min-height: 1px; width: 100%; transform-origin: 0 50%; background: linear-gradient(90deg, var(--part), color-mix(in srgb, var(--part) 25%, transparent)); }
 .na-part-chips { align-items: center; gap: 3px; }
-.na-part-chips i { height: 13px; border-radius: 3px; opacity: 0.35; }
+.na-part-chips i { height: 13px; border-radius: var(--na-radius-sm); opacity: 0.35; }
 .na-part-chips i:nth-child(2n) { opacity: 0.8; }
