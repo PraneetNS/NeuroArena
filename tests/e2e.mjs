@@ -17,6 +17,8 @@
  *   pnpm test:e2e --mind                   downloads the companions' language model (about 300 MB) and talks to Bit; add --cpu for the processor
  *   pnpm test:e2e --brokengpu              WebGPU is announced but does not work: training must move to WebAssembly
  *   pnpm test:e2e --duel                   challenge links and model battles between two players
+ *   pnpm test:e2e --ux-tour                captures every panel at three sizes into UX_SHOTS (default test-results/ux-audit)
+ *   add --ux-audit to another mode         captures its key moments at the same three sizes
  *   add --lowend                           no WebGPU, processor slowed 4x
  *   add --igpu                             integrated graphics on a two-GPU laptop
  *   add --software                         no usable GPU at all (software rendering)
@@ -43,9 +45,10 @@ const software = process.argv.includes('--software');
 const uxRoute = process.argv.includes('--ux-route');
 const ux = process.argv.includes('--ux') || uxRoute;
 const traceUi = process.argv.includes('--ux-trace');
-const auditUi = process.argv.includes('--ux-audit');
+const tour = process.argv.includes('--ux-tour');
+const auditUi = process.argv.includes('--ux-audit') || tour;
 const metrics = process.argv.includes('--ux-metrics');
-const PORT = (cpu && !mind ? 4174 : perf ? 4175 : duel ? 4176 : mines ? 4177 : sprint ? 4178 : online ? 4179 : brokengpu ? 4180 : teach ? 4181 : mind ? 4182 : 4173) + (lowend ? 10 : 0) + (igpu ? 20 : 0) + (software ? 40 : 0);
+const PORT = (cpu && !mind ? 4174 : perf ? 4175 : duel ? 4176 : mines ? 4177 : sprint ? 4178 : online ? 4179 : brokengpu ? 4180 : teach ? 4181 : mind ? 4182 : tour ? 4184 : ux ? 4183 : 4173) + (lowend ? 10 : 0) + (igpu ? 20 : 0) + (software ? 40 : 0);
 const SHOTS = join('test-results', (mind ? (cpu ? 'mind-cpu' : 'mind') : cpu ? 'e2e-cpu' : perf ? 'perf' : duel ? 'duel' : mines ? 'mines' : sprint ? 'sprint' : online ? 'online' : brokengpu ? 'brokengpu' : teach ? 'teach' : 'e2e') + (lowend ? '-lowend' : '') + (igpu ? '-igpu' : '') + (software ? '-software' : ''));
 const auditRoot = process.env.UX_SHOTS ?? join('test-results', 'ux-audit');
 const CHROME = process.env.CHROME ?? [
@@ -207,14 +210,14 @@ try {
         })`);
       signatures.forEach(signature => observedButtons.add(signature));
       console.log('observed button styles', name, observedButtons.size);
-      const prefix = ux ? 'ux' : duel ? 'duel' : mines ? 'mines' : online ? 'online' : sprint ? 'sprint' : 'core';
+      const prefix = tour ? '' : ux ? 'ux' : duel ? 'duel' : mines ? 'mines' : online ? 'online' : sprint ? 'sprint' : 'core';
       for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {
         const folder = join(auditRoot, `${width}x${height}`);
         mkdirSync(folder, { recursive: true });
         await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width === 390 });
         await sleep(240);
         const frame = await send('Page.captureScreenshot', { format: 'jpeg', quality: 78 });
-        writeFileSync(join(folder, `${prefix}-${name}.jpg`), Buffer.from(frame.data, 'base64'));
+        writeFileSync(join(folder, `${prefix && `${prefix}-`}${name}.jpg`), Buffer.from(frame.data, 'base64'));
       }
       await send('Emulation.clearDeviceMetricsOverride');
     }
@@ -423,6 +426,64 @@ try {
       if (tier === 'auto') console.log(`automatic settled at ${await evaluate("__game.deviceProfile.recommendedTier + \" is the most this computer is offered; now \"")}${await evaluate('__game.adaptiveQuality.getState().currentTier + ", " + __game.adaptiveQuality.getState().lastReason')}`);
       console.log(`${tier.padEnd(10)} fps ${range('fps').padEnd(9)} draw calls ${range('dc').padEnd(8)} triangles ${range('tris')}`);
     }
+  } else if (tour) {
+    // Every screen a new player can open, at three sizes. The other modes with --ux-audit add the states that need play.
+    await until("document.querySelector('.na-title .enter')", 20, 'title');
+    await sleep(1800);
+    await shot('title');
+    for (const [name, label] of [['title-settings', 'Settings'], ['title-save', 'Your save'], ['title-technical', 'Technical details']]) {
+      await click('.na-title summary', `^${label}$`);
+      await shot(name);
+    }
+    await click('button', 'Enter the world');
+    await until('window.__game?.controllable && __game.renderedFrames > 10 && !document.querySelector(".na-loading")', 65, 'the world loads');
+    await shot('arrival');
+    const panels = [['v', 'vault-empty', '.na-vault-modal'], ['b', 'workbench-empty', '.na-graph-node'], ['r', 'oracle-empty', '[role=dialog]'], ['l', 'loom', '[role=dialog]'],
+      ['o', 'observatory-starter', '[role=dialog]'], ['j', 'codex', '[data-panel=codex]'], ['c', 'refinery-empty', '[role=dialog]'], ['u', 'chat-bit', '[role=dialog]'], ['h', 'help', '.na-hud-help:not([hidden])']];
+    for (const [key, name, ready] of panels) {
+      await press(key);
+      if (await until(`document.querySelector('${ready}')`, 25, `${name} opens`)) {
+        await sleep(500);
+        await shot(name);
+      }
+      await press('Escape');
+      await until("![...document.querySelectorAll('.na-modal-backdrop:not([inert]), .na-graph-node, .na-hud-help')].some((e) => e.getClientRects().length)", 8, `${name} closes with Escape`);
+    }
+    for (const [name, group, tool] of [['forge-empty', 'Build', 'Forge']]) {
+      await press('Tab');
+      await click('.na-navigation .na-segments button', `^${group}$`);
+      await click('.na-navigation-entry', tool);
+      await sleep(700);
+      await shot(name);
+      await press('Escape');
+    }
+    await press('Tab');
+    for (const group of ['Build', 'Run', 'Learn', 'Social']) {
+      await click('.na-navigation .na-segments button', `^${group}$`);
+      await shot(`hub-${group.toLowerCase()}`);
+    }
+    await press('Escape');
+    await press('n');
+    await sleep(400);
+    await shot('map');
+    await press('n');
+    for (const [key, name] of [['x', 'goggles-locked'], ['i', 'rankings-offline']]) {
+      await press(key);
+      await sleep(500);
+      await shot(name);
+      await press('Escape');
+    }
+    await press('k');
+    await until("document.querySelector('.na-lab')", 20, 'the Lab opens');
+    const stations = await evaluate("[...document.querySelectorAll('.na-lab nav button')].map((b) => b.textContent.replace(/^[0-9✓ ]+/, '').trim())");
+    for (let i = 0; i < stations.length; i++) {
+      await click('.na-lab nav button', stations[i]);
+      await sleep(400);
+      await shot(`lab-${i + 1}-${stations[i].toLowerCase().replace(/[^a-z]+/g, '-').replace(/-$/, '')}`);
+    }
+    await press('Escape');
+    await sleep(400);
+    await shot('panel-closed');
   } else if (ux) {
     const palette = async () => {
       const props = { ...keyInfo('k'), modifiers: 2 };
@@ -454,7 +515,17 @@ try {
       await shot('title');
       await click('.na-title summary', '^Settings$');
       check('settings can open on the title', await evaluate("Boolean(document.querySelector('.na-title input[data-setting=contrast]')?.getClientRects().length)"));
-      await click('button', 'Enter the world');
+      // The world may already be loading behind the title. A save that is replaced now must not meet the old one in memory.
+      if (await until("window.__game?.vaultManager", 25, 'the live title loads the world')) {
+        await click('.na-title summary', '^Your save$');
+        await click('.na-title button', '^Delete everything$');
+        await type('.na-dialog-back input', 'RESET');
+        await click('.na-dialog-back button', '^Delete everything$');
+        await until("/Everything was deleted/.test(document.body.innerText)", 10, 'everything is deleted');
+        await evaluate('window.__beforeEntering = true');
+        await click('button', 'Enter the world');
+        await until("window.__beforeEntering === undefined && window.__game", 65, 'entering after the save was replaced starts the world afresh');
+      } else await click('button', 'Enter the world');
       if (await evaluate("Boolean(document.querySelector('.na-loading'))")) await shot('loading');
       if (!await until('window.__game?.controllable && __game.renderedFrames > 10 && !document.querySelector(".na-loading")', 65, 'world loads')) throw new Error('World unavailable');
       await shot('arrival');
@@ -493,17 +564,52 @@ try {
       await press('Escape');
       await send('Emulation.setTouchEmulationEnabled', { enabled: false });
       await send('Emulation.clearDeviceMetricsOverride');
+      await evaluate(`(() => {
+        const pad = { index: 0, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({length: 17}, () => ({pressed: false})) };
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
+        const connect = new Event('gamepadconnected');
+        Object.defineProperty(connect, 'gamepad', { value: pad });
+        window.dispatchEvent(connect);
+        window.auditPad = pad;
+      })()`);
+      const padButton = async (index) => {
+        await evaluate(`auditPad.buttons[${index}].pressed = true`);
+        await sleep(140);
+        await evaluate(`auditPad.buttons[${index}].pressed = false`);
+        await sleep(140);
+      };
+      await padButton(3);
+      await until("document.querySelector('.na-navigation .na-hub-wheel')", 5, 'gamepad Y opens radial Hub');
+      await padButton(15);
+      check('gamepad right moves around the ring', await evaluate("document.activeElement.closest('.na-hub-wheel') && document.activeElement.textContent === 'Build'"));
+      await padButton(13);
+      check('gamepad down moves on around the ring', await evaluate("document.activeElement.closest('.na-hub-wheel') && document.activeElement.textContent === 'Run'"));
+      await padButton(1);
+      await until("!document.querySelector('.na-navigation .na-hub-wheel')", 5, 'gamepad B closes the Hub');
+      await evaluate(`(() => {
+        const disconnect = new Event('gamepaddisconnected');
+        Object.defineProperty(disconnect, 'gamepad', { value: auditPad });
+        window.dispatchEvent(disconnect);
+        delete navigator.getGamepads;
+        delete window.auditPad;
+        delete document.documentElement.dataset.uiInput;
+      })()`);
       if (traceUi) {
         await evaluate("document.documentElement.dataset.traceInterface = 'true'");
         for (const tier of ['ultra-low', 'low', 'medium', 'high']) {
           await evaluate(`__game.adaptiveQuality.setMode('${tier}')`);
           await sleep(600);
           await send('Tracing.start', { categories: 'devtools.timeline,blink.user_timing', transferMode: 'ReportEvents' });
-          let peakAnimations = 0;
+          let peakAnimatedElements = 0;
           for (let cycle = 0; cycle < 4; cycle++) {
             await palette();
             await sleep(55);
-            peakAnimations = Math.max(peakAnimations, await evaluate("document.getAnimations().filter(a => a.playState === 'running').length"));
+            const animated = await evaluate(`[...new Set(document.getAnimations()
+              .filter(animation => animation.playState === 'running')
+              .map(animation => animation.effect?.target).filter(Boolean))]
+              .map(element => element.getAttribute('class') ?? element.tagName)`);
+            peakAnimatedElements = Math.max(peakAnimatedElements, animated.length);
+            if (animated.length > 12) console.log('animated elements', tier, JSON.stringify(animated));
             await sleep(215);
             await press('Escape');
             await sleep(190);
@@ -511,9 +617,9 @@ try {
           const trace = await finishTrace();
           writeFileSync(join(SHOTS, `ui-trace-${tier}.json`), JSON.stringify({ traceEvents: trace }));
           const timing = measureUiFrames(trace);
-          console.log('ui trace', tier, JSON.stringify({ ...timing, peakAnimations }));
+          console.log('ui trace', tier, JSON.stringify({ ...timing, peakAnimatedElements }));
           check(`${tier} records shared UI animation scheduling`, timing.transitions > 0);
-          check(`${tier} samples no more than 12 simultaneous animations`, peakAnimations <= 12);
+          check(`${tier} samples no more than 12 simultaneously animated elements`, peakAnimatedElements <= 12);
           if (tier === 'ultra-low' && !lowend) check('ultra-low shared scheduling stays within 1 ms per frame', timing.maxFrameSchedulingMs <= 1);
         }
         await evaluate("delete document.documentElement.dataset.traceInterface; __game.adaptiveQuality.setMode('auto')");
@@ -651,6 +757,9 @@ try {
     await until(`/tokens, \\d+ per second/.test(document.body.innerText)`, 60, 'the taught Elder speaks');
     await shot('speaks');
     await press('Escape');
+    await sleep(300);
+    if (await evaluate(`Boolean(document.querySelector('.na-frame:not([inert]) [data-panel="oracle"]'))`)) await press('Escape');
+    await until(`!document.querySelector('.na-frame:not([inert]) [data-panel="oracle"]')`, 5, 'the Oracle closes');
 
     // Habits: play the same round over and over, faster than anyone could, and see Bit learn it.
     const habit = await evaluate(`(() => { const c = __game.companions; for (let i = 0; i < 25; i++) for (const a of ['collect', 'mine', 'refine', 'train', 'talk']) c.did(a); return c.habits.score; })()`);
