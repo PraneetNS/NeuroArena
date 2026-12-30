@@ -48,7 +48,7 @@ Low-poly stylized nature models (Pines, Broadleaf Oaks, Boulders, Cliff Rocks) a
 
 ## Font Assets
 
-- `Chakra Petch`, `IBM Plex Sans`, and `IBM Plex Mono` are self-hosted via local WOFF2 packages under the SIL Open Font License (OFL 1.1).
+- `Chakra Petch` and `IBM Plex Sans` are self-hosted via local WOFF2 packages under the SIL Open Font License (OFL 1.1).
 
 ## Language Models and Runtime
 
