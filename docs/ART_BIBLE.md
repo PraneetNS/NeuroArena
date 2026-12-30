@@ -88,3 +88,15 @@ Rules that keep the picture honest:
 | `high` | `<= 6,000` | `<= 20` | `1–2` (+ outline) | `<= 12` | — | `<= 1.0 ms/frame` @ 1× |
 
 *(Hard scene cap at `6×` CPU throttle: `<= 2.0 ms/frame` for all characters combined.)*
+
+### Character Viewer (dev)
+
+[`apps/bench/characters.html`](../apps/bench/characters.html) draws one character in all four tiers side by side, so you can compare a change with the limits above.
+
+1. Run `pnpm dev:bench` from the repository root.
+2. Open <http://localhost:3001/characters.html>.
+3. Pick a **Preset** (a Gradient evolution, an NPC or a wildlife species) and an animation **State**, and change the **Seed** to see other variations.
+4. Read the header of each tier. It shows `triangles/limit`, `bones/limit` and the draw calls (DC), for example `HIGH | …/6000 tris | …/20 bones | 2 DC`. Only `high` has an outline, which is the second draw call. The viewer does not mark a character that is over a limit, so check the numbers yourself.
+5. Press **Export Contact Sheet PNG** to save the four tiers as one image.
+
+Add `?lineup=1` to the address to see the full cast in one picture at the `high` tier: the Gradient evolutions and moods, the NPCs, the wildlife and the player palettes. This page has no controls and no export button.
