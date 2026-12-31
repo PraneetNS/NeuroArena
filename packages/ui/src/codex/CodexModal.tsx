@@ -1,11 +1,13 @@
 /** The Codex: one short page per idea, each with something to try. */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { getGapSymbol } from '../components/badgeSymbols.js';
 import {
   CODEX_ENTRIES,
   CodexConceptId,
   CodexEntryDef,
   LeakQuestState,
+  codexCategoryParts,
+  filterCodexEntries,
   formatLeakQuestSummary
 } from '@na/game-core';
 import { BASELINES, PERPLEXITY_CANONICAL, GENERATED_RESULTS, getBpeTokenizer } from '@na/ml-core';
@@ -28,8 +30,8 @@ export const CodexModal: React.FC<CodexModalProps> = ({ isOpen, ...book }) => (
   <ModalFrame isOpen={isOpen} onClose={book.onClose} panel="codex" label="The Codex"><Book {...book} /></ModalFrame>
 );
 
-/** "OPTIMIZATION // METRICS" becomes ["Optimization", "Metrics"]. */
-const partsOf = (category: string): string[] => category.split('//').map((t) => t.trim()).map((t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase());
+const ALL_ENTRIES = Object.values(CODEX_ENTRIES);
+const CHAPTERS = [...new Set(ALL_ENTRIES.map((entry) => codexCategoryParts(entry.category)[0]))];
 let lastEntry: CodexConceptId = 'token';
 
 const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
@@ -41,6 +43,9 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
   leakQuestState
 }) => {
   const [selectedId, setSelectedId] = useState<CodexConceptId>(initialEntryId);
+  const [query, setQuery] = useState('');
+  const [chapterFilter, setChapterFilter] = useState<string>();
+  const searchBox = useRef<HTMLInputElement>(null);
 
   // Widget States
   const [sampleText, setSampleText] = useState('This world is made of words.');
@@ -96,9 +101,11 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
     return null;
   })();
 
+  const found = filterCodexEntries(ALL_ENTRIES, { query, chapter: chapterFilter });
+  const isFiltered = query.trim() !== '' || chapterFilter !== undefined;
   const chapters = new Map<string, CodexEntryDef[]>();
-  for (const entry of Object.values(CODEX_ENTRIES)) {
-    const [chapter] = partsOf(entry.category);
+  for (const entry of found) {
+    const [chapter] = codexCategoryParts(entry.category);
     chapters.set(chapter, [...(chapters.get(chapter) ?? []), entry]);
   }
   const currentEntry: CodexEntryDef = CODEX_ENTRIES[selectedId] || CODEX_ENTRIES.token;
@@ -213,19 +220,45 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
       <nav aria-label="Entries">
         <h2>The Codex</h2>
         <p>Look anything up. Every page has something to try.</p>
+        <input
+          ref={searchBox} className="na-lab-input" type="search" placeholder="Search the Codex" aria-label="Search the Codex"
+          value={query} onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            // The first Escape empties the box, the next one closes the Codex.
+            if (e.key !== 'Escape' || !query) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setQuery('');
+          }}
+        />
+        <span className="na-sr-only" role="status">{isFiltered ? `${found.length} ${found.length === 1 ? 'entry' : 'entries'} found` : ''}</span>
         <div>
-          <SlideMarker at={selectedId} />
-          {[...chapters].map(([chapter, entries]) => (
-            <React.Fragment key={chapter}>
-              <h3>{chapter}</h3>
-              {entries.map((entry) => <button key={entry.id} aria-current={entry.id === selectedId} onClick={() => { lastEntry = entry.id; setSelectedId(entry.id); }}>{entry.title}</button>)}
-            </React.Fragment>
-          ))}
+          <div className="na-codex-chapters" role="group" aria-label="Chapters">
+            <button type="button" aria-pressed={!chapterFilter} onClick={() => setChapterFilter(undefined)}>All</button>
+            {CHAPTERS.map((chapter) => (
+              <button key={chapter} type="button" aria-pressed={chapter === chapterFilter} onClick={() => setChapterFilter(chapter === chapterFilter ? undefined : chapter)}>{chapter}</button>
+            ))}
+          </div>
+          <div className="na-codex-entries">
+            <SlideMarker at={`${selectedId} ${found.map((entry) => entry.id).join(' ')}`} />
+            {[...chapters].map(([chapter, entries]) => (
+              <React.Fragment key={chapter}>
+                <h3>{chapter}</h3>
+                {entries.map((entry) => <button key={entry.id} aria-current={entry.id === selectedId} onClick={() => { lastEntry = entry.id; setSelectedId(entry.id); }}>{entry.title}</button>)}
+              </React.Fragment>
+            ))}
+            {found.length === 0 && (
+              <>
+                <p>Nothing found. Try another word or chapter.</p>
+                <button type="button" onClick={() => { setQuery(''); setChapterFilter(undefined); searchBox.current?.focus(); }}>Show all entries</button>
+              </>
+            )}
+          </div>
         </div>
       </nav>
       <main className="na-lab-body" key={currentEntry.id}>
         <header>
-          <div><h3>{currentEntry.title}</h3><small>{partsOf(currentEntry.category)[1]}</small></div>
+          <div><h3>{currentEntry.title}</h3><small>{codexCategoryParts(currentEntry.category)[1]}</small></div>
           <CloseButton onClick={onClose} />
         </header>
         {currentEntry.paragraphs.map((text, i) => <p key={i}>{text}</p>)}
