@@ -78,7 +78,7 @@ export const Badge: React.FC<BadgeProps> = ({
         style={{
           width: '6px',
           height: '6px',
-          borderRadius: '50%',
+          borderRadius: 'var(--na-radius-circle)',
           backgroundColor: 'currentColor',
           display: 'inline-block',
           flexShrink: 0

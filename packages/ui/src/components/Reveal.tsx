@@ -1,15 +1,31 @@
-/** Springs something in from one side when `show` turns on, and out again when it turns off. Needs a MotionRoot above it. */
-import React from 'react';
-import { AnimatePresence } from 'motion/react';
-import * as m from 'motion/react-m';
-import { spring } from '../motion/index.js';
+/** Reveals contextual UI with the shared motion budget. */
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { animateUI } from '../design/motion.js';
+import { easings } from '../design/tokens.js';
 
-const FROM = { top: { y: -24 }, bottom: { y: 20 }, left: { x: -28 }, right: { x: 28 } } as const;
+const FROM = { top: '0 -8px', bottom: '0 8px', left: '-8px 0', right: '8px 0' } as const;
 
-export const Reveal: React.FC<{ show: boolean; from: keyof typeof FROM; className: string; role?: string; children: React.ReactNode }> = ({ show, from, children, ...rest }) => (
-  <AnimatePresence>
-    {show && (
-      <m.div {...rest} initial={{ opacity: 0, ...FROM[from] }} animate={{ opacity: 1, x: 0, y: 0 }} exit={{ opacity: 0, ...FROM[from], transition: { duration: 0.12 } }} transition={spring.panel}>{children}</m.div>
-    )}
-  </AnimatePresence>
-);
+export const Reveal: React.FC<{ show: boolean; from: keyof typeof FROM; className: string; role?: string; children: React.ReactNode }> = ({ show, from, children, ...rest }) => {
+  const element = useRef<HTMLDivElement>(null);
+  const [keepOnExit, setKeepOnExit] = useState(show);
+
+  useLayoutEffect(() => {
+    const node = element.current;
+    if (!node) return;
+    if (show) {
+      setKeepOnExit(true);
+      // Keep the controls in place. The tint is the only thing that needs to move on entry.
+      animateUI(node, { opacity: .65 }, { opacity: 1 }, { easing: easings.decelerate });
+      return;
+    }
+    const exit = animateUI(node, { opacity: 1 }, { opacity: 0, translate: FROM[from] }, { leaving: true });
+    if (!exit) { setKeepOnExit(false); return; }
+    let current = true;
+    const finish = () => { if (current) setKeepOnExit(false); };
+    void exit.finished.then(finish, finish);
+    return () => { current = false; exit.cancel(); };
+  }, [show, from]);
+
+  if (!show && !keepOnExit) return null;
+  return <div {...rest} ref={element} inert={!show} aria-hidden={!show || undefined}>{children}</div>;
+};

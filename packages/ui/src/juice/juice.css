@@ -9,7 +9,7 @@
 
 .na-juice-popup { position: absolute; width: 0; display: flex; justify-content: center; will-change: transform, opacity; }
 .na-juice-popup b {
-  flex: none; white-space: nowrap; font: 700 1.5rem/1 var(--na-font-display); font-variant-numeric: tabular-nums; color: var(--tone);
+  flex: none; white-space: nowrap; font: 700 var(--na-text-xl)/1 var(--na-font-display); font-variant-numeric: tabular-nums; color: var(--tone);
   /* dark outline first: it must read over snow, sky and panels alike */
   paint-order: stroke fill; -webkit-text-stroke: 5px rgba(7, 10, 15, 0.85); text-shadow: 0 0 14px var(--tone);
 }

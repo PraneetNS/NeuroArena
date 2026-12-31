@@ -1,24 +1,24 @@
 /* The loss landscape */
-.na-landscape { position: relative; overflow: hidden; min-height: 220px; height: 380px; border: 1px solid var(--na-glass-edge); border-radius: var(--na-radius-lg); font-family: var(--na-font-ui); color: #E6EDF3; background: radial-gradient(90% 80% at 50% 42%, #111C2A 0%, #0A1019 58%, #070A0F 100%); }
+.na-landscape { position: relative; overflow: hidden; min-height: 220px; height: 380px; border: 1px solid var(--na-glass-edge); border-radius: var(--na-radius-lg); font-family: var(--na-font-ui); color: var(--na-text); background: radial-gradient(90% 80% at 50% 42%, #111C2A 0%, #0A1019 58%, #070A0F 100%); }
 .na-landscape canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; border-radius: inherit; }
 .na-landscape canvas:active { cursor: grabbing; }
 .na-landscape canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--na-accent) !important; }
 .na-landscape-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.na-landscape-flat { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: #93A1B0; pointer-events: none; }
+.na-landscape-flat { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--na-muted); pointer-events: none; }
 
 .na-landscape-stats { position: absolute; top: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
-.na-landscape-stats span { padding: 5px 11px 6px; font-size: var(--na-text-xs); color: #93A1B0; background: rgba(13, 17, 23, 0.66); border: 1px solid rgba(148, 190, 255, 0.14); border-radius: var(--na-radius-md); backdrop-filter: var(--na-glass-blur); }
-.na-landscape-stats b { margin-left: 5px; font: 600 var(--na-text-base) var(--na-font-display); font-variant-numeric: tabular-nums; color: #E6EDF3; }
-.na-landscape-stats [data-tone='token'] b { color: #22D3EE; } .na-landscape-stats [data-tone='weight'] b { color: #A78BFA; } .na-landscape-stats [data-tone='low'] { color: #34D399; }
+.na-landscape-stats span { padding: 5px 11px 6px; font-size: var(--na-text-xs); color: var(--na-muted); background: rgba(13, 17, 23, 0.66); border: 1px solid rgba(148, 190, 255, 0.14); border-radius: var(--na-radius-md); backdrop-filter: var(--na-glass-blur); }
+.na-landscape-stats b { margin-left: 5px; font: 600 var(--na-text-base) var(--na-font-display); font-variant-numeric: tabular-nums; color: var(--na-text); }
+.na-landscape-stats [data-tone='token'] b { color: var(--na-accent); } .na-landscape-stats [data-tone='weight'] b { color: var(--na-accent-cool); } .na-landscape-stats [data-tone='low'] { color: var(--na-success); }
 
-.na-landscape-sign { position: absolute; top: 0; left: 0; padding: 2px 8px; white-space: nowrap; pointer-events: none; font: 600 11px/1.5 var(--na-font-display); letter-spacing: 0.02em; color: #C0CAD5; background: rgba(7, 10, 15, 0.72); border: 1px solid rgba(148, 190, 255, 0.2); border-radius: var(--na-radius-base); will-change: transform; }
-.na-landscape-sign[data-tone='goal'] { color: #34D399; border-color: rgba(52, 211, 153, 0.5); }
-.na-landscape-sign[data-tone='orb'] { font-size: var(--na-text-sm); font-variant-numeric: tabular-nums; color: #FFFFFF; border-color: rgba(34, 211, 238, 0.55); }
+.na-landscape-sign { position: absolute; top: 0; left: 0; padding: 2px 8px; white-space: nowrap; pointer-events: none; font: 600 var(--na-text-xs)/1.5 var(--na-font-display); letter-spacing: 0.02em; color: var(--na-text-secondary); background: rgba(7, 10, 15, 0.72); border: 1px solid rgba(148, 190, 255, 0.2); border-radius: var(--na-radius-base); will-change: transform; }
+.na-landscape-sign[data-tone='goal'] { color: var(--na-success); border-color: rgba(52, 211, 153, 0.5); }
+.na-landscape-sign[data-tone='orb'] { font-size: var(--na-text-sm); font-variant-numeric: tabular-nums; color: var(--na-text); border-color: rgba(34, 211, 238, 0.55); }
 .na-landscape-sign:empty { display: none; }
 
-.na-landscape-legend { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 7px; font-size: 11px; font-variant-numeric: tabular-nums; color: #93A1B0; pointer-events: none; }
-.na-landscape-legend i { width: 84px; height: 5px; border-radius: 3px; }
-.na-landscape-honest { position: absolute; left: 12px; bottom: 10px; margin: 0; max-width: calc(100% - 230px); font-size: var(--na-text-xs); line-height: 1.4; color: #C0CAD5; pointer-events: none; }
+.na-landscape-legend { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 7px; font-size: var(--na-text-xs); font-variant-numeric: tabular-nums; color: var(--na-muted); pointer-events: none; }
+.na-landscape-legend i { width: 84px; height: 5px; border-radius: var(--na-radius-sm); }
+.na-landscape-honest { position: absolute; left: 12px; bottom: 10px; margin: 0; max-width: calc(100% - 230px); font-size: var(--na-text-xs); line-height: 1.4; color: var(--na-text-secondary); pointer-events: none; }
 
 /* The hands-on station */
 .na-landlab { display: flex; flex-direction: column; gap: 12px; font-family: var(--na-font-ui); color: var(--na-text); }
@@ -29,14 +29,14 @@
 .na-landlab-wave { position: absolute; top: 12px; right: 12px; width: 190px; margin: 0; padding: 6px 10px 8px; box-sizing: border-box; pointer-events: none; background: rgba(13, 17, 23, 0.66); border: 1px solid rgba(148, 190, 255, 0.14); border-radius: var(--na-radius-md); backdrop-filter: var(--na-glass-blur); }
 .na-landlab-wave svg { display: block; width: 100%; overflow: visible; }
 .na-landlab-wave line { stroke: rgba(148, 190, 255, 0.18); } .na-landlab-wave path { fill: none; stroke: #A78BFA; stroke-width: 2.4; stroke-linejoin: round; } .na-landlab-wave circle { fill: #22D3EE; stroke: #070A0F; stroke-width: 1.5; }
-.na-landlab-wave figcaption { margin-top: 3px; font-size: 11px; line-height: 1.35; color: #93A1B0; }
+.na-landlab-wave figcaption { margin-top: 3px; font-size: var(--na-text-xs); line-height: 1.35; color: var(--na-muted); }
 .na-landlab-news { min-height: 2.9em; box-sizing: border-box; padding: 9px 13px; font-size: var(--na-text-sm); line-height: 1.45; background: var(--na-glass); border: 1px solid var(--na-glass-edge); border-left: 3px solid var(--na-accent); border-radius: var(--na-radius-md); }
 .na-landlab-news[data-tone='low'] { border-left-color: var(--na-loss-low); } .na-landlab-news[data-tone='high'] { border-left-color: var(--na-loss-high); }
 .na-landlab-controls { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px 26px; align-items: center; }
 .na-landlab-controls label { display: grid; gap: 7px; min-width: 0; font-size: var(--na-text-sm); color: var(--na-text-secondary); }
 .na-landlab-controls label span { display: flex; justify-content: space-between; } .na-landlab-controls label b { font-family: var(--na-font-display); font-variant-numeric: tabular-nums; color: var(--na-accent); }
 .na-landlab-controls .na-slider-input { width: 100% !important; margin: 0; }
-.na-landlab-controls small { display: flex; justify-content: space-between; font-size: 11px; color: var(--na-muted); } .na-landlab-controls small i { font-style: normal; }
+.na-landlab-controls small { display: flex; justify-content: space-between; font-size: var(--na-text-xs); color: var(--na-muted); } .na-landlab-controls small i { font-style: normal; }
 .na-landlab-buttons { display: flex; gap: 6px; } .na-landlab-buttons .na-button--primary { min-width: 92px; }
 .na-landlab-note { font-size: var(--na-text-xs); line-height: 1.5; color: var(--na-muted); }
 /* Sized by the panel it sits in, not by the window. */

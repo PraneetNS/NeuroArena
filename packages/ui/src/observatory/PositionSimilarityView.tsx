@@ -154,7 +154,7 @@ export const PositionSimilarityView: React.FC<PositionSimilarityViewProps> = ({
               border: '1px solid var(--na-line)'
             }}
           />
-          <span style={{ fontSize: '10px', color: 'var(--na-text-secondary)', fontFamily: 'var(--na-font-mono)' }}>
+          <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)', fontFamily: 'var(--na-font-mono)' }}>
             -0.2 → 1.0
           </span>
         </div>
@@ -177,7 +177,7 @@ export const PositionSimilarityView: React.FC<PositionSimilarityViewProps> = ({
             border: '1px solid var(--na-line-strong)',
             borderRadius: 'var(--na-radius-sm)',
             overflow: 'hidden',
-            boxShadow: '0 8px 32px var(--na-overlay)'
+            boxShadow: 'var(--na-elevation-3)'
           }}
         >
           <canvas
@@ -208,7 +208,7 @@ export const PositionSimilarityView: React.FC<PositionSimilarityViewProps> = ({
               fontSize: 'var(--na-text-xs)',
               fontFamily: 'var(--na-font-mono)',
               color: 'var(--na-text)',
-              boxShadow: '0 8px 24px var(--na-overlay)',
+              boxShadow: 'var(--na-elevation-3)',
               pointerEvents: 'none',
               zIndex: 'var(--na-z-popover)'
             }}
@@ -217,7 +217,7 @@ export const PositionSimilarityView: React.FC<PositionSimilarityViewProps> = ({
               Position <span style={{ color: 'var(--na-accent-cool)', fontWeight: 600 }}>{hoveredCell.posA}</span> vs{' '}
               <span style={{ color: 'var(--na-accent)', fontWeight: 600 }}>{hoveredCell.posB}</span>
             </div>
-            <div style={{ color: 'var(--na-muted)', fontSize: '10px', marginTop: '2px' }}>
+            <div style={{ color: 'var(--na-muted)', fontSize: 'var(--na-text-xs)', marginTop: '2px' }}>
               Separation Δt: {hoveredCell.distance} tokens · Cosine: {hoveredCell.similarity.toFixed(4)}
             </div>
           </div>

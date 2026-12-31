@@ -142,9 +142,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
     // Draw Baseline Target Lines (Unigram, Bigram [Tier 2], Trigram [Tier 3])
     const baselines = [
-      { name: 'TRIGRAM (Tier 3 Gate)', val: BASELINES.trigram, color: '#38BDF8' },
-      { name: 'BIGRAM (Tier 2 Gate)', val: BASELINES.bigram, color: '#F59E0B' },
-      { name: 'UNIGRAM', val: BASELINES.unigram, color: '#94A3B8' }
+      { name: 'TRIGRAM (Tier 3 Gate)', val: BASELINES.trigram, color: 'var(--na-accent)' },
+      { name: 'BIGRAM (Tier 2 Gate)', val: BASELINES.bigram, color: 'var(--na-warning)' },
+      { name: 'UNIGRAM', val: BASELINES.unigram, color: 'var(--na-muted)' }
     ];
 
     for (const b of baselines) {
@@ -296,12 +296,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             const last20 = history.filter((h) => h.trainLoss > 0).slice(-20);
             const meanLast20 = last20.reduce((acc, h) => acc + h.trainLoss, 0) / Math.max(1, last20.length);
             return (
-              <div style={{ display: 'flex', gap: '10px', fontSize: '11px', fontFamily: 'var(--na-font-mono)', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '10px', fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', alignItems: 'center' }}>
                 <span>Step: <strong>{history[history.length - 1].step}</strong></span>
-                <span>Train (last 20): <strong style={{ color: '#22D3EE' }}>{meanLast20.toFixed(3)}</strong></span>
-                <span>Val: <strong style={{ color: '#A78BFA' }}>{history[history.length - 1].valLoss > 0 ? history[history.length - 1].valLoss.toFixed(3) : '–'}</strong></span>
+                <span>Train (last 20): <strong style={{ color: 'var(--na-accent)' }}>{meanLast20.toFixed(3)}</strong></span>
+                <span>Val: <strong style={{ color: 'var(--na-accent-cool)' }}>{history[history.length - 1].valLoss > 0 ? history[history.length - 1].valLoss.toFixed(3) : '–'}</strong></span>
                 <span>Grad: <strong style={{ color: '#ec4899' }}>{(history[history.length - 1].gradNorm ?? 0).toFixed(2)}</strong></span>
-                <span>LR: <strong style={{ color: '#38bdf8' }}>{history[history.length - 1].learningRate.toExponential(2)}</strong></span>
+                <span>LR: <strong style={{ color: 'var(--na-accent)' }}>{history[history.length - 1].learningRate.toExponential(2)}</strong></span>
               </div>
             );
           })()}
@@ -314,9 +314,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 onChange={setIsLogScale}
               />
 
-              <div style={{ display: 'flex', gap: '8px', fontSize: '11px', fontFamily: 'var(--na-font-mono)' }}>
-                <span style={{ color: '#22D3EE' }}>● Train Loss</span>
-                <span style={{ color: '#A78BFA' }}>● Val Loss</span>
+              <div style={{ display: 'flex', gap: '8px', fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)' }}>
+                <span style={{ color: 'var(--na-accent)' }}>● Train Loss</span>
+                <span style={{ color: 'var(--na-accent-cool)' }}>● Val Loss</span>
               </div>
             </>
           )}
@@ -325,7 +325,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             variant="ghost"
             size="sm"
             onClick={() => setIsCollapsed(!isCollapsed)}
-            style={{ padding: '2px 8px', fontSize: '11px' }}
+            style={{ padding: '2px 8px', fontSize: 'var(--na-text-xs)' }}
           >
             {isCollapsed ? '▲ Expand' : '▼ Collapse'}
           </Button>
@@ -354,7 +354,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       style={{
                         backgroundColor: 'var(--na-surface)',
                         border: `1px solid ${f.severity === 'critical' ? '#ef4444' : f.severity === 'warn' ? '#f59e0b' : 'var(--na-line)'}`,
-                        borderRadius: '6px',
+                        borderRadius: 'var(--na-radius-md)',
                         padding: '12px 14px',
                         display: 'flex',
                         flexDirection: 'column',
@@ -366,7 +366,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                           <Badge variant={badgeVariant as any}>{f.severity.toUpperCase()}</Badge>
                           <span style={{ fontWeight: 600, fontSize: 'var(--na-text-sm)', color: 'var(--na-text)' }}>{f.title}</span>
                           {f.conceptId && (
-                            <span style={{ fontSize: '10px', color: 'var(--na-muted)', fontFamily: 'var(--na-font-mono)' }}>[{f.conceptId}]</span>
+                            <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', fontFamily: 'var(--na-font-mono)' }}>[{f.conceptId}]</span>
                           )}
                         </div>
                         {primaryFix && onApplyFix && (
@@ -374,7 +374,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                             variant="primary"
                             size="sm"
                             onClick={() => onApplyFix(primaryFix, f)}
-                            style={{ padding: '4px 10px', fontSize: '11px', backgroundColor: 'var(--na-accent)', color: '#000' }}
+                            style={{ padding: '4px 10px', fontSize: 'var(--na-text-xs)', backgroundColor: 'var(--na-accent)', color: '#000' }}
                           >
                             Apply Fix: {primaryFix.label || primaryFix.parameterChange?.parameter || 'Fix'}
                           </Button>
@@ -393,16 +393,16 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                               style={{
                                 backgroundColor: 'var(--na-ink)',
                                 padding: '4px 8px',
-                                borderRadius: '4px',
+                                borderRadius: 'var(--na-radius-base)',
                                 border: '1px solid var(--na-line)',
-                                fontSize: '11px',
+                                fontSize: 'var(--na-text-xs)',
                                 fontFamily: 'var(--na-font-mono)',
                                 display: 'flex',
                                 gap: '6px'
                               }}
                             >
                               <span style={{ color: 'var(--na-muted)' }}>{ev.metric}:</span>
-                              <span style={{ color: '#22D3EE', fontWeight: 600 }}>{typeof ev.value === 'number' ? ev.value.toFixed(4) : ev.value}</span>
+                              <span style={{ color: 'var(--na-accent)', fontWeight: 600 }}>{typeof ev.value === 'number' ? ev.value.toFixed(4) : ev.value}</span>
                               <span style={{ color: 'var(--na-muted)' }}>(threshold: {typeof ev.threshold === 'number' ? ev.threshold.toFixed(4) : ev.threshold})</span>
                             </div>
                           ))}
@@ -468,7 +468,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       style={{
                         backgroundColor: 'var(--na-ink)',
                         padding: '8px 12px',
-                        borderRadius: '4px',
+                        borderRadius: 'var(--na-radius-base)',
                         border: '1px solid var(--na-line)',
                         fontFamily: 'var(--na-font-mono)',
                         fontSize: 'var(--na-text-xs)'
@@ -484,7 +484,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       style={{
                         backgroundColor: 'var(--na-surface)',
                         padding: '10px 12px',
-                        borderRadius: '4px',
+                        borderRadius: 'var(--na-radius-base)',
                         border: '1px solid var(--na-line-strong)',
                         fontFamily: 'var(--na-font-mono)',
                         fontSize: 'var(--na-text-sm)',

@@ -22,7 +22,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyW',
     keyLabel: 'W',
     gamepadGlyph: 'L-Stick Up',
-    description: 'Move avatar forward',
+    description: 'Walk forward',
     category: 'movement'
   },
   move_backward: {
@@ -30,7 +30,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyS',
     keyLabel: 'S',
     gamepadGlyph: 'L-Stick Down',
-    description: 'Move avatar backward',
+    description: 'Walk back',
     category: 'movement'
   },
   move_left: {
@@ -38,7 +38,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyA',
     keyLabel: 'A',
     gamepadGlyph: 'L-Stick Left',
-    description: 'Strafe avatar left',
+    description: 'Walk left',
     category: 'movement'
   },
   move_right: {
@@ -46,7 +46,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyD',
     keyLabel: 'D',
     gamepadGlyph: 'L-Stick Right',
-    description: 'Strafe avatar right',
+    description: 'Walk right',
     category: 'movement'
   },
   sprint: {
@@ -54,7 +54,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'ShiftLeft',
     keyLabel: 'Shift',
     gamepadGlyph: '(L3)',
-    description: 'Sprint boost',
+    description: 'Run',
     category: 'movement'
   },
   jump: {
@@ -62,7 +62,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'Space',
     keyLabel: 'Space',
     gamepadGlyph: '(A)',
-    description: 'Jump vertical leap',
+    description: 'Jump',
     category: 'movement'
   },
 
@@ -71,7 +71,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyE',
     keyLabel: 'E',
     gamepadGlyph: '(X)',
-    description: 'Harvest shard page from ground',
+    description: 'Hold to pick up a page',
     category: 'interaction'
   },
   sweep_net: {
@@ -79,7 +79,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyF',
     keyLabel: 'F',
     gamepadGlyph: '(RB)',
-    description: 'Activate sweep net on regional cache',
+    description: 'Sweep up nearby pages',
     category: 'interaction'
   },
   lens: {
@@ -87,7 +87,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyQ',
     keyLabel: 'Q',
     gamepadGlyph: '(LB)',
-    description: 'Toggle Inspector Lens optical scanner',
+    description: 'Look through the Lens',
     category: 'tool'
   },
   vault: {
@@ -95,7 +95,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyV',
     keyLabel: 'V',
     gamepadGlyph: '(Y)',
-    description: 'Open Shard Vault ledger and filter chips',
+    description: 'Vault: your pages',
     category: 'interface'
   },
   workbench: {
@@ -103,7 +103,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyB',
     keyLabel: 'B',
     gamepadGlyph: '(Back)',
-    description: 'Toggle Neural Workbench compute graph',
+    description: 'Workbench: train a model',
     category: 'interface'
   },
   codex: {
@@ -111,7 +111,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyJ',
     keyLabel: 'J',
     gamepadGlyph: '(Select)',
-    description: 'Open Codex study journal',
+    description: 'Codex: look something up',
     category: 'interface'
   },
   observatory: {
@@ -119,7 +119,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyO',
     keyLabel: 'O',
     gamepadGlyph: '(RT)',
-    description: 'Open Neural Observatory instruments',
+    description: 'Observatory: look inside a model',
     category: 'interface'
   },
   loom: {
@@ -127,7 +127,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyL',
     keyLabel: 'L',
     gamepadGlyph: '(D-Pad Down)',
-    description: 'Open The Loom N-Gram instrument',
+    description: 'Loom: predict by counting',
     category: 'interface'
   },
   oracle: {
@@ -135,7 +135,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyR',
     keyLabel: 'R',
     gamepadGlyph: '(LT)',
-    description: 'Commune with the Oracle Stone',
+    description: 'Oracle: talk to a model',
     category: 'interface'
   },
   lab: {
@@ -143,7 +143,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyK',
     keyLabel: 'K',
     gamepadGlyph: '(D-Pad Up)',
-    description: 'Open the Lab: how a language model is built',
+    description: 'Lab: learn how models work',
     category: 'interface'
   },
   refinery: {
@@ -151,7 +151,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyC',
     keyLabel: 'C',
     gamepadGlyph: '(L-Stick Click)',
-    description: 'Open the Refinery: filters for your raw text',
+    description: 'Refinery: clean raw text',
     category: 'interface'
   },
   chat: {
@@ -167,7 +167,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyI',
     keyLabel: 'I',
     gamepadGlyph: '(View)',
-    description: 'Open the online rankings, where the game has them',
+    description: 'Rankings',
     category: 'interface'
   },
   xray: {
@@ -175,7 +175,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyX',
     keyLabel: 'X',
     gamepadGlyph: '(D-Pad Left)',
-    description: 'Put on the X-Ray Goggles at the Sentence Door',
+    description: 'X-Ray Goggles, at the Sentence Door',
     category: 'interface'
   },
   art_style: {
@@ -183,7 +183,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyT',
     keyLabel: 'T',
     gamepadGlyph: '(D-Pad Right)',
-    description: 'Draw the world in the next art style',
+    description: 'Next art style',
     category: 'interface'
   },
 
@@ -192,7 +192,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'Escape',
     keyLabel: 'Esc',
     gamepadGlyph: '(B)',
-    description: 'Exit Camp retreat or close active modal',
+    description: 'Go back or close',
     category: 'system'
   },
   debug_panel: {
@@ -200,7 +200,7 @@ export const KEYMAP: Record<string, KeyBinding> = {
     code: 'KeyG',
     keyLabel: 'G',
     gamepadGlyph: '(R3)',
-    description: 'Toggle environment & diagnostics debug panel',
+    description: 'Diagnostics',
     category: 'system'
   }
 };

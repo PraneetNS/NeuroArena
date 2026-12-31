@@ -476,4 +476,24 @@ export const UnknownQualityIcon: React.FC<IconProps> = ({ size = 14, ...props })
   </svg>
 );
 
+/** Line icons on a 24 px grid with the shared 1.5 px stroke. */
+const line = (...paths: string[]): React.FC<IconProps> => ({ size = 20, ...props }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    {paths.map((d) => <path key={d} d={d} />)}
+  </svg>
+);
 
+export const MapIcon = line('M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z', 'M9 4v13.5', 'M15 6.5V20');
+export const ForgeIcon = line('M4 9h12a5 5 0 0 0 5-3H8a4 4 0 0 1-4 3z', 'M9 9v4h6V9', 'M7 19h10', 'M9 13l-1 6', 'M15 13l1 6');
+export const FlaskIcon = line('M9 3h6', 'M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3', 'M7.5 14.5h9');
+export const OracleIcon = line('M12 3l6 7-6 11L6 10z', 'M6 10h12', 'M20 4v3', 'M21.5 5.5h-3');
+export const LoomIcon = line('M4 4v16', 'M20 4v16', 'M4 8c5.500 0 5.500 8 16 8', 'M4 16c5.500 0 5.500-8 16-8', 'M4 12h16');
+export const ReactorIcon = line('M12 10.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3', 'M12 7c5 0 9 2.200 9 5s-4 5-9 5-9-2.200-9-5 4-5 9-5', 'M8 5c3-1.500 6 1 8 5s1.500 8-1 9-5.500-1.500-7.500-5.500S5.500 6.200 8 5');
+export const GogglesIcon = line('M3 9h18v5a3 3 0 0 1-3 3h-2.500a3 3 0 0 1-2.500-1.500L12 14l-1 1.500A3 3 0 0 1 8.500 17H6a3 3 0 0 1-3-3z', 'M5 9l1-3', 'M19 9l-1-3');
+export const DuelIcon = line('M5 4l11 11', 'M19 4L8 15', 'M14 17l4-4', 'M10 17l-4-4', 'M17 16l3 3', 'M7 16l-3 3');
+export const TrophyIcon = line('M8 4h8v5a4 4 0 0 1-8 0z', 'M8 5H4.500c0 3 1.500 5 4 5', 'M16 5h3.500c0 3-1.500 5-4 5', 'M12 13v4', 'M8.500 20h7', 'M10 17h4');
+export const ShareIcon = line('M12 15V3.500', 'M8 7l4-3.500L16 7', 'M6 11H5v9h14v-9h-1');
+export const PeopleIcon = line('M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M3.500 19c0-3 2.500-5 5.500-5s5.500 2 5.500 5', 'M16 5.500a3 3 0 0 1 0 5.500', 'M17.500 14.500c2 .600 3 2.300 3 4.500');
+export const KeyboardIcon = line('M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z', 'M7 10h.010', 'M11 10h.010', 'M15 10h.010', 'M17 14h.010', 'M7 14h7');
+export const NetIcon = line('M4 6c0 9 3.500 14 8 14s8-5 8-14', 'M4 6h16', 'M8.500 6c0 6 1.500 10 3.500 14', 'M15.500 6c0 6-1.500 10-3.500 14', 'M5.500 12h13');
+export const ChatIcon = line('M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4.500 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M8 9h8', 'M8 12h5');

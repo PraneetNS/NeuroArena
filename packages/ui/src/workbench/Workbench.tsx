@@ -1343,7 +1343,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
         {/* Central Controls */}
         <div className="na-workbench-toolbar">
           {!isRunning ? (
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div className="na-workbench-run-actions">
               <Button
                 variant="primary"
                 size="sm"
@@ -1500,31 +1500,21 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
         </div>
 
         {onClose && (
-          <Button variant="ghost" size="sm" onClick={onClose}>Close [B]</Button>
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close Workbench">Close [B]</Button>
         )}
       </header>
 
       {/* Validation Errors Teaching Banner */}
       {validationErrors.length > 0 && (
-        <div
-          style={{
-            backgroundColor: '#2A1818',
-            borderBottom: '1px solid #7F1D1D',
-            padding: '8px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px'
-          }}
-        >
+        <div className="na-workbench-warning" role="alert">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '16px' }}>⚠️</span>
+            <span style={{ fontSize: 'var(--na-text-base)' }}>⚠️</span>
             <div>
-              <span style={{ fontWeight: 600, fontSize: '12px', color: '#FCA5A5' }}>
+              <span style={{ fontWeight: 600, fontSize: 'var(--na-text-xs)', color: 'var(--na-danger)' }}>
                 {validationErrors[0].title}: {validationErrors[0].message}
               </span>
               {validationErrors[0].suggestedFix && (
-                <span style={{ fontSize: '11px', color: '#E5E7EB', marginLeft: '8px' }}>
+                <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text)', marginLeft: '8px' }}>
                   (Hint: {validationErrors[0].suggestedFix})
                 </span>
               )}
@@ -1535,7 +1525,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
               variant="ghost"
               size="sm"
               onClick={() => setValidationErrors([])}
-              style={{ padding: '2px 6px', fontSize: '11px', color: '#9CA3AF' }}
+              style={{ padding: '2px 6px', fontSize: 'var(--na-text-xs)', color: '#9CA3AF' }}
             >
               ✕ Dismiss
             </Button>
@@ -1691,20 +1681,20 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
               width: '100%',
               backgroundColor: '#1E1412',
               border: '1px solid #FB6A6A',
-              borderRadius: '12px',
+              borderRadius: 'var(--na-radius-lg)',
               padding: '24px',
-              boxShadow: '0 12px 32px rgba(0, 0, 0, 0.6)',
+              boxShadow: 'var(--na-elevation-3)',
               color: '#F0EDE6',
               fontFamily: 'var(--na-font-ui)'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-              <span style={{ fontSize: '28px' }}>🚫</span>
+              <span style={{ fontSize: 'var(--na-text-2xl)' }}>🚫</span>
               <div>
-                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#FB6A6A' }}>
+                <h3 style={{ margin: 0, fontSize: 'var(--na-text-md)', fontWeight: 700, color: 'var(--na-danger)' }}>
                   {assetError.title}
                 </h3>
-                <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#93A1B0' }}>
+                <p style={{ margin: '4px 0 0 0', fontSize: 'var(--na-text-sm)', color: 'var(--na-muted)' }}>
                   Integrity check failed: Neural training blocked to prevent corruption.
                 </p>
               </div>
@@ -1713,11 +1703,11 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
               style={{
                 backgroundColor: 'rgba(0, 0, 0, 0.3)',
                 border: '1px solid rgba(251, 106, 106, 0.3)',
-                borderRadius: '6px',
+                borderRadius: 'var(--na-radius-md)',
                 padding: '12px',
-                fontSize: '12px',
+                fontSize: 'var(--na-text-xs)',
                 fontFamily: 'var(--na-font-mono)',
-                color: '#E6EDF3',
+                color: 'var(--na-text)',
                 marginBottom: '20px',
                 wordBreak: 'break-word',
                 lineHeight: 1.5
@@ -1730,9 +1720,9 @@ export const Workbench: React.FC<WorkbenchProps> = ({ vaultManager, runtime, onC
                 onClick={() => setAssetError(null)}
                 style={{
                   padding: '8px 16px',
-                  borderRadius: '6px',
-                  backgroundColor: '#FB6A6A',
-                  color: '#FFFFFF',
+                  borderRadius: 'var(--na-radius-md)',
+                  backgroundColor: 'var(--na-danger)',
+                  color: 'var(--na-text)',
                   border: 'none',
                   fontWeight: 600,
                   cursor: 'pointer'

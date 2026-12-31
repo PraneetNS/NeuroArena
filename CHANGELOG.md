@@ -7,6 +7,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### One interface (December 2026)
+
+**Added**
+- **The Hub** (`Tab`, or its button): all fifteen tools in five groups, each with its purpose, key and why it is locked. Hold `Tab` or press **Y** on a controller for a radial menu. **Command Palette** (`Ctrl+K`) finds tools, settings and Codex pages. Every old shortcut still works.
+- A design system: tokens, shared components, one icon set and one motion language, with a test that keeps new styles on the tokens.
+- A live world behind the title, a staged loading screen with tips, and a much smaller HUD.
+- In the Camp: a loss chart with average, validation and best checkpoint, Pause and Stop, and a moment for each milestone.
+- Settings for text size, high contrast, colour-blind marks, reduced motion, sound captions and interface volume. Controllers move focus by direction.
+
+**Changed**
+- Fonts went from 37 files (429 KB) to 3 (56 KB).
+- The controls list says what keys do in plain words.
+
+**Fixed**
+- Training speed could read millions of tokens per second at the start of a run.
+- Quiet text now has enough contrast.
+
 ### Companions, adapters and a shared world (December 2026)
 
 **Added**

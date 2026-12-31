@@ -56,7 +56,7 @@ export const LogitLensPanel: React.FC<LogitLensPanelProps> = ({ inspection }) =>
               border: '1px solid var(--na-line)'
             }}
           />
-          <span style={{ fontSize: '10px', color: 'var(--na-text-secondary)', fontFamily: 'var(--na-font-mono)' }}>
+          <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)', fontFamily: 'var(--na-font-mono)' }}>
             0% → 100%
           </span>
         </div>
@@ -102,7 +102,7 @@ export const LogitLensPanel: React.FC<LogitLensPanelProps> = ({ inspection }) =>
                   }}
                 >
                   <div style={{ fontWeight: 600 }}>{tok}</div>
-                  <div style={{ fontSize: '10px', color: 'var(--na-muted)' }}>t={pos}</div>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>t={pos}</div>
                 </th>
               ))}
             </tr>
@@ -183,7 +183,7 @@ export const LogitLensPanel: React.FC<LogitLensPanelProps> = ({ inspection }) =>
                         </div>
                         <div
                           style={{
-                            fontSize: '9px',
+                            fontSize: 'var(--na-text-xs)',
                             opacity: 0.85,
                             marginTop: '1px'
                           }}
@@ -211,7 +211,7 @@ export const LogitLensPanel: React.FC<LogitLensPanelProps> = ({ inspection }) =>
               border: '1px solid var(--na-accent-cool)',
               borderRadius: 'var(--na-radius-sm)',
               padding: '8px 12px',
-              boxShadow: '0 8px 24px var(--na-overlay)',
+              boxShadow: 'var(--na-elevation-3)',
               zIndex: 'var(--na-z-popover)',
               pointerEvents: 'none',
               minWidth: '180px'
@@ -219,7 +219,7 @@ export const LogitLensPanel: React.FC<LogitLensPanelProps> = ({ inspection }) =>
           >
             <div
               style={{
-                fontSize: '11px',
+                fontSize: 'var(--na-text-xs)',
                 color: 'var(--na-muted)',
                 marginBottom: '4px',
                 borderBottom: '1px solid var(--na-line)',

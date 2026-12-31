@@ -1,11 +1,10 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import * as m from 'motion/react-m';
-import { KEYMAP } from '@na/game-core';
 import { AdaptationPanel } from './AdaptationPanel.js';
 import { AttentionBeams, BeamToken, HeadPicker } from '../beams/AttentionBeams.js';
 import { AttentionSource, useAttention, useAttentionSource } from '../beams/useAttention.js';
 import { HeadChoice, averageRows, headHue, rowsFor, strongestLinks, windowStart } from '../beams/beamCore.js';
-import { MotionRoot, modalVariants, useCalm } from '../motion/index.js';
+import { useCalm } from '../motion/index.js';
+import { CloseButton, ModalFrame } from '../components/ModalFrame.js';
 
 export interface CandidateTokenMeta {
   id: number;
@@ -246,22 +245,6 @@ export const OracleModal: React.FC<OracleModalProps> = ({
     { label: 'Dialogue: Life', text: "PLAYER:\nWhat think you of this mortal life?\nHAMLET:\n" }
   ];
 
-  // Keybindings listener: Escape to close
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === KEYMAP.camp_exit?.code || e.key === 'Escape') {
-        if (isGenerating && abortControllerRef.current) {
-          abortControllerRef.current.abort();
-        } else {
-          onClose();
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isGenerating, onClose]);
-
   if (!isOpen) return null;
 
   const handleStartGeneration = async (customPrompt?: string, branchToUpdate?: string) => {
@@ -386,9 +369,8 @@ export const OracleModal: React.FC<OracleModalProps> = ({
   const inspected = activeTokens[step] ?? null;
 
   return (
-    <MotionRoot>
-      <div className="na-oracle-veil">
-        <m.div className="na-oracle" role="dialog" aria-modal="true" aria-label="The Oracle Stone" variants={modalVariants} initial="hidden" animate="shown">
+    <ModalFrame panel="oracle" label="The Oracle Stone" onClose={onClose}
+      onEscape={() => isGenerating && abortControllerRef.current ? abortControllerRef.current.abort() : onClose()}>
           <header className="na-oracle-head">
             <div>
               <h2><span aria-hidden="true">✦</span> The Oracle Stone</h2>
@@ -398,7 +380,7 @@ export const OracleModal: React.FC<OracleModalProps> = ({
               <button type="button" aria-pressed={activeTab === 'communion'} onClick={() => setActiveTab('communion')}>Speak</button>
               <button type="button" aria-pressed={activeTab === 'finetune'} onClick={() => setActiveTab('finetune')}>Teaching the Elder new books</button>
             </nav>
-            <button type="button" className="na-oracle-close" onClick={onClose} title="Close [Esc]" aria-label="Close">✕</button>
+            <CloseButton onClick={onClose} />
           </header>
 
           {activeTab === 'communion' && models.length > 0 && (
@@ -563,8 +545,6 @@ export const OracleModal: React.FC<OracleModalProps> = ({
               <AdaptationPanel onOpenCodex={onOpenCodex} />
             </>
           )}
-        </m.div>
-      </div>
-    </MotionRoot>
+    </ModalFrame>
   );
 };

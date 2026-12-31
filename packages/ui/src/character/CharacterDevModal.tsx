@@ -111,7 +111,7 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
         justifyContent: 'center',
         padding: 'var(--na-space-5)',
         color: 'var(--na-text)',
-        fontFamily: 'var(--na-font-sans)'
+        fontFamily: 'var(--na-font-ui)'
       }}
     >
       <div
@@ -122,7 +122,7 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
           backgroundColor: 'var(--na-ink)',
           border: '1px solid var(--na-line)',
           borderRadius: 'var(--na-radius-lg)',
-          boxShadow: '0 25px 50px -12px var(--na-overlay)',
+          boxShadow: 'var(--na-elevation-3)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden'
@@ -140,7 +140,7 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--na-space-3)' }}>
-            <span style={{ fontSize: '24px' }}>🧙</span>
+            <span style={{ fontSize: 'var(--na-text-xl)' }}>🧙</span>
             <div>
               <h2
                 style={{
@@ -185,41 +185,41 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
               display: 'grid',
               gridTemplateColumns: 'repeat(4, 1fr)',
               gap: '12px',
-              backgroundColor: '#1e293b',
+              backgroundColor: 'var(--na-line)',
               padding: '16px',
-              borderRadius: '10px',
+              borderRadius: 'var(--na-radius-lg)',
               border: '1px solid #334155'
             }}
           >
             <div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
                 Geometry Budget
               </div>
-              <div style={{ fontSize: '16px', fontWeight: 600, color: '#38bdf8' }}>
+              <div style={{ fontSize: 'var(--na-text-base)', fontWeight: 600, color: 'var(--na-accent)' }}>
                 2,908 / 10,000 tris
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
                 Skeleton Joints
               </div>
-              <div style={{ fontSize: '16px', fontWeight: 600, color: '#38bdf8' }}>
+              <div style={{ fontSize: 'var(--na-text-base)', fontWeight: 600, color: 'var(--na-accent)' }}>
                 29 / 60 bones
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
                 Payload Size
               </div>
-              <div style={{ fontSize: '16px', fontWeight: 600, color: '#f59e0b' }}>
+              <div style={{ fontSize: 'var(--na-text-base)', fontWeight: 600, color: 'var(--na-warning)' }}>
                 453 KB glTF Binary
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
                 Active State
               </div>
-              <div style={{ fontSize: '16px', fontWeight: 600, color: '#10b981' }}>
+              <div style={{ fontSize: 'var(--na-text-base)', fontWeight: 600, color: 'var(--na-success)' }}>
                 {activeAnim.toUpperCase()}
               </div>
             </div>
@@ -229,9 +229,9 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
           <div>
             <h3
               style={{
-                fontSize: '15px',
+                fontSize: 'var(--na-text-base)',
                 fontWeight: 600,
-                color: '#cbd5e1',
+                color: 'var(--na-text-secondary)',
                 marginBottom: '12px',
                 display: 'flex',
                 alignItems: 'center',
@@ -258,7 +258,7 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
                       flexDirection: 'column',
                       alignItems: 'flex-start',
                       padding: '12px 14px',
-                      borderRadius: '8px',
+                      borderRadius: 'var(--na-radius-lg)',
                       border: isActive ? '1px solid #38bdf8' : '1px solid #334155',
                       backgroundColor: isActive ? 'rgba(56, 189, 248, 0.15)' : '#1e293b',
                       color: isActive ? '#38bdf8' : '#e2e8f0',
@@ -267,17 +267,17 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
                       textAlign: 'left'
                     }}
                   >
-                    <span style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase' }}>
+                    <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', textTransform: 'uppercase' }}>
                       {anim.group}
                     </span>
-                    <span style={{ fontSize: '14px', fontWeight: 600, marginTop: '2px' }}>
+                    <span style={{ fontSize: 'var(--na-text-base)', fontWeight: 600, marginTop: '2px' }}>
                       {anim.label}
                     </span>
                     {isActive && (
                       <span
                         style={{
-                          fontSize: '10px',
-                          color: '#38bdf8',
+                          fontSize: 'var(--na-text-xs)',
+                          color: 'var(--na-accent)',
                           marginTop: '4px',
                           display: 'flex',
                           alignItems: 'center',
@@ -301,7 +301,7 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
               gap: '16px',
               backgroundColor: '#161f30',
               padding: '18px',
-              borderRadius: '12px',
+              borderRadius: 'var(--na-radius-lg)',
               border: '1px solid #1e293b'
             }}
           >
@@ -312,12 +312,12 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
-                    fontSize: '13px',
+                    fontSize: 'var(--na-text-sm)',
                     marginBottom: '6px'
                   }}
                 >
-                  <span style={{ color: '#cbd5e1' }}>Animation Time Scale</span>
-                  <span style={{ color: '#38bdf8', fontWeight: 600 }}>{playbackSpeed.toFixed(2)}x</span>
+                  <span style={{ color: 'var(--na-text-secondary)' }}>Animation Time Scale</span>
+                  <span style={{ color: 'var(--na-accent)', fontWeight: 600 }}>{playbackSpeed.toFixed(2)}x</span>
                 </div>
                 <input
                   type="range"
@@ -332,10 +332,10 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#e2e8f0' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', fontWeight: 600, color: 'var(--na-text)' }}>
                     CPU Terrain Foot IK
                   </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
                     Speed-matched ankle height & slope conform
                   </div>
                 </div>
@@ -356,12 +356,12 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
-                    fontSize: '13px',
+                    fontSize: 'var(--na-text-sm)',
                     marginBottom: '6px'
                   }}
                 >
-                  <span style={{ color: '#cbd5e1' }}>Verlet Scarf Wind Drag</span>
-                  <span style={{ color: '#f59e0b', fontWeight: 600 }}>{scarfWind.toFixed(1)}x</span>
+                  <span style={{ color: 'var(--na-text-secondary)' }}>Verlet Scarf Wind Drag</span>
+                  <span style={{ color: 'var(--na-warning)', fontWeight: 600 }}>{scarfWind.toFixed(1)}x</span>
                 </div>
                 <input
                   type="range"
@@ -379,12 +379,12 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
-                    fontSize: '13px',
+                    fontSize: 'var(--na-text-sm)',
                     marginBottom: '6px'
                   }}
                 >
-                  <span style={{ color: '#cbd5e1' }}>Hand Lantern Amber Light</span>
-                  <span style={{ color: '#f59e0b', fontWeight: 600 }}>{lanternIntensity.toFixed(1)} lm</span>
+                  <span style={{ color: 'var(--na-text-secondary)' }}>Hand Lantern Amber Light</span>
+                  <span style={{ color: 'var(--na-warning)', fontWeight: 600 }}>{lanternIntensity.toFixed(1)} lm</span>
                 </div>
                 <input
                   type="range"
@@ -411,8 +411,8 @@ export const CharacterDevModal: React.FC<CharacterDevModalProps> = ({
             backgroundColor: '#090d16'
           }}
         >
-          <div style={{ fontSize: '12px', color: '#64748b' }}>
-            Route: <code style={{ color: '#94a3b8' }}>/#/character-dev</code> • Fully Integrated with Third-Person Camera
+          <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
+            Route: <code style={{ color: 'var(--na-muted)' }}>/#/character-dev</code> • Fully Integrated with Third-Person Camera
           </div>
           <Button variant="primary" onClick={onClose}>
             Done

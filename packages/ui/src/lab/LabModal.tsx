@@ -14,8 +14,11 @@ import { SlideMarker } from '../components/Segments.js';
 import { tokenStyle } from '../components/tokenStyle.js';
 import { Battle, BattleProps } from './Battle.js';
 import { GuessGame, Takeaway, percent } from './GuessGame.js';
+import { EmptyState, Skeleton } from '../design/feedback.js';
+import { Button } from '../components/Button.js';
 
 export type LabTab = StationId | 'landscape' | 'models' | 'battle';
+let lastStation: LabTab | undefined;
 
 export interface LabModalProps {
   isOpen: boolean;
@@ -54,7 +57,7 @@ const show = (token: string): string => token.replace(/\n/g, '↵').replace(/ /g
 const Bar: React.FC<{ label: React.ReactNode; value: number; text: string; tone?: string; symbol?: string }> = ({ label, value, text, tone, symbol }) => (
   <div className="na-lab-bar">
     <span>{label}</span>
-    <i><b style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, background: tone }} /></i>
+    <i><b style={{ clipPath: `inset(0 ${(1 - Math.max(0, Math.min(1, value))) * 100}% 0 0)`, background: tone }} /></i>
     <em>{symbol && <span aria-hidden="true">{symbol} </span>}{text}</em>
   </div>
 );
@@ -395,11 +398,12 @@ export const LabModal: React.FC<LabModalProps> = (props) => {
   const [tab, setTab] = useState<LabTab>('pages');
   const [loaded, setLoaded] = useState<Awaited<ReturnType<LabModalProps['loadModel']>> | null>(null);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const newest = models[0]?.id;
   const loadedFor = useRef<string | undefined | null>(null);
 
   useEffect(() => {
-    if (isOpen) setTab(initialTab ?? STATIONS.find((s) => !loadLabProgress().includes(s)) ?? 'models');
+    if (isOpen) setTab(initialTab ?? lastStation ?? STATIONS.find((s) => !loadLabProgress().includes(s)) ?? 'models');
   }, [isOpen, initialTab]);
   // A model that finishes training while the Lab is open joins at the next station, not in the middle of a game.
   useEffect(() => {
@@ -410,9 +414,11 @@ export const LabModal: React.FC<LabModalProps> = (props) => {
       if (!current) return;
       loadedFor.current = newest;
       setLoaded(m);
-    }, () => current && setError('The model could not be loaded. Check your connection and open the Lab again.'));
+    }, () => current && setError('The model could not be loaded. Check your connection or try again.'));
     return () => { current = false; };
-  }, [isOpen, tab]);
+  }, [isOpen, tab, retry]);
+
+  const pick = (id: LabTab) => { lastStation = id; setTab(id); };
 
   const finish = (id: StationId) => (): void => {
     const saved = loadLabProgress();
@@ -438,19 +444,19 @@ export const LabModal: React.FC<LabModalProps> = (props) => {
         <p>How a language model is built, one step at a time.</p>
         <ol>
           {order.slice(0, -1).map((id) => (
-            <li key={id}><button aria-current={tab === id} data-done={(done as LabTab[]).includes(id)} onClick={() => setTab(id)}>{titleOf(id)}</button></li>
+            <li key={id}><button aria-current={tab === id} data-done={(done as LabTab[]).includes(id)} onClick={() => pick(id)}>{titleOf(id)}</button></li>
           ))}
         </ol>
-        <button aria-current={tab === 'models'} onClick={() => setTab('models')}>Your models and goals</button>
-        <button aria-current={tab === 'battle'} onClick={() => setTab('battle')}>Battle a friend's model</button>
+        <button aria-current={tab === 'models'} onClick={() => pick('models')}>Your models and goals</button>
+        <button aria-current={tab === 'battle'} onClick={() => pick('battle')}>Battle a friend's model</button>
       </nav>
       <main className="na-lab-body" key={tab}>
         <header>
           <h3>{title}</h3>
           <CloseButton onClick={onClose} />
         </header>
-        {Station && error && !ready && <p role="alert">{error}</p>}
-        {Station && !ready && !error && <p role="status">Setting up the station…</p>}
+        {Station && error && !ready && <EmptyState title="Station unavailable" detail={error} action={<Button onClick={() => setRetry(attempt => attempt + 1)}>Try again</Button>} />}
+        {Station && !ready && !error && <Skeleton label="Setting up the station…" />}
         {Station && ready && (
           <Station
             key={`${tab}-${loaded.name}`}
@@ -470,7 +476,7 @@ export const LabModal: React.FC<LabModalProps> = (props) => {
         {tab === 'battle' && <Battle {...battle} />}
         {tab === 'models' && <Models models={models} done={done} onGo={onGo} />}
         {following && (
-          <footer><button className="na-button na-button--primary na-button--md" onClick={() => setTab(following)}>Next: {titleOf(following).toLowerCase()}</button></footer>
+          <footer><Button variant="primary" onClick={() => pick(following)}>Next: {titleOf(following).toLowerCase()}</Button></footer>
         )}
       </main>
     </ModalFrame>

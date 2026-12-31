@@ -19,6 +19,7 @@
   flex-direction: column;
   user-select: none;
 }
+#app-workbench-modal-container .na-workbench { background-color: var(--na-overlay); background-blend-mode: screen; }
 
 /* --- Header --- */
 .na-workbench-header {
@@ -44,6 +45,8 @@
 .na-workbench-header .na-button { white-space: nowrap; }
 .na-workbench-header .na-button--primary { box-shadow: var(--na-glow-token); }
 .na-workbench-toolbar { display: flex; align-items: center; gap: var(--na-space-2); }
+.na-workbench-run-actions { display: flex; gap: var(--na-space-2); }
+.na-workbench-warning { display: flex; align-items: center; justify-content: space-between; gap: var(--na-space-3); padding: var(--na-space-2) var(--na-space-5); background: var(--na-danger-muted); border-bottom: 1px solid var(--na-danger); }
 .na-workbench-more { position: relative; }
 .na-workbench-more summary { cursor: pointer; padding: 4px 10px; font-size: var(--na-text-sm); color: var(--na-text-secondary); list-style: none; border-radius: var(--na-radius-base); }
 .na-workbench-more summary:hover { color: var(--na-text); }
@@ -82,14 +85,13 @@
 .na-graph-node {
   --kind: var(--na-token);
   position: absolute;
-  background: #0b0f16;
+  background: var(--na-ink);
   border: 1px solid color-mix(in srgb, var(--kind) 34%, var(--na-line));
   border-radius: var(--na-radius-lg);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--na-elevation-2);
   color: var(--na-text);
   display: flex;
   flex-direction: column;
-  transition: box-shadow var(--na-duration-base) var(--na-ease-standard), border-color var(--na-duration-base) var(--na-ease-standard);
   cursor: pointer;
 }
 .na-graph-node[data-kind='model'], .na-graph-node[data-kind='trainer'] { --kind: var(--na-weight); }
@@ -108,7 +110,7 @@
   height: 38px;
   padding: 0 6px 0 10px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--kind) 15%, transparent), transparent 85%);
-  border-radius: 7px 7px 0 0;
+  border-radius: var(--na-radius-md) var(--na-radius-md) 0 0;
   border-bottom: 1px solid var(--na-line);
   display: flex;
   align-items: center;
@@ -119,7 +121,7 @@
 .na-graph-node-title {
   min-width: 0;
   font-family: var(--na-font-display);
-  font-size: 13px;
+  font-size: var(--na-text-sm);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -128,14 +130,14 @@
 .na-graph-node-title svg { color: var(--kind); flex: none; }
 .na-graph-node-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .na-node-state { flex: none; display: flex; align-items: center; }
-.na-node-stale { margin-top: 5px; font-size: 11px; color: var(--na-warning); }
-.na-node-state::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--na-warning); }
+.na-node-stale { margin-top: 5px; font-size: var(--na-text-xs); color: var(--na-warning); }
+.na-node-state::before { content: ''; width: 7px; height: 7px; border-radius: var(--na-radius-circle); background: var(--na-warning); }
 [data-state='ready'] .na-node-state::before { background: var(--na-success); }
 [data-state='running'] .na-node-state::before { background: var(--na-accent); box-shadow: var(--na-glow-token); }
 [data-state='error'] .na-node-state::before { background: var(--na-danger); }
 .na-node-help {
-  width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
-  background: transparent; color: var(--na-muted); font: 600 12px var(--na-font-ui); cursor: pointer;
+  width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--na-radius-circle);
+  background: transparent; color: var(--na-muted); font: 600 var(--na-text-xs) var(--na-font-ui); cursor: pointer;
 }
 .na-node-help:hover { background: rgba(255, 255, 255, 0.08); color: var(--na-text); }
 
@@ -148,7 +150,7 @@
   height: 22px;
   padding: 0 12px;
   font-family: var(--na-font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--na-text-xs);
   color: var(--na-muted);
 }
 .na-port-column--out .na-port-row { justify-content: flex-end; }
@@ -157,7 +159,7 @@
   left: -7px;
   width: 13px;
   height: 13px;
-  border-radius: 50%;
+  border-radius: var(--na-radius-circle);
   border: 3px solid #0b0f16;
   box-shadow: 0 0 0 1px currentColor;
   cursor: crosshair;
@@ -166,7 +168,7 @@
 .na-port-column--out .na-port-dot { left: auto; right: -7px; }
 .na-port-dot:hover { transform: scale(1.35); }
 /* Data and tokens are both cyan; data ports are hollow, so what fits together is still plain to see. */
-.na-port-type-Dataset { background: #0b0f16; color: var(--na-token); }
+.na-port-type-Dataset { background: var(--na-ink); color: var(--na-token); }
 .na-port-type-TokenStream { background: var(--na-token); color: var(--na-token); }
 .na-port-type-Model { background: var(--na-weight); color: var(--na-weight); }
 .na-port-type-Metrics { background: var(--na-loss-low); color: var(--na-loss-low); }
@@ -177,10 +179,10 @@
   background-color: var(--na-danger-muted);
   border-top: 1px solid var(--na-danger);
   padding: var(--na-space-2) var(--na-space-3);
-  font-size: 0.6875rem;
+  font-size: var(--na-text-xs);
   color: var(--na-danger);
   line-height: 1.3;
-  border-radius: 0 0 7px 7px;
+  border-radius: 0 0 var(--na-radius-md) var(--na-radius-md);
 }
 
 .na-workbench-minimap { display: none; } /* the canvas always fits the whole pipeline */
@@ -198,7 +200,8 @@
   overflow: hidden;
 }
 .na-workbench-inspector.is-collapsed { display: none; }
-.na-workbench-inspector .na-panel__header { flex: none; height: 44px; padding: 0 var(--na-space-3) 0 var(--na-space-4); border-color: var(--na-glass-edge); }
+.na-workbench-inspector .na-panel__title { font-size: var(--na-text-base); line-height: 1.25; }
+.na-workbench-inspector .na-panel__header { flex: none; min-height: 44px; padding: var(--na-space-1) var(--na-space-3) var(--na-space-1) var(--na-space-4); border-color: var(--na-glass-edge); }
 .na-inspector-content {
   flex: 1;
   overflow-y: auto;
@@ -207,7 +210,7 @@
   padding: var(--na-space-3) var(--na-space-4) var(--na-space-4);
 }
 .na-field-label { margin-bottom: 4px; font-size: var(--na-text-xs); line-height: 16px; color: var(--na-text-secondary); }
-.na-field-label span { margin-left: 4px; font-family: var(--na-font-mono); font-size: 10.5px; color: var(--na-muted); }
+.na-field-label span { margin-left: 4px; font-family: var(--na-font-mono); font-size: var(--na-text-xs); color: var(--na-muted); }
 .na-inspector-warning {
   margin: 0; padding: 8px 10px; font-size: var(--na-text-xs); line-height: 1.45;
   color: var(--na-text); background: var(--na-danger-muted); border: 1px solid var(--na-danger); border-radius: var(--na-radius-md);
@@ -259,6 +262,24 @@
 }
 .na-workbench-toast[data-type='success'] { border-color: var(--na-success); }
 .na-workbench-toast[data-type='error'] { border-color: var(--na-danger); }
+
+@media (max-width: 760px) {
+  .na-workbench-header {
+    height: auto;
+    min-height: calc(var(--na-touch-target) * 2);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--na-space-1);
+    padding: var(--na-safe-top) var(--na-safe-right) var(--na-space-2) var(--na-safe-left);
+  }
+  .na-workbench-toolbar { grid-column: 1 / -1; grid-row: 2; min-width: 0; overflow-x: auto; }
+  .na-workbench-toolbar > * { flex: none; }
+  .na-workbench-header .na-button, .na-workbench-more summary { min-height: var(--na-touch-target); }
+  .na-workbench-more summary { display: grid; align-items: center; white-space: nowrap; }
+  .na-workbench-more > div { position: fixed; top: calc(var(--na-safe-top) + 94px); right: var(--na-safe-right); max-height: 60vh; overflow: auto; }
+  .na-workbench-inspector { position: absolute; z-index: 20; inset: auto 0 0; width: 100%; max-height: 48%; border-top: var(--na-border-strong); }
+  .na-workbench-warning { flex-wrap: wrap; }
+}
 
 /* --- Command Palette Modal --- */
 .na-command-palette-backdrop {
@@ -389,7 +410,7 @@
 
 .na-codex-formula-label {
   font-family: var(--na-font-mono);
-  font-size: 10px;
+  font-size: var(--na-text-xs);
   text-transform: uppercase;
   color: var(--na-accent);
   letter-spacing: 0.06em;
@@ -473,7 +494,7 @@
 
 .na-codex-status-note {
   font-family: var(--na-font-mono);
-  font-size: 11px;
+  font-size: var(--na-text-xs);
   color: var(--na-muted);
 }
 

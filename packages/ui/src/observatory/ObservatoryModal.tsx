@@ -12,6 +12,9 @@ import { AttentionInstrument } from './AttentionInstrument.js';
 import { LogitLensPanel } from './LogitLensPanel.js';
 import { EmbeddingExplorer } from './EmbeddingExplorer.js';
 import { PositionSimilarityView } from './PositionSimilarityView.js';
+import { CloseButton, ModalFrame } from '../components/ModalFrame.js';
+import { EmptyState, Skeleton } from '../design/feedback.js';
+import { Button } from '../components/Button.js';
 
 export type ObservatoryTab = 'attention' | 'logit_lens' | 'embeddings' | 'positions' | 'scope_limits';
 
@@ -64,6 +67,7 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
   } | null>(null);
   const [isLoadingElder, setIsLoadingElder] = useState(false);
   const [elderError, setElderError] = useState<string | null>(null);
+  const [elderRetry, setElderRetry] = useState(0);
 
   // Text Prompt State
   const [promptText, setPromptText] = useState(DEFAULT_PROMPTS[0]);
@@ -78,6 +82,7 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
     if (elderData) return;
 
     let cancelled = false;
+    setElderError(null);
     setIsLoadingElder(true);
 
     loadElderCheckpoint('/assets/elder_preset_s.bin')
@@ -98,7 +103,7 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, elderData, selectedModelType]);
+  }, [isOpen, elderData, selectedModelType, elderRetry]);
 
   const handleLoadElderPebble = () => {
     setSelectedModelType('pebble');
@@ -171,9 +176,7 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
   }
 
   return (
-    <div className="na-obs-veil" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      {/* The game hides this screen instead of removing it, so a style animation, which restarts when it is shown again, springs it in. */}
-      <div className="na-obs" role="dialog" aria-modal="true" aria-label="The Neural Observatory">
+    <ModalFrame isOpen={isOpen} onClose={onClose} panel="obs" label="The Neural Observatory">
         <header className="na-obs-head">
           <div>
             <h2>The Neural Observatory</h2>
@@ -187,7 +190,7 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
             >{isLoadingPebble ? 'Loading…' : pebbleData ? 'Elder Pebble' : 'Elder Pebble (287 KB)'}</button>
             {customModel && <button type="button" aria-pressed={selectedModelType === 'custom'} onClick={() => setSelectedModelType('custom')}>{customModelName}</button>}
           </nav>
-          <button type="button" className="na-oracle-close" onClick={onClose} title="Close [Esc]" aria-label="Close">✕</button>
+          <CloseButton onClick={onClose} />
         </header>
 
         <nav className="na-obs-tabs" aria-label="Instrument">
@@ -210,9 +213,9 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
           </div>
         )}
 
-        <div className="na-obs-main">
-          {isLoadingElder && <p className="na-obs-wait">Loading the Elder…</p>}
-          {elderError && <p role="alert" className="na-oracle-note" data-bad><span aria-hidden="true">✖</span> {elderError}</p>}
+        <div className="na-obs-main" data-panel-scroll>
+          {(isLoadingElder || isLoadingPebble) && <Skeleton label="Loading the model…" />}
+          {elderError && <EmptyState title="Model unavailable" detail={elderError} action={<Button onClick={() => selectedModelType === 'pebble' ? handleLoadElderPebble() : setElderRetry(value => value + 1)}>Try again</Button>} />}
 
           {!isLoadingElder && inspection && activeTab === 'attention' && (
             <AttentionInstrument
@@ -378,8 +381,7 @@ export const ObservatoryModal: React.FC<ObservatoryModalProps> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </ModalFrame>
   );
 };
 

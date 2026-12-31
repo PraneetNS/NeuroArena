@@ -200,10 +200,10 @@ export const LoomModal: React.FC<LoomModalProps> = ({
         {activeTab === 'loom' && (
           <div style={{ flex: 1, padding: '20px 28px 26px', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 'var(--na-space-5)' }}>
             {/* Top Controls Row */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 'var(--na-space-4)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 'var(--na-space-4)' }}>
               {/* Order Picker */}
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Words in a group</div>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Words in a group</div>
                 <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button
@@ -229,7 +229,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
 
               {/* Data Size Selector */}
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>What it counts</div>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>What it counts</div>
                 <select
                   value={selectedDataSize}
                   onChange={(e) => setSelectedDataSize(e.target.value)}
@@ -242,7 +242,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                     borderRadius: 'var(--na-radius-sm)',
                     color: 'var(--na-text)',
                     fontFamily: 'var(--na-font-mono)',
-                    fontSize: '13px'
+                    fontSize: 'var(--na-text-sm)'
                   }}
                 >
                   {hasVaultTokens && (
@@ -260,23 +260,23 @@ export const LoomModal: React.FC<LoomModalProps> = ({
 
               {/* Validation Cross-Entropy Loss */}
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
                   Loss on unseen plays
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '4px' }}>
                   <span
                     data-testid="loom-val-loss"
-                    style={{ fontSize: '24px', fontFamily: 'var(--na-font-mono)', fontWeight: 500, color: selectedOrder === 2 && activeStats.valLossTok <= 4.001 ? 'var(--na-success)' : 'var(--na-accent)' }}
+                    style={{ fontSize: 'var(--na-text-xl)', fontFamily: 'var(--na-font-mono)', fontWeight: 500, color: selectedOrder === 2 && activeStats.valLossTok <= 4.001 ? 'var(--na-success)' : 'var(--na-accent)' }}
                   >
                     {activeStats.valLossTok.toFixed(4)}
                   </span>
-                  <span style={{ fontSize: '12px', color: 'var(--na-muted)' }}>nats/tok</span>
+                  <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>nats/tok</span>
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '2px' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginTop: '2px' }}>
                   ({activeStats.valLossChar.toFixed(4)} / char)
                 </div>
                 {vaultSummary && selectedDataSize === 'vault' && (
-                  <div style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', marginTop: '4px' }}>
+                  <div style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent-cool)', marginTop: '4px' }}>
                     Bi: <span data-testid="loom-bigram-loss">{vaultSummary.bigramTok.toFixed(4)}</span> · Tri: <span data-testid="loom-trigram-loss">{vaultSummary.trigramTok.toFixed(4)}</span>
                   </div>
                 )}
@@ -284,11 +284,11 @@ export const LoomModal: React.FC<LoomModalProps> = ({
 
               {/* Table Memory & Speed */}
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '12px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '12px', color: 'var(--na-muted)' }}>Size of the count table</div>
-                <div style={{ fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', fontWeight: 600, marginTop: '4px' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Size of the count table</div>
+                <div style={{ fontSize: 'var(--na-text-base)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)', fontWeight: 600, marginTop: '4px' }}>
                   <span data-testid="loom-entries">{activeStats.entries}</span> entries · {activeStats.mem}
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--na-accent-cool)', marginTop: '2px' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-accent-cool)', marginTop: '2px' }}>
                   Seen: <span data-testid="loom-seen">{activeStats.seenFrac}</span> · Build: {selectedDataSize === 'vault' && vaultSummary ? `${vaultSummary.buildMs.toFixed(1)} ms` : selectedDataSize === '400k' ? '708 ms' : selectedDataSize === '25k' ? '30 ms' : selectedDataSize === '100k' ? '176 ms' : '3.9 s'}
                 </div>
               </div>
@@ -307,10 +307,10 @@ export const LoomModal: React.FC<LoomModalProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--na-text)' }}>
+                <div style={{ fontSize: 'var(--na-text-sm)', fontWeight: 600, color: 'var(--na-text)' }}>
                   Common pairs in Shakespeare
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--na-muted)', fontFamily: 'var(--na-font-mono)' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', fontFamily: 'var(--na-font-mono)' }}>
                   Thicker threads were counted more often
                 </div>
               </div>
@@ -340,7 +340,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                   { context: 'is', next: 'the', count: 4890, prob: 0.55, thick: 11, color: 'var(--na-accent)' }
                 ].map((th, i) => (
                   <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ padding: '4px 11px', borderRadius: 'var(--na-radius-sm)', border: `1px solid ${th.color}`, fontSize: '14px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)' }}>
+                    <div style={{ padding: '4px 11px', borderRadius: 'var(--na-radius-sm)', border: `1px solid ${th.color}`, fontSize: 'var(--na-text-base)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)' }}>
                       {th.context} <span style={{ color: th.color }}>{th.next}</span>
                     </div>
 
@@ -351,11 +351,11 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                         height: '60px',
                         backgroundColor: th.color,
                         opacity: 0.75,
-                        borderRadius: '2px'
+                        borderRadius: 'var(--na-radius-sm)'
                       }}
                     />
 
-                    <div style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>
+                    <div style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>
                       {th.count.toLocaleString('en-US')} times
                     </div>
                   </div>
@@ -376,10 +376,10 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--na-danger)' }}>
+                    <div style={{ fontSize: 'var(--na-text-sm)', fontWeight: 600, color: 'var(--na-danger)' }}>
                       The thread frayed
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--na-text)', fontFamily: 'var(--na-font-mono)', marginTop: '2px' }}>
+                    <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text)', fontFamily: 'var(--na-font-mono)', marginTop: '2px' }}>
                       {frayedEvent.msg}
                     </div>
                   </div>
@@ -401,7 +401,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                     borderRadius: 'var(--na-radius-sm)',
                     color: 'var(--na-text)',
                     fontFamily: 'var(--na-font-mono)',
-                    fontSize: '13px'
+                    fontSize: 'var(--na-text-sm)'
                   }}
                 />
 
@@ -430,7 +430,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                     borderRadius: 'var(--na-radius-sm)',
                     border: '1px solid var(--na-line)',
                     fontFamily: 'var(--na-font-mono)',
-                    fontSize: '13px',
+                    fontSize: 'var(--na-text-sm)',
                     lineHeight: 1.6,
                     color: 'var(--na-text)',
                     whiteSpace: 'pre-wrap'
@@ -455,10 +455,10 @@ export const LoomModal: React.FC<LoomModalProps> = ({
               What happens when the Loom looks further back, counted on two million tokens of Shakespeare
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--na-space-4)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 'var(--na-space-4)' }}>
               {/* Chart A: Seen Fraction vs N */}
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '16px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--na-text)' }}>
+                <div style={{ fontSize: 'var(--na-text-sm)', fontWeight: 600, color: 'var(--na-text)' }}>
                   How much of an unseen play was counted before
                 </div>
                 <div style={{ height: '180px', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', paddingBottom: '10px', borderBottom: '1px solid var(--na-line)' }}>
@@ -470,20 +470,20 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                     { n: 5, val: 25.42, label: '5-Gram', color: 'var(--na-danger)' }
                   ].map((b, i) => (
                     <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>{b.val.toFixed(0)}%</span>
-                      <div style={{ width: '32px', height: `${b.val * 1.4}px`, backgroundColor: b.color, borderRadius: '2px 2px 0 0' }} />
-                      <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)' }}>N={b.n}</span>
+                      <span style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>{b.val.toFixed(0)}%</span>
+                      <div style={{ width: '32px', height: `${b.val * 1.4}px`, backgroundColor: b.color, borderRadius: 'var(--na-radius-sm) var(--na-radius-sm) 0 0' }} />
+                      <span style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)' }}>N={b.n}</span>
                     </div>
                   ))}
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--na-muted)', lineHeight: 1.5 }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', lineHeight: 1.5 }}>
                   Notice exponential decay: At order 5, <strong style={{ color: 'var(--na-danger)' }}>74.58%</strong> of validation contexts were never observed during training!
                 </div>
               </div>
 
               {/* Chart B: Entries & Memory vs N */}
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '16px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--na-text)' }}>
+                <div style={{ fontSize: 'var(--na-text-sm)', fontWeight: 600, color: 'var(--na-text)' }}>
                   How big the table grows
                 </div>
                 <div style={{ height: '180px', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', paddingBottom: '10px', borderBottom: '1px solid var(--na-line)' }}>
@@ -495,13 +495,13 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                     { n: 5, height: 145, mem: '125.2 MB', label: '5-Gram', color: 'var(--na-danger)' }
                   ].map((b, i) => (
                     <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>{b.mem}</span>
-                      <div style={{ width: '32px', height: `${b.height}px`, backgroundColor: b.color, borderRadius: '2px 2px 0 0' }} />
-                      <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)' }}>N={b.n}</span>
+                      <span style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>{b.mem}</span>
+                      <div style={{ width: '32px', height: `${b.height}px`, backgroundColor: b.color, borderRadius: 'var(--na-radius-sm) var(--na-radius-sm) 0 0' }} />
+                      <span style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)' }}>N={b.n}</span>
                     </div>
                   ))}
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--na-muted)', lineHeight: 1.5 }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', lineHeight: 1.5 }}>
                   Combinatorial explosion: Table entries explode from 1,024 to 1,551,768, requiring 125 MB of memory for negligible predictive value.
                 </div>
               </div>
@@ -509,16 +509,16 @@ export const LoomModal: React.FC<LoomModalProps> = ({
               {/* Chart C: Validation Loss vs N (KN vs Naive Dual Curve) */}
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '16px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--na-text)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', fontWeight: 600, color: 'var(--na-text)' }}>
                     Loss on unseen plays
                   </div>
-                  <div style={{ display: 'flex', gap: '14px', fontSize: '11px' }}>
+                  <div style={{ display: 'flex', gap: '14px', fontSize: 'var(--na-text-xs)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <div style={{ width: '10px', height: '10px', backgroundColor: 'var(--na-accent)', borderRadius: '2px' }} />
+                      <div style={{ width: '10px', height: '10px', backgroundColor: 'var(--na-accent)', borderRadius: 'var(--na-radius-sm)' }} />
                       <span style={{ color: 'var(--na-text)' }}>Smoothed</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <div style={{ width: '10px', height: '10px', backgroundColor: 'var(--na-danger)', borderRadius: '2px' }} />
+                      <div style={{ width: '10px', height: '10px', backgroundColor: 'var(--na-danger)', borderRadius: 'var(--na-radius-sm)' }} />
                       <span style={{ color: 'var(--na-muted)' }}>Plain counts</span>
                     </div>
                   </div>
@@ -536,20 +536,20 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                       <div style={{ display: 'flex', gap: '6px', alignItems: 'flex-end' }}>
                         {/* KN Bar */}
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                          <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 500 }}>{b.kn.toFixed(2)}</span>
-                          <div style={{ width: '22px', height: `${b.knH}px`, backgroundColor: 'var(--na-accent)', borderRadius: '2px 2px 0 0' }} />
+                          <span style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)', fontWeight: 500 }}>{b.kn.toFixed(2)}</span>
+                          <div style={{ width: '22px', height: `${b.knH}px`, backgroundColor: 'var(--na-accent)', borderRadius: 'var(--na-radius-sm) var(--na-radius-sm) 0 0' }} />
                         </div>
                         {/* Naive Bar */}
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                          <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: b.n >= 4 ? 'var(--na-danger)' : 'var(--na-muted)', fontWeight: 600 }}>{b.naive.toFixed(2)}</span>
-                          <div style={{ width: '22px', height: `${b.naiveH}px`, backgroundColor: b.n >= 4 ? 'var(--na-danger)' : 'var(--na-muted)', borderRadius: '2px 2px 0 0', opacity: 0.8 }} />
+                          <span style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: b.n >= 4 ? 'var(--na-danger)' : 'var(--na-muted)', fontWeight: 600 }}>{b.naive.toFixed(2)}</span>
+                          <div style={{ width: '22px', height: `${b.naiveH}px`, backgroundColor: b.n >= 4 ? 'var(--na-danger)' : 'var(--na-muted)', borderRadius: 'var(--na-radius-sm) var(--na-radius-sm) 0 0', opacity: 0.8 }} />
                         </div>
                       </div>
-                      <span style={{ fontSize: '11px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)' }}>N={b.n}</span>
+                      <span style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-text)' }}>N={b.n}</span>
                     </div>
                   ))}
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--na-muted)', lineHeight: 1.5 }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', lineHeight: 1.5 }}>
                   <strong style={{ color: 'var(--na-accent)' }}>Plain Finding:</strong> The Kneser-Ney curve <strong style={{ color: 'var(--na-success)' }}>plateaus</strong> past N=3 (3.529 at N=3, 3.517 at N=4, 3.579 at N=5), whereas the Naive Add-k curve <strong style={{ color: 'var(--na-danger)' }}>explodes catastrophically</strong> past N=3 (surge to 5.891) due to 74.6% unseen context sparsity.
                 </div>
               </div>
@@ -572,15 +572,15 @@ export const LoomModal: React.FC<LoomModalProps> = ({
 
               <div style={{ display: 'flex', gap: '16px', alignItems: 'center', backgroundColor: 'var(--na-raised)', padding: '8px 16px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Mean Advantage</div>
-                  <div style={{ fontSize: '16px', fontFamily: 'var(--na-font-mono)', fontWeight: 500, color: 'var(--na-success)' }}>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Mean Advantage</div>
+                  <div style={{ fontSize: 'var(--na-text-base)', fontFamily: 'var(--na-font-mono)', fontWeight: 500, color: 'var(--na-success)' }}>
                     +{HEAD_TO_HEAD_DATA.meanDiff} nats
                   </div>
                 </div>
                 <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--na-line)' }} />
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Elder-H Win Rate</div>
-                  <div style={{ fontSize: '16px', fontFamily: 'var(--na-font-mono)', fontWeight: 500, color: 'var(--na-accent)' }}>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Elder-H Win Rate</div>
+                  <div style={{ fontSize: 'var(--na-text-base)', fontFamily: 'var(--na-font-mono)', fontWeight: 500, color: 'var(--na-accent)' }}>
                     {HEAD_TO_HEAD_DATA.elderWinRate}
                   </div>
                 </div>
@@ -589,7 +589,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
 
             {/* Token Heatmap Grid */}
             <div style={{ backgroundColor: 'var(--na-surface)', padding: '14px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-              <div style={{ fontSize: '12px', color: 'var(--na-muted)', marginBottom: '8px' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginBottom: '8px' }}>
                 Green: the network was less surprised. Red: counting was. Stronger colour means a bigger difference.
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -609,13 +609,13 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                         border: `1px solid ${isElder ? 'var(--na-success)' : 'var(--na-danger)'}`,
                         borderRadius: 'var(--na-radius-sm)',
                         fontFamily: 'var(--na-font-mono)',
-                        fontSize: '13px',
+                        fontSize: 'var(--na-text-sm)',
                         color: 'var(--na-text)',
                         cursor: 'default'
                       }}
                     >
                       {t.tok.replace('\n', '↵')}
-                      <span style={{ fontSize: '11px', marginLeft: '4px', opacity: 0.8 }}>
+                      <span style={{ fontSize: 'var(--na-text-xs)', marginLeft: '4px', opacity: 0.8 }}>
                         {t.delta > 0 ? `+${t.delta.toFixed(1)}` : t.delta.toFixed(1)}
                       </span>
                     </div>
@@ -625,27 +625,27 @@ export const LoomModal: React.FC<LoomModalProps> = ({
             </div>
 
             {/* Same Prompt Continuation Comparison */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--na-space-4)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 'var(--na-space-4)' }}>
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '14px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent)' }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--na-accent)' }}>
+                <div style={{ fontSize: 'var(--na-text-sm)', fontWeight: 600, color: 'var(--na-accent)' }}>
                   Neural Elder-H Continuation (64-Token Dense Attention)
                 </div>
-                <div style={{ marginTop: '8px', padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', fontFamily: 'var(--na-font-mono)', fontSize: '13px', lineHeight: 1.6, whiteSpace: 'pre-wrap', color: 'var(--na-text)' }}>
+                <div style={{ marginTop: '8px', padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-sm)', lineHeight: 1.6, whiteSpace: 'pre-wrap', color: 'var(--na-text)' }}>
                   {HEAD_TO_HEAD_DATA.elderContinuation}
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--na-muted)', marginTop: '6px' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginTop: '6px' }}>
                   Maintains poetic character, drama speaker turns, and syntactic coherence across clauses.
                 </div>
               </div>
 
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '14px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--na-warning)' }}>
+                <div style={{ fontSize: 'var(--na-text-sm)', fontWeight: 600, color: 'var(--na-warning)' }}>
                   Discrete Trigram Continuation (2-Token Context History)
                 </div>
-                <div style={{ marginTop: '8px', padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', fontFamily: 'var(--na-font-mono)', fontSize: '13px', lineHeight: 1.6, whiteSpace: 'pre-wrap', color: 'var(--na-text)' }}>
+                <div style={{ marginTop: '8px', padding: '10px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-sm)', fontFamily: 'var(--na-font-mono)', fontSize: 'var(--na-text-sm)', lineHeight: 1.6, whiteSpace: 'pre-wrap', color: 'var(--na-text)' }}>
                   {HEAD_TO_HEAD_DATA.trigramContinuation}
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--na-muted)', marginTop: '6px' }}>
+                <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginTop: '6px' }}>
                   Fails to sustain long-range discourse; slips immediately into fragmented phrases on backoff.
                 </div>
               </div>
@@ -669,10 +669,10 @@ export const LoomModal: React.FC<LoomModalProps> = ({
             {(liveTrainCurve && liveTrainCurve.length > 0) || compatibilityMode ? (
               <div style={{ backgroundColor: 'var(--na-surface)', padding: '14px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent-cool)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--na-accent-cool)' }}>
+                  <div style={{ fontSize: 'var(--na-text-sm)', fontWeight: 500, color: 'var(--na-accent-cool)' }}>
                     Live Crossover Curve {compatibilityMode ? '(Compatibility Mode · Pebble-3L)' : ''}
                   </div>
-                  <div style={{ fontSize: '12px', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>
+                  <div style={{ fontSize: 'var(--na-text-xs)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-muted)' }}>
                     {liveModelLabel || (compatibilityMode ? 'Pebble-3L (137k, 4T)' : 'Active Model')} vs KN Bigram
                   </div>
                 </div>
@@ -699,7 +699,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                   const crossed = pts.some((p) => p.val < biLine);
                   return (
                     <div>
-                      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: '140px', backgroundColor: 'var(--na-raised)', borderRadius: '4px' }}>
+                      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: '140px', backgroundColor: 'var(--na-raised)', borderRadius: 'var(--na-radius-base)' }}>
                         <line x1={pad} y1={yOf(biLine)} x2={W - pad} y2={yOf(biLine)} stroke="#FBBF24" strokeDasharray="5 4" strokeWidth="1.5" />
                         <text x={W - pad - 4} y={yOf(biLine) - 4} fill="#FBBF24" fontSize="10" textAnchor="end">KN Bigram ({biLine.toFixed(3)})</text>
                         <line x1={pad} y1={yOf(triLine)} x2={W - pad} y2={yOf(triLine)} stroke="#93A1B0" strokeDasharray="3 4" strokeWidth="1.2" />
@@ -709,7 +709,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                           <circle key={idx} cx={xOf(p.step)} cy={yOf(p.val)} r={3.5} fill={p.val < biLine ? '#34D399' : '#A78BFA'} />
                         ))}
                       </svg>
-                      <div style={{ fontSize: '12px', color: 'var(--na-muted)', marginTop: '6px' }}>
+                      <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginTop: '6px' }}>
                         {liveTrainCurve && liveTrainCurve.length > 0 ? 'Live run curve: ' : 'Verified reference curve (seed 42, 174k vault): '}
                         <strong style={{ color: crossed ? 'var(--na-success)' : 'var(--na-text)' }}>
                           {crossed ? `Crossed below KN Bigram (${biLine.toFixed(3)})` : 'Training toward KN Bigram gate'}
@@ -723,16 +723,16 @@ export const LoomModal: React.FC<LoomModalProps> = ({
 
             {/* Scout vs Best N-Gram Crossover Summary */}
             <div style={{ backgroundColor: 'var(--na-surface)', padding: '14px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-accent)' }}>
-              <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--na-accent)', marginBottom: '8px' }}>
+              <div style={{ fontSize: 'var(--na-text-sm)', fontWeight: 500, color: 'var(--na-accent)', marginBottom: '8px' }}>
                 A small network (Scout, 3,000 steps) against the best table
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 280px))', gap: 'var(--na-space-2)' }}>
                 {SCOUT_COMPARISON_DATA.map((row, i) => (
                   <div key={i} style={{ backgroundColor: 'var(--na-raised)', padding: '10px', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--na-text)' }}>{row.size} tokens</div>
-                    <div style={{ fontSize: '12px', color: 'var(--na-muted)', marginTop: '4px' }}>Best table: {row.bestNgramLoss.toFixed(3)}</div>
-                    <div style={{ fontSize: '13px', fontFamily: 'var(--na-font-mono)', fontWeight: 500, color: 'var(--na-accent)', marginTop: '2px' }}>Scout: {row.scoutLoss.toFixed(3)}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--na-text-secondary)', marginTop: '4px' }}>{row.winner}</div>
+                    <div style={{ fontSize: 'var(--na-text-xs)', fontWeight: 600, color: 'var(--na-text)' }}>{row.size} tokens</div>
+                    <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginTop: '4px' }}>Best table: {row.bestNgramLoss.toFixed(3)}</div>
+                    <div style={{ fontSize: 'var(--na-text-sm)', fontFamily: 'var(--na-font-mono)', fontWeight: 500, color: 'var(--na-accent)', marginTop: '2px' }}>Scout: {row.scoutLoss.toFixed(3)}</div>
+                    <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-text-secondary)', marginTop: '4px' }}>{row.winner}</div>
                   </div>
                 ))}
               </div>
@@ -740,7 +740,7 @@ export const LoomModal: React.FC<LoomModalProps> = ({
 
             {/* Full 25-cell N-Gram Table */}
             <div style={{ overflowX: 'auto', backgroundColor: 'var(--na-surface)', borderRadius: 'var(--na-radius-sm)', border: '1px solid var(--na-line)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', fontFamily: 'var(--na-font-mono)' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--na-text-sm)', fontFamily: 'var(--na-font-mono)' }}>
                 <thead>
                   <tr style={{ backgroundColor: 'var(--na-raised)', borderBottom: '1px solid var(--na-line)', textAlign: 'left', color: 'var(--na-muted)' }}>
                     <th style={{ padding: '8px 12px' }}>Tokens counted</th>
@@ -765,10 +765,10 @@ export const LoomModal: React.FC<LoomModalProps> = ({
                       <td style={{ padding: '6px 12px', color: 'var(--na-text)' }}>{r.size}</td>
                       <td style={{ padding: '6px 12px', color: 'var(--na-text)', fontWeight: 500 }}>N={r.n}</td>
                       <td style={{ padding: '6px 12px', color: 'var(--na-accent)', fontWeight: 500 }}>
-                        {r.knValLossTok.toFixed(3)} <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>({r.knValLossChar.toFixed(4)})</span>
+                        {r.knValLossTok.toFixed(3)} <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>({r.knValLossChar.toFixed(4)})</span>
                       </td>
                       <td style={{ padding: '6px 12px', color: r.n >= 4 ? 'var(--na-danger)' : 'var(--na-muted)' }}>
-                        {r.naiveValLossTok.toFixed(3)} <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>({r.naiveValLossChar.toFixed(4)})</span>
+                        {r.naiveValLossTok.toFixed(3)} <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>({r.naiveValLossChar.toFixed(4)})</span>
                       </td>
                       <td style={{ padding: '6px 12px', color: 'var(--na-accent-cool)' }}>{r.seenFrac}</td>
                       <td style={{ padding: '6px 12px', color: 'var(--na-muted)' }}>{r.entries}</td>

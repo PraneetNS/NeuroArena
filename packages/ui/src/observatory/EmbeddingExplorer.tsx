@@ -660,7 +660,7 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
                     display: 'inline-block',
                     width: '6px',
                     height: '6px',
-                    borderRadius: '50%',
+                    borderRadius: 'var(--na-radius-circle)',
                     backgroundColor: CATEGORY_METAS[cat].colorVar,
                     marginRight: '5px'
                   }}
@@ -819,7 +819,7 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
                 border: '1px solid var(--na-line)'
               }}
             >
-              <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>Selected Token:</div>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>Selected Token:</div>
               <div
                 style={{
                   fontFamily: 'var(--na-font-mono)',
@@ -829,17 +829,17 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
                 }}
               >
                 "{tokenStrings[hoveredTokenIdx] || `[${hoveredTokenIdx}]`}"
-                <span style={{ fontSize: '11px', color: 'var(--na-muted)', marginLeft: '8px' }}>
+                <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginLeft: '8px' }}>
                   (id: {hoveredTokenIdx})
                 </span>
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--na-muted)', marginTop: '4px' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)', marginTop: '4px' }}>
                 Category: <strong>{CATEGORY_METAS[tokenCategories[hoveredTokenIdx]].label}</strong>
               </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-2)' }}>
-              <div style={{ fontSize: '11px', color: 'var(--na-muted)' }}>
+              <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
                 8 Closest Vectors in 128D Embedding Space:
               </div>
 
@@ -857,7 +857,7 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--na-muted)' }}>#{idx + 1}</span>
+                    <span style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>#{idx + 1}</span>
                     <span
                       style={{
                         fontFamily: 'var(--na-font-mono)',
@@ -873,7 +873,7 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
                     <span
                       style={{
                         fontFamily: 'var(--na-font-mono)',
-                        fontSize: '11px',
+                        fontSize: 'var(--na-text-xs)',
                         color: 'var(--na-accent-cool)'
                       }}
                     >
@@ -884,7 +884,7 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({
                         width: '42px',
                         height: '3px',
                         backgroundColor: 'var(--na-surface)',
-                        borderRadius: '2px',
+                        borderRadius: 'var(--na-radius-sm)',
                         overflow: 'hidden'
                       }}
                     >

@@ -42,7 +42,7 @@
 
 .na-bit-bubble {
   position: absolute; z-index: 1; margin: 0; width: max-content; max-width: 230px; padding: 8px 12px; font: 500 var(--na-text-sm)/1.38 var(--na-font-ui); color: var(--na-text);
-  background: var(--na-glass-strong); backdrop-filter: var(--na-glass-blur); border: 1px solid var(--edge); border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  background: var(--na-glass-strong); backdrop-filter: var(--na-glass-blur); border: 1px solid var(--edge); border-radius: var(--na-radius-lg); box-shadow: var(--na-elevation-3);
 }
 .na-bit[data-bubble='above'] .na-bit-bubble { bottom: calc(100% + 6px); left: 0; border-bottom-left-radius: 3px; transform-origin: 20px 100%; }
 .na-bit[data-bubble='right'] .na-bit-bubble { left: calc(100% + 6px); top: 12%; border-top-left-radius: 3px; transform-origin: 0 20px; }

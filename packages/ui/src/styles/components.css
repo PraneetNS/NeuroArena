@@ -23,8 +23,6 @@ select:focus-visible,
   display: flex;
   flex-direction: column;
   position: relative;
-  transition: border-color var(--na-duration-base) var(--na-ease-standard),
-              box-shadow var(--na-duration-base) var(--na-ease-standard);
 }
 
 .na-panel--raised {
@@ -90,20 +88,20 @@ select:focus-visible,
 
 /* --- Button --- */
 .na-button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box;
   font-family: var(--na-font-ui); font-weight: 500; white-space: nowrap; text-decoration: none; user-select: none; cursor: pointer;
   border: 1px solid transparent; border-radius: var(--na-radius-base);
-  transition: background-color var(--na-duration-fast) linear, border-color var(--na-duration-fast) linear, color var(--na-duration-fast) linear, transform 340ms var(--na-ease-spring);
+  transition: transform var(--na-duration-base) var(--na-ease-spring);
 }
 /* Down at once, back up on a spring. */
-.na-button:active:not(:disabled), .na-chip:active:not(:disabled) { transform: translateY(1px) scale(0.965); transition-duration: 60ms; }
+.na-button:active:not(:disabled), .na-chip:active:not(:disabled) { transform: scale(0.97); transition-duration: var(--na-duration-instant); }
 .na-button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .na-button--sm { height: 30px; padding: 0 11px; font-size: var(--na-text-sm); }
-.na-button--md { height: 38px; padding: 0 16px; font-size: 0.875rem; }
+.na-button--md { height: 38px; padding: 0 var(--na-space-4); font-size: var(--na-text-sm); }
 .na-button--lg { height: 46px; padding: 0 20px; font-size: var(--na-text-base); }
 
-.na-button--primary { color: var(--na-ink); font-weight: 600; background: var(--na-accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.na-button--primary { color: var(--na-ink); font-weight: 600; background: var(--na-accent); box-shadow: var(--na-highlight-inset); }
 .na-button--primary:hover:not(:disabled) { background: var(--na-accent-hover); }
 [data-theme='light'] .na-button--primary { color: #fff; }
 .na-button--secondary { color: var(--na-text); background: color-mix(in srgb, var(--na-raised) 80%, transparent); border-color: var(--na-line-strong); }
@@ -113,14 +111,26 @@ select:focus-visible,
 .na-button--danger { color: var(--na-danger); background: transparent; border-color: color-mix(in srgb, var(--na-danger) 45%, transparent); }
 .na-button--danger:hover:not(:disabled) { background: var(--na-danger-muted); border-color: var(--na-danger); }
 .na-button--icon-only { padding: 0; aspect-ratio: 1 / 1; }
+.na-button:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 1px solid var(--na-accent);
+  pointer-events: none;
+  opacity: 0;
+  animation: na-focus-pulse var(--na-duration-slow) var(--na-ease-standard);
+}
+@keyframes na-focus-pulse { 20% { opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .na-button:focus-visible::after { animation: none; } }
 
 /* --- Close: the same cross in the same corner of every panel --- */
 .na-close {
   flex: none; width: 34px; height: 34px; display: grid; place-items: center; cursor: pointer; color: var(--na-muted); background: transparent;
-  border: 1px solid transparent; border-radius: var(--na-radius-base); transition: color 100ms linear, border-color 100ms linear, transform 340ms var(--na-ease-spring);
+  border: 1px solid transparent; border-radius: var(--na-radius-base); transition: transform var(--na-duration-base) var(--na-ease-spring);
 }
 .na-close:hover { color: var(--na-text); border-color: var(--na-line-strong); }
-.na-close:active { transform: scale(0.9); transition-duration: 60ms; }
+.na-close:active { transform: scale(0.97); transition-duration: var(--na-duration-instant); }
 
 /* --- Segments: choices with a marker that slides --- */
 .na-segments { position: relative; display: inline-flex; gap: 2px; padding: 3px; background: var(--na-ink); border: 1px solid var(--na-line); border-radius: var(--na-radius-md); }
@@ -130,7 +140,7 @@ select:focus-visible,
 }
 .na-segments button:hover { color: var(--na-text); }
 .na-segments button:is([aria-pressed='true'], [aria-selected='true']) { color: var(--na-text); }
-.na-segments small { margin-left: 5px; font-family: var(--na-font-mono); font-size: 11px; color: var(--na-muted); }
+.na-segments small { margin-left: 5px; font-family: var(--na-font-mono); font-size: var(--na-text-xs); color: var(--na-muted); }
 .na-slide-marker { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; transform-origin: 0 0; background: var(--na-raised); box-shadow: inset 0 0 0 1px var(--na-line-strong), inset 0 -2px 0 var(--na-accent); border-radius: var(--na-radius-base); }
 
 /* --- Badge --- */
@@ -215,14 +225,14 @@ select:focus-visible,
   height: 20px;
   padding: 0 4px;
   font-family: var(--na-font-mono);
-  font-size: 0.6875rem;
+  font-size: var(--na-text-xs);
   font-weight: 600;
   color: var(--na-muted);
   background-color: var(--na-raised);
   border: 1px solid var(--na-line);
   border-bottom: 2px solid var(--na-line-strong);
   border-radius: var(--na-radius-sm);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--na-elevation-1);
   text-transform: uppercase;
 }
 
@@ -253,13 +263,13 @@ select:focus-visible,
 .na-toggle__thumb {
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: var(--na-radius-circle);
   background-color: #FFFFFF;
   position: absolute;
   top: 2px;
   left: 2px;
   transition: transform 340ms var(--na-ease-spring);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--na-elevation-1);
 }
 
 .na-toggle[aria-checked="true"] .na-toggle__thumb {
@@ -323,11 +333,11 @@ select:focus-visible,
   appearance: none;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: var(--na-radius-circle);
   background: var(--na-accent);
   border: 2px solid var(--na-ink);
   cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--na-elevation-1);
   transition: transform var(--na-duration-fast) var(--na-ease-standard),
               background var(--na-duration-fast) var(--na-ease-standard);
 }
@@ -335,11 +345,11 @@ select:focus-visible,
 .na-slider-input::-moz-range-thumb {
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: var(--na-radius-circle);
   background: var(--na-accent);
   border: 2px solid var(--na-ink);
   cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--na-elevation-1);
 }
 
 .na-slider-input:hover::-webkit-slider-thumb {
@@ -427,7 +437,6 @@ select:focus-visible,
   font-size: var(--na-text-sm);
   cursor: pointer;
   text-align: left;
-  transition: border-color var(--na-duration-fast) var(--na-ease-standard);
 }
 
 .na-select-trigger:hover:not(:disabled) {
@@ -524,17 +533,19 @@ select:focus-visible,
 .na-modal-backdrop {
   pointer-events: auto; /* modals can be mounted inside click-through HUD layers */
   position: fixed; inset: 0; z-index: var(--na-z-modal); display: flex; align-items: center; justify-content: center;
-  padding: 28px 16px 56px; /* the guide's line runs along the bottom */ box-sizing: border-box; background: var(--na-overlay);
+  padding: var(--na-safe-top) var(--na-safe-right) calc(var(--na-safe-bottom) + var(--na-space-10)) var(--na-safe-left);
+  box-sizing: border-box; background: var(--na-overlay);
 }
 /* The tint is its own layer: fading a parent of a frosted panel would switch the frost off while it moves. */
 .na-modal-backdrop.na-frame { background: none; }
-.na-frame-tint { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 40%, rgba(7, 10, 15, 0.62), rgba(7, 10, 15, 0.86)); }
+.na-frame-tint { position: absolute; inset: 0; pointer-events: none; background: rgb(7 10 15 / .7); }
+[data-ui-tier='medium'] .na-frame-tint, [data-ui-tier='high'] .na-frame-tint { backdrop-filter: saturate(.75) blur(2px); }
 .na-modal {
   position: relative; display: flex; flex-direction: column; width: 100%; max-width: 540px; max-height: 100%; box-sizing: border-box; overflow: hidden;
   font-family: var(--na-font-ui); color: var(--na-text); background: var(--na-glass-strong); backdrop-filter: var(--na-glass-blur);
-  border: 1px solid var(--na-glass-edge); border-radius: var(--na-radius-lg); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+  border: 1px solid var(--na-glass-edge); border-radius: var(--na-radius-lg); box-shadow: var(--na-elevation-3);
 }
-.na-modal:focus-visible { box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6) !important; } /* focus rests on the panel itself, which needs no ring */
+.na-modal:focus-visible { box-shadow: var(--na-elevation-3) !important; } /* focus rests on the panel itself */
 /* Blueprint corner marks */
 .na-modal::after {
   content: ''; position: absolute; inset: 7px; z-index: 5; pointer-events: none; opacity: 0.75;
@@ -553,7 +564,7 @@ select:focus-visible,
 .na-toast-container { position: fixed; right: 16px; bottom: var(--na-toast-safe-bottom, 96px); z-index: var(--na-z-toast); display: flex; flex-direction: column-reverse; gap: 8px; max-width: 400px; pointer-events: none; }
 .na-toast {
   pointer-events: auto; display: flex; align-items: flex-start; gap: 11px; padding: 11px 12px 11px 14px; font: 400 var(--na-text-sm)/1.45 var(--na-font-ui); color: var(--na-text);
-  background: var(--na-glass-strong); border: 1px solid var(--na-glass-edge); border-left: 3px solid var(--na-accent); border-radius: var(--na-radius-md); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  background: var(--na-glass-strong); border: 1px solid var(--na-glass-edge); border-left: 3px solid var(--na-accent); border-radius: var(--na-radius-md); box-shadow: var(--na-elevation-2);
 }
 .na-toast--success { border-left-color: var(--na-success); }
 .na-toast--warning { border-left-color: var(--na-warning); }
@@ -645,7 +656,7 @@ select:focus-visible,
   position: absolute;
   width: 110px;
   height: 110px;
-  border-radius: 50%;
+  border-radius: var(--na-radius-circle);
   background-color: var(--na-surface);
   border: 2px solid var(--na-line-strong);
   display: flex;
@@ -656,7 +667,6 @@ select:focus-visible,
   padding: var(--na-space-2);
   box-shadow: var(--na-elevation-2);
   z-index: 2;
-  transition: border-color var(--na-duration-fast) var(--na-ease-standard);
 }
 
 .na-toolwheel-segment {
@@ -693,3 +703,12 @@ select:focus-visible,
 /* --- Small dialogs --- */
 .na-dialog-body { padding: 18px 28px; overflow-y: auto; font-size: var(--na-text-base); line-height: 1.55; color: var(--na-text-secondary); }
 .na-dialog-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 28px 20px; }
+
+/* Phones: the title and the cross share the first row, everything else in a panel's header goes below and scrolls sideways. */
+@media (max-width: 600px) {
+  .na-panel-head { position: relative; flex-wrap: wrap; gap: var(--na-space-2); padding: var(--na-space-3) var(--na-space-4); }
+  .na-panel-head > :first-child { flex: 1 1 100%; padding-inline-end: 52px; }
+  .na-panel-head > .na-push { display: none; }
+  .na-panel-head > .na-close { position: absolute; top: var(--na-space-2); inset-inline-end: var(--na-space-2); }
+  .na-panel-head > .na-segments { max-width: 100%; overflow-x: auto; }
+}

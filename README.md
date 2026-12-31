@@ -114,7 +114,21 @@ The game starts in Neon Blueprint. Press `T` to redraw the same world in another
 
 These are tiny models, about 450,000 weights, trained on what one person can pick up. A first model writes recognisable words, speaker names and the rhythm of a play, but not sense. That is the point: more and cleaner pages make it visibly better, and you can feel why data matters.
 
-## Controls
+## Hub + Command Palette + shortcuts
+
+Press `Tab` in the world or select **Hub** to find instruments by category. Hold `Tab`, tap Hub on a touch screen, or press **Y** on a standard controller for the radial menu. The controller's directional controls move focus in menus, **A** activates the selection, and **B** goes back.
+
+`Ctrl+K` or `⌘K` opens the Command Palette. Search for an instrument, interface setting, or Codex entry. `Esc` closes the current menu. In Camp, **Back to the world** lets a run continue as you explore.
+
+| Hub | Instruments |
+| --- | --- |
+| Data | Vault `V`, Refinery `C`, Map `N` |
+| Build | Workbench `B`, Forge, Lab `K` |
+| Run | Oracle `R`, Loom `L`, Observatory `O` |
+| Learn | Codex `J`, Reactor, Goggles `X` |
+| Social | Challenges, Rankings `I`, Share |
+
+The Hub shows why location, model or network requirements apply to a tool. The Settings screen includes text size, contrast, colour-blind indicators, reduced motion, captions for sounds and interface sound.
 
 | Key | Does | Key | Does |
 | --- | --- | --- | --- |
@@ -129,6 +143,10 @@ These are tiny models, about 450,000 weights, trained on what one person can pic
 | `C` | Refinery | `I` | Rankings (online) |
 | `U` | Talk to Bit | | |
 | `M` | Sound | `H` | All controls |
+
+![The NeuroArena Hub at 1366 × 768](docs/ux-audit/after/1366x768/ux-hub.jpg)
+
+[UX audit and contact sheets](docs/UX_AUDIT.md) · [Design system](docs/DESIGN_SYSTEM.md)
 
 ## Run it
 
@@ -145,6 +163,8 @@ pnpm dev:game        # http://localhost:3000
 | `pnpm test` | Unit tests: terrain, light, tutorial, models, training, the Loom, the Lab, challenge links, the mines, the Forge, the Reactor (about 6 seconds) |
 | `pnpm build` | Type-checks and builds the production site into `apps/game/dist` |
 | `pnpm test:e2e` | Plays the production build from an empty profile to a trained model with real mouse and keyboard input (needs Chrome and a build; `--cpu` trains on the processor) |
+| `pnpm test:e2e --ux` | Exercises Hub, Command Palette, settings, and Camp controls. Add `--ux-trace` for Chrome traces and `--ux-audit` for three-size captures. |
+| `pnpm test:e2e --ux-tour` | Opens every panel and captures it at three sizes |
 | `pnpm test:e2e --sprint` | Times a Sprint, plays the rig game (including an overheat) and tries the Sentence Door with the new model |
 | `pnpm test:e2e --mines` | Walks into each Data Mine, practises at the Reactor, forges a tokenizer, trains with it and banishes a ghost |
 | `pnpm test:e2e --online` | Creates an account, times a Spark model, enters the rankings and continues the save on a second computer |
