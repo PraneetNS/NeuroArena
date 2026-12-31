@@ -1,0 +1,26 @@
+name: Something is broken
+description: Report a bug in the game, the build or the docs
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it again
+      placeholder: "1. Open the Workbench\n2. Press ..."
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: Browser, computer and graphics card
+      description: The title screen shows the graphics details under "Technical details".
+      placeholder: Chrome 150, Windows 11, RTX 3050
+    validations: { required: true }
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot or console error

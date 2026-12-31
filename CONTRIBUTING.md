@@ -1,6 +1,49 @@
 # Contributing to NeuroArena
 
-Thanks for your interest in contributing to NeuroArena! Every part of the game—the 3D world, tokenizers, n-gram baselines, GPT trainer, and UI—runs directly in the browser as a pnpm TypeScript monorepo.
+Welcome! NeuroArena is a 3D browser game in which players collect text and train their own small language model. All of it, from the world to the training, is TypeScript and runs in the browser. You do not need to know machine learning or 3D graphics to help: there is work in the interface, documentation, tests and accessibility too.
+
+**New to open source?** Follow the five steps below and ask when you get stuck. No question is too small.
+
+## Five steps to your first contribution
+
+1. **Pick an issue** that nobody is assigned to. Start with [`level 1`](https://github.com/PraneetNS/NeuroArena/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22level%201%22%20no%3Aassignee).
+2. **Ask for it.** Comment on the issue with a sentence or two on how you would do it. Wait until a maintainer assigns you.
+3. **Fork and run the game** ([setup](#local-setup)). Create a branch such as `fix/codex-search`.
+4. **Make the change**, and run the [checks](#running-checks--tests).
+5. **Open a pull request** and fill in the template. Write `Closes #12`, with your issue's number, in the description.
+
+### Rules that keep this fair
+
+- **One issue at a time per person.** Finish or release it before you ask for the next.
+- **Please wait to be assigned.** We may close pull requests for issues that belong to someone else, or that nobody agreed on.
+- **Five days without a draft pull request or an update** and the issue goes back to the pool. Life happens: a short comment is enough to keep it.
+- **One pull request does one thing.** Leave out unrelated clean-ups and reformatting.
+- Found something that has no issue? [Suggest it](https://github.com/PraneetNS/NeuroArena/issues/new/choose) first.
+
+## Winter of Code Social
+
+- Register at [woc.codesocial.tech](https://woc.codesocial.tech). Contributions of people who are not registered do not count.
+- Talk to us in the NeuroArena forum under **#find-a-project** on the [Code Social Discord server](https://discord.gg/YnpzWStDVz), rather than in private messages, so that everyone can learn from the answers.
+- Only merged pull requests earn points. A maintainer adds the labels before merging; you cannot add them yourself.
+
+| Label | Meaning | Points |
+| --- | --- | ---: |
+| `level 1` | Small or beginner-friendly | 2 |
+| `level 2` | Needs more code or understanding | 5 |
+| `level 3` | Complex or substantial | 11 |
+
+The level on an issue is an estimate. Maintainers and mentors decide the final one from the finished work, and it cannot change after the merge.
+
+## AI tools
+
+You may use AI tools here, with four rules:
+
+1. **Say so.** Name the tool and what it did in your pull request.
+2. **Understand it.** You must be able to explain every line. We may ask, and we close pull requests nobody can explain.
+3. **Test it yourself.** Run the checks, and play the part you changed.
+4. **Speak for yourself.** Do not paste AI answers into reviews and discussions as if they were your own.
+
+Never submit measurements, screenshots or test results that an AI made up. Hiding the use of AI, or sending work you clearly have not read, breaks these rules and can be reported to Team Code Social.
 
 ## Code License
 
@@ -17,11 +60,15 @@ By submitting a pull request, you agree that your contribution will be licensed 
 ## Local Setup
 
 ```bash
-git clone https://github.com/PraneetNS/NeuroArena.git
+# Press "Fork" on GitHub first, then clone your own copy
+git clone https://github.com/YOUR-USERNAME/NeuroArena.git
 cd NeuroArena
+npm install --global pnpm@12.16.1
 pnpm install
 pnpm dev:game        # Starts the game at http://localhost:3000
 ```
+
+Then change something, save, and the browser updates by itself. If `pnpm install` fails, check `node --version` first: it must be 22.15 or newer.
 
 Optional services and tools:
 
@@ -48,7 +95,7 @@ packages/engine    Three.js rendering (WebGPU + WebGL 2 fallback): terrain, sky,
 packages/ml-core   BPE tokenizer, TinyGPT in WGSL & WASM SIMD128, n-grams, checkpoints
 packages/game-core Pages, regions, Lens, vault, tutorial, quests, Codex data
 packages/ui        Workbench, Oracle, Loom, Observatory, Codex, Vault, Lab, HUD
-tests              Unit tests and Playwright/Chrome end-to-end playthroughs
+tests              Unit tests and end-to-end playthroughs in Chrome
 ```
 
 ---
@@ -79,20 +126,20 @@ pnpm results         # Recomputes and validates the provenance ledger
 
 ---
 
-## Opening a Pull Request
+## Opening a pull request
 
-1. **Find or open an issue** — especially if the change affects ML gates, rendering budgets, or save schemas. Issues marked [`good first issue`](https://github.com/PraneetNS/NeuroArena/labels/good%20first%20issue) are great starting points.
-2. **Create a branch** from `main`:
-   ```bash
-   git checkout -b feat/short-description
-   ```
-3. **Keep changes focused** — prefer small, logical commits with descriptive messages (`feat(...)`, `fix(...)`, `perf(...)`, `docs(...)`).
-4. **Respect core project constraints**:
-   - Do not fabricate, hand-edit, or hardcode benchmark/training numbers—measured outputs come from real runs and raw logs.
-   - Keep rendering additions within the existing per-tier draw-call and triangle budgets (`pnpm test:e2e --perf`).
-   - Do not weaken WebGPU training gates when adjusting CPU Compatibility Mode.
-5. **Verify locally** with `pnpm typecheck`, `pnpm test`, and `pnpm build`.
-6. **Push and open a PR** against `main`. Include:
-   - What changed and why
-   - How you verified it (commands run, browser/GPU used if visual or perf-related)
-   - Screenshots for UI, shader, or character changes
+- Branch from `main`. Use short messages such as `feat: ...`, `fix: ...`, `docs: ...`.
+- Include screenshots for anything visible, before and after.
+- If GitHub says the checks are waiting for approval, a maintainer has to start them for new contributors. You do not need to do anything.
+- We try to answer within two days. If a week passes, a friendly reminder on the pull request is welcome.
+- If we ask for changes, push to the same branch. Being asked for changes is normal, not a rejection.
+
+## Conventions
+
+- **Interface:** use the tokens and components in [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md). A test fails when new font sizes, corners or shadows bypass them.
+- **Colour has meaning** (cyan is tokens, purple is weights, green is low loss) and is never the only sign: see [docs/ART_BIBLE.md](docs/ART_BIBLE.md).
+- **Words in the game** are short and plain. A player who has never heard of machine learning should understand them.
+- **Numbers are real.** Never write a benchmark or training result by hand; it comes from a run, with the command that made it.
+- **Speed matters.** Keep to the draw-call and triangle budgets of each quality level (`pnpm test:e2e --perf`), and animate only `transform` and `opacity`.
+- **Tests:** add one when you fix a bug or change logic. They live in `tests/` and use Node's own test runner.
+- Do not change the training gates, the results ledger or the save format unless your issue says so.
