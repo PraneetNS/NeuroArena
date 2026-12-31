@@ -1,9 +1,9 @@
 name: WOCS labels
 
 # Winter of Code Social gives points only if the labels are there before the merge, spelled exactly.
-# This reads the event and runs no code from the pull request, so pull_request_target is safe here.
+# For new contributors it starts together with the other checks, once a maintainer approves them.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, labeled, unlabeled, synchronize]
 
 permissions: {}
