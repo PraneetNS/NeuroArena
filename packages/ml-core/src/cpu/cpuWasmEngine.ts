@@ -429,7 +429,7 @@ export class CpuWasmEngine {
     computeLoss: boolean,
     lastLogitsOnly = false
   ): number {
-    if (bStart >= bEnd) return 0;
+    if (lastLogitsOnly && computeLoss) {      throw new Error('lastLogitsOnly cannot be combined with computeLoss');    }    if (bStart >= bEnd) return 0;
     this.kvCacheLen = 0;
     const V = this.config.vocabSize;
     const D = this.config.dModel;
