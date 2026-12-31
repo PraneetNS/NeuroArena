@@ -142,6 +142,10 @@ export class CpuWasmEngine {
   private dGeluOutPtr = 0;
   private dLnOutPtr = 0;
 
+  // KV cache state for incremental decoding (batch row 0 only).
+  // K and V rows [0, kvCacheLen) of every layer hold the prefilled context.
+  private kvCacheLen = 0;
+
   // Optimizer state
   public stepCount = 0;
   private lr = 3e-3;
@@ -345,6 +349,7 @@ export class CpuWasmEngine {
   }
 
   public initWeights(seed = 42): void {
+    this.kvCacheLen = 0;
     const rng = new Xoshiro128StarStar(seed);
     const f32 = this.f32;
     const pBase = this.paramsPtr >>> 2;
@@ -384,6 +389,7 @@ export class CpuWasmEngine {
     if (weights.length !== this.totalParams) {
       throw new Error(`Weight length mismatch: got ${weights.length}, expected ${this.totalParams}`);
     }
+    this.kvCacheLen = 0;
     this.f32.set(weights, this.paramsPtr >>> 2);
   }
 
@@ -420,9 +426,11 @@ export class CpuWasmEngine {
     bEnd: number,
     activeB: number,
     activeT: number,
-    computeLoss: boolean
+    computeLoss: boolean,
+    lastLogitsOnly = false
   ): number {
     if (bStart >= bEnd) return 0;
+    this.kvCacheLen = 0;
     const V = this.config.vocabSize;
     const D = this.config.dModel;
     const L = this.config.nLayers;
@@ -480,7 +488,7 @@ export class CpuWasmEngine {
 
     // 3. Final LN + Tied Output Head (logits = finalLnOut @ tokEmb^T)
     this.wasm.layernorm_fwd_f32(curPtr, this.pPtr(this.lnfGOff), this.pPtr(this.lnfBOff), this.finalLnOutPtr, this.finalMeanPtr, this.finalRstdPtr, mStart, mEnd, D, 1e-5);
-    this.wasm.matmul_bt_f32(this.finalLnOutPtr, this.pPtr(this.tokEmbOff), this.logitsPtr, mStart, mEnd, D, V, 1, 0, V);
+    this.wasm.matmul_bt_f32(this.finalLnOutPtr, this.pPtr(this.tokEmbOff), this.logitsPtr, lastLogitsOnly ? mEnd - 1 : mStart, mEnd, D, V, 1, 0, V);
 
     if (!computeLoss) return 0;
 
@@ -636,6 +644,7 @@ export class CpuWasmEngine {
   }
 
   public adamwSlice(pStart: number, pEnd: number, lr: number, clipScale: number, bc1: number, bc2: number): void {
+    this.kvCacheLen = 0;
     this.wasm.adamw_step_f32(
       this.paramsPtr, this.gradsPtr, this.adamMPtr, this.adamVPtr, this.decayMaskPtr,
       pStart, pEnd, lr, this.beta1, this.beta2, this.eps, this.weightDecay, clipScale, bc1, bc2
@@ -699,5 +708,132 @@ export class CpuWasmEngine {
     const V = this.config.vocabSize;
     const lastRowOff = (this.logitsPtr >>> 2) + (seqLen - 1) * V;
     return new Float32Array(this.f32.subarray(lastRowOff, lastRowOff + V));
+  }
+
+  /** Number of context positions currently held in the KV cache. */
+  public get kvCacheLength(): number {
+    return this.kvCacheLen;
+  }
+
+  /** Drops the KV cache. The next cached step must start with prefillCached. */
+  public resetKvCache(): void {
+    this.kvCacheLen = 0;
+  }
+
+  /**
+   * Prefills the KV cache with a prompt window (the last T tokens when longer)
+   * and returns next-token logits, matching generateNext for the same window.
+   * The K and V rows written by the full forward pass stay in place, so later
+   * decodeCached steps only compute the single new position.
+   */
+  public prefillCached(tokens: Uint32Array | Uint16Array | number[]): Float32Array {
+    if (this.B !== 1) throw new Error('Cached decoding needs a batch size of 1');
+    if (tokens.length === 0) throw new Error('Cached decoding needs at least one token');
+    const seqLen = Math.min(tokens.length, this.T);
+    const inOff = this.inputsPtr >>> 2;
+    for (let i = 0; i < seqLen; i++) this.u32[inOff + i] = tokens[tokens.length - seqLen + i];
+    this.forwardSlice(0, 1, 1, seqLen, false, true);
+    this.kvCacheLen = seqLen;
+    const V = this.config.vocabSize;
+    const lastRowOff = (this.logitsPtr >>> 2) + (seqLen - 1) * V;
+    return new Float32Array(this.f32.subarray(lastRowOff, lastRowOff + V));
+  }
+
+  /**
+   * Appends one token to the KV cache and returns next-token logits.
+   * Only the new position runs through the blocks, reusing cached K and V rows
+   * for every earlier position. Throws when the cache already holds T
+   * positions, where the caller should prefill again with a shifted window so
+   * positional embeddings match generateNext on that window.
+   */
+  public decodeCached(token: number): Float32Array {
+    if (this.B !== 1) throw new Error('Cached decoding needs a batch size of 1');
+    if (this.kvCacheLen === 0) throw new Error('Call prefillCached before decodeCached');
+    if (this.kvCacheLen >= this.T) throw new Error('KV cache is full, prefill a shifted window');
+    const V = this.config.vocabSize;
+    const D = this.config.dModel;
+    const L = this.config.nLayers;
+    const H = this.config.nHeads;
+    const F = this.config.dFF;
+    const headDim = D / H;
+    const scale = 1.0 / Math.sqrt(headDim);
+    const pos = this.kvCacheLen;
+    const f32 = this.f32;
+    const pBase = this.paramsPtr >>> 2;
+
+    // Embedding for the single new position
+    const embOff = (this.embPtr >>> 2) + pos * D;
+    const tokOff = pBase + this.tokEmbOff + token * D;
+    const posOff = pBase + this.posEmbOff + pos * D;
+    for (let d = 0; d < D; d++) f32[embOff + d] = f32[tokOff + d] + f32[posOff + d];
+    this.u32[(this.inputsPtr >>> 2) + pos] = token;
+
+    let curPtr = this.embPtr;
+    for (let l = 0; l < L; l++) {
+      const ly = this.layers[l];
+      const inOff = (ly.input >>> 2) + pos * D;
+      const srcOff = (curPtr >>> 2) + pos * D;
+      f32.copyWithin(inOff, srcOff, srcOff + D);
+
+      this.wasm.layernorm_fwd_f32(ly.input, this.pPtr(ly.ln1g), this.pPtr(ly.ln1b), ly.ln1Out, ly.ln1Mean, ly.ln1Rstd, pos, pos + 1, D, 1e-5);
+      this.wasm.matmul_f32(ly.ln1Out, this.pPtr(ly.Wq), ly.q, pos, pos + 1, D, D);
+      this.wasm.add_bias_f32(ly.q, this.pPtr(ly.bq), pos, pos + 1, D);
+      this.wasm.matmul_f32(ly.ln1Out, this.pPtr(ly.Wk), ly.k, pos, pos + 1, D, D);
+      this.wasm.add_bias_f32(ly.k, this.pPtr(ly.bk), pos, pos + 1, D);
+      this.wasm.matmul_f32(ly.ln1Out, this.pPtr(ly.Wv), ly.v, pos, pos + 1, D, D);
+      this.wasm.add_bias_f32(ly.v, this.pPtr(ly.bv), pos, pos + 1, D);
+
+      // Single query attention over cached K and V rows [0, pos]
+      const qOff = (ly.q >>> 2) + pos * D;
+      const kOff = ly.k >>> 2;
+      const vOff = ly.v >>> 2;
+      const outOff = (ly.attnOut >>> 2) + pos * D;
+      const awOff = ly.attnWeights >>> 2;
+      f32.fill(0, outOff, outOff + D);
+      for (let h = 0; h < H; h++) {
+        const hOff = h * headDim;
+        let maxScore = -Infinity;
+        const scoresOff = awOff + h * this.T * this.T + pos * this.T;
+        for (let s = 0; s <= pos; s++) {
+          let dot = 0;
+          const kRow = kOff + s * D + hOff;
+          for (let d = 0; d < headDim; d++) dot += f32[qOff + hOff + d] * f32[kRow + d];
+          const score = dot * scale;
+          f32[scoresOff + s] = score;
+          if (score > maxScore) maxScore = score;
+        }
+        let sumExp = 0;
+        for (let s = 0; s <= pos; s++) {
+          const w = Math.exp(f32[scoresOff + s] - maxScore);
+          f32[scoresOff + s] = w;
+          sumExp += w;
+        }
+        const invSum = 1.0 / sumExp;
+        for (let s = 0; s <= pos; s++) {
+          const w = f32[scoresOff + s] * invSum;
+          f32[scoresOff + s] = w;
+          const vRow = vOff + s * D + hOff;
+          for (let d = 0; d < headDim; d++) f32[outOff + hOff + d] += w * f32[vRow + d];
+        }
+      }
+
+      this.wasm.matmul_f32(ly.attnOut, this.pPtr(ly.Wo), ly.projOut, pos, pos + 1, D, D);
+      this.wasm.add_bias_f32(ly.projOut, this.pPtr(ly.bo), pos, pos + 1, D);
+      this.wasm.vec_add_f32(ly.input, ly.projOut, ly.mid, pos * D, (pos + 1) * D);
+      this.wasm.layernorm_fwd_f32(ly.mid, this.pPtr(ly.ln2g), this.pPtr(ly.ln2b), ly.ln2Out, ly.ln2Mean, ly.ln2Rstd, pos, pos + 1, D, 1e-5);
+      this.wasm.matmul_f32(ly.ln2Out, this.pPtr(ly.W1), ly.fcOut, pos, pos + 1, D, F);
+      this.wasm.add_bias_f32(ly.fcOut, this.pPtr(ly.b1), pos, pos + 1, F);
+      this.wasm.gelu_fwd_f32(ly.fcOut, ly.geluOut, pos * F, (pos + 1) * F);
+      this.wasm.matmul_f32(ly.geluOut, this.pPtr(ly.W2), ly.fc2Out, pos, pos + 1, F, D);
+      this.wasm.add_bias_f32(ly.fc2Out, this.pPtr(ly.b2), pos, pos + 1, D);
+      this.wasm.vec_add_f32(ly.mid, ly.fc2Out, ly.blockOut, pos * D, (pos + 1) * D);
+      curPtr = ly.blockOut;
+    }
+
+    this.wasm.layernorm_fwd_f32(curPtr, this.pPtr(this.lnfGOff), this.pPtr(this.lnfBOff), this.finalLnOutPtr, this.finalMeanPtr, this.finalRstdPtr, pos, pos + 1, D, 1e-5);
+    this.wasm.matmul_bt_f32(this.finalLnOutPtr, this.pPtr(this.tokEmbOff), this.logitsPtr, pos, pos + 1, D, V, 1, 0, V);
+    this.kvCacheLen = pos + 1;
+    const rowOff = (this.logitsPtr >>> 2) + pos * V;
+    return new Float32Array(f32.subarray(rowOff, rowOff + V));
   }
 }
