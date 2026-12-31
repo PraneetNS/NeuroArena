@@ -80,6 +80,7 @@ import { GameFeel } from './gameFeel.js';
 import { ExamBits, Haunting, UNSEEN_PLAYS, examine, hauntingsFrom } from './ghosts.js';
 import { ShardHUD } from './shardHUD.js';
 import { Navigation, type NavigationTarget, type Surface } from './interface/Navigation.js';
+import type { MessageKey } from './interface/en.js';
 import { getInterfaceSettings, subscribeInterfaceSettings } from './interface/settings.js';
 import { setPanelOrigin } from '@na/ui/components/ModalFrame.js';
 import { Skeleton } from '@na/ui/design/feedback.js';
@@ -831,11 +832,11 @@ export class NeuroArenaGame {
   private renderNavigation(): void {
     const surface = this.navigation;
     if (!surface || !this.navigationRoot) return;
-    const locked: Partial<Record<Tool, string>> = {};
-    if (!ONLINE_URL) locked.rankings = 'Online service is unavailable in this build.';
-    if (!this.ownModels.length) locked.xray = 'Train your own model first.';
-    else if (!this.gate.isNear(this.player.position, 9)) locked.xray = 'Available at the Sentence Door.';
-    if (this.activeNearbyTerminal?.type !== 'reactor') locked.reactor = 'Available at the Attention Reactor.';
+    const locked: Partial<Record<Tool, MessageKey>> = {};
+    if (!ONLINE_URL) locked.rankings = 'offline';
+    if (!this.ownModels.length) locked.xray = 'trainFirst';
+    else if (!this.gate.isNear(this.player.position, 9)) locked.xray = 'door';
+    if (this.activeNearbyTerminal?.type !== 'reactor') locked.reactor = 'atReactor';
     this.navigationRoot.render(React.createElement(Navigation, {
       key: surface,
       surface,
@@ -843,7 +844,7 @@ export class NeuroArenaGame {
       locked,
       onClose: () => this.backFromNavigation(),
       onPick: target => this.pickNavigation(target),
-      worldSettings: surface === 'settings' ? React.createElement(WorldPreferences, this.lumenProps()) : undefined
+      worldSettings: surface === 'settings' ? translate => React.createElement(WorldPreferences, { ...this.lumenProps(), translate }) : undefined
     }));
   }
 

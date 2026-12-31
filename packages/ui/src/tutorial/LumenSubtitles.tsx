@@ -91,42 +91,42 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onOpen
   );
 };
 
-export const WorldPreferences: React.FC<LumenSubtitlesProps> = ({ director, onExportTelemetry, performanceSettings: perf, looks, artStyles }) => (
+export const WorldPreferences: React.FC<LumenSubtitlesProps & { translate?: (text: string) => string }> = ({ director, onExportTelemetry, performanceSettings: perf, looks, artStyles, translate: t = text => text }) => (
   <div className="na-world-preferences">{perf && (
             <>
-              <Chips id="quality" label="Quality" value={perf.overrideMode} options={QUALITY} onPick={perf.onChangeOverride} />
-              {perf.onChangeTrainerOverride && <Chips id="trainer" label="Train on" value={perf.trainerOverride ?? 'auto'} options={TRAINER} onPick={perf.onChangeTrainerOverride} />}
+              <Chips id="quality" label={t('Quality')} value={perf.overrideMode} options={QUALITY.map(([id, text]) => [id, t(text)] as const)} onPick={perf.onChangeOverride} />
+              {perf.onChangeTrainerOverride && <Chips id="trainer" label={t('Train on')} value={perf.trainerOverride ?? 'auto'} options={TRAINER.map(([id, text]) => [id, t(text)] as const)} onPick={perf.onChangeTrainerOverride} />}
               {(perf.trainingBackend !== 'webgpu' || perf.trainerOverride === 'cpu') && (
                 <p data-testid="settings-compatibility-mode-banner">
-                  Training on the CPU uses a smaller model and takes about {Math.max(1, Math.round((perf.estimatedRunSec ?? 60) / 60))} min per run.
+                  {t('Training on the CPU uses a smaller model and takes about {minutes} min per run.').replace('{minutes}', String(Math.max(1, Math.round((perf.estimatedRunSec ?? 60) / 60))))}
                 </p>
               )}
             </>
           )}
           {artStyles && (
             <fieldset data-setting="art">
-              <legend>Art style</legend>
-              {artStyles.options.map((o) => <button key={o.id} className="na-chip" aria-pressed={artStyles.value === o.id} title={o.hint} onClick={() => artStyles.onPick(o.id)}>{o.label}</button>)}
+              <legend>{t('Art style')}</legend>
+              {artStyles.options.map((o) => <button key={o.id} className="na-chip" aria-pressed={artStyles.value === o.id} title={t(o.hint)} onClick={() => artStyles.onPick(o.id)}>{t(o.label)}</button>)}
             </fieldset>
           )}
           {looks && (
             <fieldset data-setting="suit">
-              <legend>Suit</legend>
+              <legend>{t('Suit')}</legend>
               {looks.options.map((o) => (
-                <button key={o.id} className="na-chip" aria-pressed={looks.value === o.id} disabled={!o.unlocked} title={o.hint} onClick={() => looks.onPick(o.id)}>
-                  {o.label}{o.unlocked ? '' : ' (locked)'}
+                <button key={o.id} className="na-chip" aria-pressed={looks.value === o.id} disabled={!o.unlocked} title={t(o.hint)} onClick={() => looks.onPick(o.id)}>
+                  {t(o.label)}{o.unlocked ? '' : ` (${t('Locked')})`}
                 </button>
               ))}
             </fieldset>
           )}
           {perf && (
             <label>
-              <input data-setting="diagnostics" type="checkbox" checked={perf.showFpsCounter} onChange={(e) => perf.onToggleFpsCounter(e.target.checked)} /> Show frame rate and engine diagnostics
+              <input data-setting="diagnostics" type="checkbox" checked={perf.showFpsCounter} onChange={(e) => perf.onToggleFpsCounter(e.target.checked)} /> {t('Show frame rate and engine diagnostics')}
             </label>
           )}
           <div>
-            <Button size="sm" onClick={() => director.replayTutorial()}>Restart the guide</Button>{' '}
-            {onExportTelemetry && <Button size="sm" onClick={onExportTelemetry}>Export session log</Button>}
+            <Button size="sm" onClick={() => director.replayTutorial()}>{t('Restart the guide')}</Button>{' '}
+            {onExportTelemetry && <Button size="sm" onClick={onExportTelemetry}>{t('Export session log')}</Button>}
           </div>
 
   </div>
