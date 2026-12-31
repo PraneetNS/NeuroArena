@@ -4,11 +4,19 @@
 
 Everything runs in the browser: the 3D world, the training and the finished model. It needs no server and no account; an optional online service keeps saves and rankings.
 
+**[Play it now at neuroarena.in](https://neuroarena.in)** · [Contribute](#contribute) · [Open issues](https://github.com/PraneetNS/NeuroArena/issues)
+
 ![The clearing where the game begins](docs/screenshots/play/arrival.jpg)
 
 | Collect | Clean | Train | Talk |
 | :---: | :---: | :---: | :---: |
 | ![Sweeping up pages](docs/screenshots/play/sweep.jpg) | ![The Vault](docs/screenshots/play/vault.jpg) | ![The Camp while a model trains](docs/screenshots/play/camp.jpg) | ![The Oracle speaking with the player's model](docs/screenshots/play/oracle.jpg) |
+
+## Why it exists
+
+Most people use language models without ever seeing how one is made. Here you make one yourself: you choose the text, train on your own computer, and see at once why good data matters. The numbers on screen are measured, never scripted.
+
+**Built with** TypeScript, React 19, three.js (WebGPU with a WebGL 2 fallback), hand-written WGSL and WebAssembly for training, Vite, and Hono with PostgreSQL for the optional online service.
 
 ## How it plays
 
@@ -148,11 +156,29 @@ The Hub shows why location, model or network requirements apply to a tool. The S
 
 [UX audit and contact sheets](docs/UX_AUDIT.md) · [Design system](docs/DESIGN_SYSTEM.md)
 
+## Contribute
+
+NeuroArena takes part in **Winter of Code Social**, and beginners are welcome. You do not need to know machine learning or 3D graphics.
+
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md): setup, how to claim an issue, and our rules on AI tools.
+2. Pick an open issue: [`level 1`](https://github.com/PraneetNS/NeuroArena/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22level%201%22) to start, then [`level 2`](https://github.com/PraneetNS/NeuroArena/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22level%202%22) and [`level 3`](https://github.com/PraneetNS/NeuroArena/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22level%203%22).
+3. Ask questions in our forum under **#find-a-project** on the [Code Social Discord server](https://discord.gg/YnpzWStDVz).
+
+| You like | Look at |
+| --- | --- |
+| Interfaces, React, CSS | `packages/ui`, [design system](docs/DESIGN_SYSTEM.md) |
+| Games and 3D | `apps/game`, `packages/engine` |
+| Machine learning | `packages/ml-core` |
+| Back end | `apps/server`, `apps/edge` |
+| Writing and teaching | the Codex in `packages/game-core/src/tutorial`, `docs` |
+
 ## Run it
 
-You need Node.js 22.15 or newer and pnpm. Chrome or Edge gives you WebGPU; other browsers fall back to WebGL 2 and CPU training.
+You need Node.js 22.15 or newer and pnpm 12 (`npm install --global pnpm@12.16.1`). Chrome or Edge gives you WebGPU; other browsers fall back to WebGL 2 and CPU training.
 
 ```bash
+git clone https://github.com/PraneetNS/NeuroArena.git
+cd NeuroArena
 pnpm install
 pnpm dev:game        # http://localhost:3000
 ```
@@ -222,5 +248,3 @@ Pages, progress and models are stored in your browser. Nothing is uploaded unles
 ## Licences
 
 Code is released under the [MIT License](LICENSE). See [LICENSES.md](LICENSES.md) for third-party asset and library licences. The hero is a CC0 model by Quaternius. All texts are in the public domain.
-
-To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).

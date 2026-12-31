@@ -1,0 +1,26 @@
+name: WOCS labels
+
+# Winter of Code Social gives points only if the labels are there before the merge, spelled exactly.
+# This reads the event and runs no code from the pull request, so pull_request_target is safe here.
+on:
+  pull_request_target:
+    types: [opened, reopened, labeled, unlabeled, synchronize]
+
+permissions: {}
+
+jobs:
+  labels:
+    name: ready to merge for WOCS
+    if: github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          levels=$(jq '[.[] | select(. == "level 1" or . == "level 2" or . == "level 3")] | length' <<< "$LABELS")
+          if jq -e 'any(.[]; . == "wocs")' <<< "$LABELS" > /dev/null && [ "$levels" = 1 ]; then
+            echo "Labelled for WOCS."
+          else
+            echo "::error::Maintainers: add 'wocs' and exactly one of 'level 1', 'level 2', 'level 3' before merging, or the contributor gets no points."
+            exit 1
+          fi
