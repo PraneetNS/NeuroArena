@@ -55,6 +55,7 @@ export interface EnvironmentStats {
 }
 
 export class EnvironmentManager {
+  private softwareRendering = false;
   public scene: THREE.Scene;
   public camera: THREE.PerspectiveCamera;
   public renderer: THREE.WebGPURenderer;
@@ -182,10 +183,12 @@ export class EnvironmentManager {
     // 4. Update Fog & Light Shafts
     this.fog.enabled = this.features.fog;
     this.fog.enableLightShafts = this.features.lightShafts && QUALITY_TIER_TABLE[this.currentQuality].lightShafts;
-    this.fog.update(timeState);
+    this.fog.useDepthShafts = this.features.postProcessing && this.postProcessing.isSupported && this.postProcessing.usesDepthEffects;
+    this.fog.update(timeState, dt, playerPos);
+    this.fog.updateShaftPass(this.postProcessing);
 
     // 5. Update Grass System & Player Trampling
-    if (this.features.grass) {
+    if (this.features.grass && !this.softwareRendering) {
       this.grass.group.visible = true;
       this.grass.setWindStrength(this.windStrength);
       this.grass.update(elapsedTime, this.camera.position, playerPos, timeState);
@@ -219,7 +222,7 @@ export class EnvironmentManager {
     }
 
     // Dynamic Shadows
-    this.sunLight.castShadow = this.features.shadows && QUALITY_TIER_TABLE[this.currentQuality].shadowQuality === 'cascaded';
+    this.sunLight.castShadow = !this.softwareRendering && this.features.shadows && QUALITY_TIER_TABLE[this.currentQuality].shadowQuality === 'cascaded';
 
     // Update Time of Day Color LUT Grading
     if (this.features.postProcessing) {
@@ -228,8 +231,12 @@ export class EnvironmentManager {
   }
 
   public render(): void {
-    if (this.features.postProcessing && this.postProcessing.isSupported && (this.postProcessing.isStyled || this.currentQuality === 'medium' || this.currentQuality === 'high')) {
-      this.postProcessing.render();
+    const post = this.postProcessing;
+    // The terrain and sky shaders already draw the blueprint grid without its screen-space outlines.
+    const styled = post.isStyled && !(this.softwareRendering && post.isBlueprint);
+    const enhanced = !this.softwareRendering && (this.currentQuality === 'medium' || this.currentQuality === 'high');
+    if (this.features.postProcessing && post.isSupported && (post.isTransitioning || styled || enhanced)) {
+      post.render();
     } else {
       this.renderer.render(this.scene, this.camera);
     }
@@ -238,10 +245,17 @@ export class EnvironmentManager {
   public setQualityTier(tier: QualityTier): void {
     this.currentQuality = tier;
     this.grass.setQuality(tier);
-    this.foliage.setQuality(tier);
+    this.foliage.setQuality(tier, this.softwareRendering);
     this.fog.setQuality(tier);
     this.particles.setQuality(tier);
     this.postProcessing.setQuality(tier);
+  }
+
+  public enableSoftwareRendering(): void {
+    this.softwareRendering = true;
+    this.sky.useSoftwareSky();
+    this.fog.useDistanceFog();
+    this.foliage.setQuality(this.currentQuality, true);
   }
 
   public queryFoliage(x: number, z: number, radius: number): FoliageObject[] {

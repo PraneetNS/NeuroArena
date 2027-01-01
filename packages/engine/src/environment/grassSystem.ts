@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, cameraPosition, cos, float, max, mix, positionGeometry, sin, smoothstep, texture, uniform, varying, vec3, vec4
+  Fn, attribute, cameraPosition, cos, dot, float, max, mix, positionGeometry, sin, smoothstep, texture, uniform, varying, vec3, vec4
 } from 'three/tsl';
 import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
 import { WATER_LEVEL, getTerrainHeight } from '../terrain/noise.js';
@@ -74,6 +74,8 @@ export class GrassSystem {
 
   private uTime = uniform(0);
   private uLight = uniform(new THREE.Color(1, 1, 1));
+  private uSunDirection = uniform(new THREE.Vector3(0, 1, 0));
+  private uTransmittedLight = uniform(new THREE.Color(0, 0, 0));
   private uPlayer = uniform(new THREE.Vector3(0, -999, 0));
   private uRadius = uniform(40);
   private uWind = uniform(0.65);
@@ -117,6 +119,8 @@ export class GrassSystem {
     const vBlade = varying(aBlade);
     const vFlower = varying(aTint.w);
     const vGust = varying(gust);
+    // Thin leaves and petals transmit more light toward the viewer when backlit.
+    const vBacklit = varying(max(dot(aPlace.xyz.sub(cameraPosition).normalize(), this.uSunDirection), float(0)).pow(3));
     mat.colorNode = Fn(() => {
       const h = vBlade.x;
       const leaf = vTint.mul(mix(float(0.5), float(1.18), h)).mul(vGust.sub(0.5).mul(h).mul(0.45).add(1));
@@ -126,7 +130,8 @@ export class GrassSystem {
         mix(vec3(FLOWERS[2].r, FLOWERS[2].g, FLOWERS[2].b), vec3(FLOWERS[3].r, FLOWERS[3].g, FLOWERS[3].b), hue.sub(2).clamp(0, 1)),
         hue.sub(1).clamp(0, 1)
       );
-      return vec4(mix(leaf, petal, vBlade.y).mul(this.uLight), 1);
+      const pigment = mix(leaf, petal, vBlade.y);
+      return vec4(pigment.mul(this.uLight.add(this.uTransmittedLight.mul(vBacklit.mul(h)))), 1);
     })();
     return mat;
   }
@@ -219,6 +224,8 @@ export class GrassSystem {
     this.uTime.value = time;
     this.uPlayer.value.copy(playerPos);
     writeGroundLight(state, this.uLight.value);
+    this.uSunDirection.value.copy(state.keyDirection);
+    this.uTransmittedLight.value.copy(state.keyColor).multiplyScalar(this.sparse ? 0 : Math.min(0.44, state.keyIntensity * 0.18));
 
     const cx = Math.floor(cameraPos.x / CELL);
     const cz = Math.floor(cameraPos.z / CELL);

@@ -5,11 +5,12 @@
 
 import * as THREE from 'three/webgpu';
 import { TerrainChunk } from './terrainChunk.js';
-import { createTerrainMaterial } from './terrainMaterial.js';
+import { createTerrainMaterial, updateSoftwareTerrainLight } from './terrainMaterial.js';
 import {
   buildChunkMesh, buildVista, ChunkBuildRequest, ChunkBuildResponse, DEPTH_MAP_SIZE, VistaBuildRequest, VistaBuildResponse
 } from './terrainWorker.js';
 import { getTerrainHeight, getTerrainNormal, getTerrainSlope } from './noise.js';
+import type { TimeOfDayState } from '../environment/timeOfDay.js';
 
 import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
 export type { QualityTier } from '../capability/qualityTiers.js';
@@ -70,18 +71,19 @@ export class TerrainManager {
   private worker: Worker | null = null;
   private pendingRequests: Map<string, TerrainChunk> = new Map();
   private requestId = 0;
+  private readonly vistaSegments: number;
 
-  constructor(qualityTier: QualityTier = 'high') {
-    this.qualityTier = qualityTier;
-    this.quality = QUALITY_PRESETS[qualityTier];
+  constructor(qualityTier: QualityTier = 'high', private readonly software = false) {
+    this.setQualityTier(qualityTier);
+    this.vistaSegments = software ? 48 : 112;
 
     // 1. Initialize TSL Terrain Node Material
-    this.material = createTerrainMaterial();
-    this.vistaMaterial = createTerrainMaterial({ vista: true });
+    this.material = createTerrainMaterial({ software });
+    this.vistaMaterial = createTerrainMaterial({ vista: true, software });
 
     // 2. Initialize Web Worker for off-thread mesh generation
     this.initWorker();
-    const request: VistaBuildRequest = { vista: true, segments: 112, worldSize: this.worldSize };
+    const request: VistaBuildRequest = { vista: true, segments: this.vistaSegments, worldSize: this.worldSize };
     if (this.worker) this.worker.postMessage(request);
     else queueMicrotask(() => this.addVista(buildVista(request.segments, request.worldSize)));
   }
@@ -96,6 +98,8 @@ export class TerrainManager {
     this.vistaMesh = new THREE.Mesh(geometry, this.vistaMaterial);
     this.vistaMesh.name = 'terrain-vista';
     this.vistaMesh.frustumCulled = false;
+    // Let nearby chunks fill depth first so the vista is shaded only through gaps and at the horizon.
+    if (this.software) this.vistaMesh.renderOrder = 1;
     this.group.add(this.vistaMesh);
 
     const depth = new THREE.DataTexture(data.depth as Uint8Array<ArrayBuffer>, DEPTH_MAP_SIZE, DEPTH_MAP_SIZE, THREE.RedFormat, THREE.UnsignedByteType);
@@ -121,7 +125,7 @@ export class TerrainManager {
         this.worker = null;
         for (const chunk of this.pendingRequests.values()) chunk.isPending = false;
         this.pendingRequests.clear();
-        if (!this.vistaMesh) this.addVista(buildVista(112, this.worldSize));
+        if (!this.vistaMesh) this.addVista(buildVista(this.vistaSegments, this.worldSize));
       };
     } catch (err) {
       console.warn('Web Workers not available in this environment, using sync generation:', err);
@@ -147,8 +151,8 @@ export class TerrainManager {
   }
 
   public setQualityTier(tier: QualityTier): void {
-    this.qualityTier = tier;
-    this.quality = QUALITY_PRESETS[tier];
+    this.qualityTier = this.software ? 'ultra-low' : tier;
+    this.quality = QUALITY_PRESETS[this.qualityTier];
   }
 
   public hasGroundAt(x: number, z: number): boolean {
@@ -161,6 +165,18 @@ export class TerrainManager {
 
   public getQualityConfig(): QualityConfig {
     return this.quality;
+  }
+
+  public updateLighting(light: TimeOfDayState, sun: boolean, waterLevel: number, caustics: boolean): void {
+    if (this.software) {
+      updateSoftwareTerrainLight(light, sun);
+      return;
+    }
+    const direction = light.keyDirection;
+    const height = Math.max(0.25, direction.y);
+    const strength = sun && caustics && QUALITY_TIER_TABLE[this.qualityTier].waterQuality === 'refraction'
+      ? Math.min(1, light.sunIntensity * Math.max(0, light.sunDirection.y) * 0.6) : 0;
+    this.material.userData.uCaustics.value.set(waterLevel, strength, direction.x / height, direction.z / height);
   }
 
   /**
@@ -263,6 +279,7 @@ export class TerrainManager {
     chunk.isPending = true;
     const requestKey = `${chunk.key}:${++this.requestId}`;
     this.pendingRequests.set(requestKey, chunk);
+    const segments = this.software && lod === 2 ? 4 : undefined;
 
     if (this.worker) {
       const req: ChunkBuildRequest = {
@@ -271,12 +288,13 @@ export class TerrainManager {
         chunkZ: chunk.chunkZ,
         chunkSize: this.chunkSize,
         lod,
+        segments,
         skirtDepth: 12.0
       };
       this.worker.postMessage(req);
     } else {
       // Synchronous fallback
-      const mesh = buildChunkMesh(chunk.chunkX, chunk.chunkZ, this.chunkSize, lod, 12.0);
+      const mesh = buildChunkMesh(chunk.chunkX, chunk.chunkZ, this.chunkSize, lod, 12.0, segments);
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(mesh.positions, 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(mesh.normals, 3));

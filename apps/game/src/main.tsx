@@ -19,6 +19,7 @@ import { applyInterfaceSettings } from './interface/settings.js';
 import { fontUrls } from '@na/ui/design/fonts.js';
 import { isCalm } from '@na/ui/motion/ease.js';
 import { titleAudio } from './landing/titleAudio.js';
+import { getAvatarChoice, saveAvatarChoice, type AvatarId } from './avatarPreference.js';
 
 /** Set before a reload that continues straight into the world with a save that was just replaced. */
 const ENTER_KEY = 'na_enter_after_reload';
@@ -43,6 +44,7 @@ const isDirectLaunch = () => {
 };
 
 const DuelPage = React.lazy(() => import('@na/ui/lab/DuelPage.js'));
+const CharacterStudio = React.lazy(() => import('./landing/CharacterStudio.js'));
 
 /** Forgets the challenge so a reload does not start it again. */
 const clearDuel = () => history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -50,7 +52,7 @@ type Game = Awaited<ReturnType<typeof import('./gameWorldBootstrap.js').initApp>
 
 export const AppRoot: React.FC = () => {
   const [duel, setDuel] = useState<Duel | null>(() => duelFromHash(window.location.hash));
-  const [appState, setAppState] = useState<'gate' | 'loading' | 'running' | 'duel'>(
+  const [appState, setAppState] = useState<'gate' | 'avatar' | 'loading' | 'running' | 'duel'>(
     isDirectLaunch() ? 'loading' : 'gate'
   );
   const [loadProgress, setLoadProgress] = useState(10);
@@ -58,6 +60,7 @@ export const AppRoot: React.FC = () => {
   const [diagModal, setDiagModal] = useState<CapabilityReportModal | null>(null);
   const [previewLive, setPreviewLive] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const avatar = useRef(getAvatarChoice());
   const boot = useRef<Promise<Game> | null>(null);
   const entering = useRef(false);
   const saveReplaced = useRef(false);
@@ -82,6 +85,12 @@ export const AppRoot: React.FC = () => {
   }, [appState]);
 
   useEffect(() => {
+    let current = true;
+    void boot.current?.then(game => { if (current) game?.pauseTitlePreview(appState === 'avatar'); }, () => {});
+    return () => { current = false; };
+  }, [appState]);
+
+  useEffect(() => {
     // Set up diagnostics modal container
     const diagContainer = document.createElement('div');
     diagContainer.id = 'na-diag-modal-container';
@@ -99,7 +108,7 @@ export const AppRoot: React.FC = () => {
     const onHash = () => {
       const next = duelFromHash(window.location.hash);
       if (!next) return;
-      if (appState === 'gate' || appState === 'duel') {
+      if (appState === 'gate' || appState === 'duel' || appState === 'avatar') {
         setDuel(next);
         setAppState('gate');
       } else if (window.confirm(`Leave the world to play ${next.name}'s challenge? Your pages and finished models are saved; a model still in training is not.`)) window.location.reload();
@@ -128,7 +137,8 @@ export const AppRoot: React.FC = () => {
 
     try {
       const game = await startBoot(false);
-      game?.enterFromTitle();
+      await game?.selectAvatar(avatar.current);
+      game?.enterFromTitle(appState === 'avatar');
       setLoadProgress(100);
       setLoadStepLabel('Ready');
 
@@ -173,6 +183,7 @@ export const AppRoot: React.FC = () => {
       {appState === 'gate' && (
         <CapabilityGate
           onLaunchGame={launchEngine}
+          onChooseCharacter={() => setAppState('avatar')}
           live={previewLive}
           onPreview={previewWorld}
           onSaveReplaced={() => { saveReplaced.current = true; }}
@@ -180,6 +191,20 @@ export const AppRoot: React.FC = () => {
           onAcceptDuel={() => setAppState('duel')}
           onOpenDiagnostics={handleOpenDiagnostics}
         />
+      )}
+
+      {appState === 'avatar' && (
+        <Suspense fallback={<LoadingScreen progress={35} stepLabel="Opening character studio" />}>
+          <CharacterStudio
+            initial={avatar.current}
+            onBack={() => setAppState('gate')}
+            onEnter={(choice: AvatarId) => {
+              avatar.current = choice;
+              saveAvatarChoice(choice);
+              void launchEngine();
+            }}
+          />
+        </Suspense>
       )}
 
       {appState === 'duel' && duel && (

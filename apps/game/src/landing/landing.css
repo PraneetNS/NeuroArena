@@ -9,6 +9,34 @@
 }
 .na-title main { position: relative; width: min(600px, 100%); }
 .na-title[data-live='true'] { background: transparent; }
+.na-title-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.na-title-aurora::before {
+  content: '';
+  position: absolute;
+  inset: -12% -8% 15% 24%;
+  background:
+    radial-gradient(ellipse at 66% 20%, rgba(78, 213, 221, 0.22), transparent 54%),
+    radial-gradient(ellipse at 86% 49%, rgba(118, 91, 213, 0.21), transparent 51%),
+    radial-gradient(ellipse at 46% 67%, rgba(34, 189, 146, 0.15), transparent 55%);
+  clip-path: inset(0 round 32% 68% 47% 53%);
+  animation: na-title-aurora 18s ease-in-out infinite alternate;
+}
+@keyframes na-title-aurora {
+  to { transform: translate(4%, 7%) scale(1.1); clip-path: inset(0 round 59% 41% 66% 34%); }
+}
+@supports (animation-timeline: scroll(nearest block)) {
+  .na-title-aurora, .na-title-tokens {
+    animation: na-title-depth linear both;
+    animation-timeline: scroll(nearest block);
+  }
+  .na-title-tokens { --na-title-depth: 34px; }
+}
+@keyframes na-title-depth { to { translate: 0 var(--na-title-depth, 76px); } }
 body:has(.na-title) #app-ui-container { visibility: hidden; }
 .na-title h1, .na-loading h1 { margin: 0; font: 700 clamp(52px, 8.2vw, 112px)/0.94 var(--na-font-display); letter-spacing: -0.035em; color: #fff; }
 /* The second half is still only drawn: you are here to build it. */
@@ -21,6 +49,10 @@ body:has(.na-title) #app-ui-container { visibility: hidden; }
 .na-title-actions { display: flex; flex-wrap: wrap; gap: var(--na-space-2); }
 .na-title .enter { padding-inline: var(--na-space-6); min-block-size: var(--na-touch-target); }
 .na-title main > h1 { animation: na-title-reveal var(--na-duration-cinematic) var(--na-ease-emphasized) both; }
+.na-title h1 span { display: inline-block; transform-origin: left center; animation: na-title-type 700ms var(--na-ease-emphasized) both; }
+@keyframes na-title-type { from { transform: scaleX(.94); opacity: .6; } }
+.na-title-actions > :nth-child(1) { animation: na-title-reveal 340ms var(--na-ease-emphasized) 90ms backwards; }
+.na-title-actions > :nth-child(2) { animation: na-title-reveal 340ms var(--na-ease-emphasized) 140ms backwards; }
 .na-title .more summary { min-block-size: var(--na-touch-target); }
 .na-title .under { margin: 14px 0 0; max-width: 40em; font-size: var(--na-text-sm); line-height: 1.5; color: var(--na-text-secondary); }
 .na-title .challenge { margin: 24px 0 6px; padding: 20px 24px 24px; background: rgba(13, 17, 23, 0.94); border: 1px solid var(--na-accent); border-radius: var(--na-radius-lg); }
@@ -66,9 +98,11 @@ body:has(.na-title) #app-ui-container { visibility: hidden; }
 @media (max-width: 900px), (max-height: 560px) { .na-title-tokens, .na-title-bit { display: none; } }
 @media (prefers-reduced-motion: reduce) { .na-title-tokens { display: none; } }
 [data-reduced-motion='true'] .na-title-tokens { display: none; }
+[data-reduced-motion='true'] :is(.na-title-aurora, .na-title-aurora::before, .na-title h1 span, .na-title-actions > *) { animation: none; }
 @keyframes na-title-reveal { from { opacity: 0; scale: .985; } }
 @keyframes na-load-hand-off { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .na-title main > h1, .na-load-tip { animation: none; }
+  .na-title-aurora, .na-title-aurora::before, .na-title h1 span, .na-title-actions > * { animation: none; }
   .na-loading[data-complete='true'] { animation-duration: 90ms; }
 }

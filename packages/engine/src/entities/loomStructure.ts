@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { getLandmarkEnvironment } from '../render/landmarkEnvironment.js';
 
 export class LoomStructure {
   public group: THREE.Group;
@@ -76,7 +77,9 @@ export class LoomStructure {
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xc8963e,
       roughness: 0.35,
-      metalness: 0.15,
+      metalness: 0.74,
+      envMap: getLandmarkEnvironment(),
+      envMapIntensity: 0.7,
       emissive: 0x4a3410,
       emissiveIntensity: 0.2
     });

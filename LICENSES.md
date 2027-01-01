@@ -40,6 +40,15 @@ Low-poly stylized nature models (Pines, Broadleaf Oaks, Boulders, Cliff Rocks) a
 - **Embedded Animations**: `Idle`, `Walk`, `Run`, `Jump`, `Jump_Land`, `Punch` (gather), `No` (turn-in-place), `Wave`, `Duck`, `Death`
 - **License**: **Creative Commons Zero (CC0 1.0 Universal / Public Domain Dedication)**
 
+## Aren and Mira
+
+- **Assets:** `models/aren.glb` and `models/mira.glb`
+- **Source:** MakeHuman's [base mesh, adult morphs, rig joint landmarks, and weights](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data), CC0 1.0 Universal. See the [MakeHuman asset license](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md).
+- The source builder reads `3dobjs/base.obj`, `rigs/default.mhskel`, `rigs/default_weights.mhw`, `targets/macrodetails/african-male-young.target`, and `targets/macrodetails/asian-female-young.target` from that revision.
+- **CC0 system assets:** Fitted `short03`, `ponytail01`, `eyebrow001`, `low-poly` eyes with the `brownlight` texture, and `shoes02`. Face colors use the `young_african_male` and `young_asian_female` atlases. These source folders come from the [MakeHuman System Assets pack](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html). The tailored fabric maps, armor, expressions, and shared motion are NeuroArena work.
+- **Encoding:** Binary glTF with Draco geometry and Basis Universal KTX2 textures. The glTF Draco wrapper and WASM decoder are from Three.js r170 and Google Draco under Apache 2.0.
+- **Gameplay LODs:** `models/aren-lite.glb` and `models/mira-lite.glb` reuse these avatars' rig and animations. `scripts/build_avatar_lods.mjs` simplifies the shipped meshes and bakes their color maps into a 512px atlas.
+
 ## Basis Universal Transcoder
 
 - `basis_transcoder.js` & `basis_transcoder.wasm`

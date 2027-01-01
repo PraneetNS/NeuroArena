@@ -20,6 +20,7 @@ import { CampScroll } from './scroll.js';
 import { MentorsNotes } from './mentorsNotes.js';
 import { CampAudio } from './campAudio.js';
 import { OracleStone } from '../entities/oracleStone.js';
+import { AvatarTelemetry } from '../characters/avatarTelemetry.js';
 import { LayerDiagnostics, Finding } from '@na/ml-core';
 
 export interface CampStepStats {
@@ -69,6 +70,7 @@ export class CampScene {
   public scroll: CampScroll;
   public mentorsNotes: MentorsNotes;
   public oracleStone: OracleStone;
+  public trainingProjection: AvatarTelemetry;
 
   // Lighting
   private dirLight: THREE.DirectionalLight;
@@ -167,6 +169,9 @@ export class CampScene {
     this.lantern = new LossLantern();
     this.lantern.group.position.set(1.9, 0.86, 0.4); // On workbench right
     this.scene.add(this.lantern.group);
+    this.trainingProjection = new AvatarTelemetry();
+    this.trainingProjection.group.position.set(0.15, 0.52, 0.10);
+    this.lantern.group.add(this.trainingProjection.group);
 
     this.scroll = new CampScroll();
     this.scroll.group.position.set(2.4, 0.87, -0.1); // On workbench table
@@ -762,17 +767,29 @@ export class CampScene {
   }
 
   public dispose(): void {
-    if (this.stressParticles) {
-      this.scene.remove(this.stressParticles);
-      this.stressParticles.geometry.dispose();
-      (this.stressParticles.material as THREE.Material).dispose();
-      this.stressParticles = null;
-    }
     this.audio.stop();
-    this.orrery.dispose();
-    this.lantern.dispose();
-    this.slate.dispose();
-    this.scroll.dispose();
-    this.mentorsNotes.dispose();
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
+    const canvases = new Set<THREE.CanvasTexture>();
+    this.scene.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      if (mesh.geometry && !(object as THREE.Sprite).isSprite) geometries.add(mesh.geometry);
+      if (Array.isArray(mesh.material)) mesh.material.forEach(material => materials.add(material));
+      else if (mesh.material) materials.add(mesh.material);
+      if (object instanceof THREE.Light && 'shadow' in object) {
+        (object.shadow as THREE.LightShadow | undefined)?.dispose();
+      }
+    });
+    for (const material of materials) {
+      for (const value of Object.values(material)) {
+        // The Oracle's HDR and baked shading data textures are shared with the overworld.
+        if (value instanceof THREE.CanvasTexture) canvases.add(value);
+      }
+      material.dispose();
+    }
+    for (const geometry of geometries) geometry.dispose();
+    for (const canvas of canvases) canvas.dispose();
+    this.stressParticles = null;
+    this.scene.clear();
   }
 }

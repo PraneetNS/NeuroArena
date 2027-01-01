@@ -49,6 +49,8 @@ export * from './characters/characterGenerator.js';
 export * from './characters/characterAnimator.js';
 export * from './characters/gradientCompanion.js';
 export * from './characters/archetypes.js';
+export * from './characters/avatarAsset.js';
+export * from './characters/avatarTelemetry.js';
 
 // Benchmark Harness
 export * from './benchmark/benchmarkHarness.js';

@@ -33,9 +33,18 @@ export class SkySystem {
     this.mesh.renderOrder = -100;
   }
 
-  private createSkyMaterial(): THREE.MeshBasicNodeMaterial {
+  public useSoftwareSky(): void {
+    this.material.dispose();
+    this.material = this.createSkyMaterial(true);
+    this.mesh.material = this.material;
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = new THREE.SphereGeometry(2200, 12, 8);
+    // The dome has depth writes off. Draw it behind opaque geometry without shading covered pixels.
+    this.mesh.renderOrder = 2;
+  }
+
+  private createSkyMaterial(software = false): THREE.MeshBasicNodeMaterial {
     const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
-    const noise = getDetailNoise();
 
     mat.colorNode = Fn(() => {
       const ray = normalize(positionWorld.sub(cameraPosition));
@@ -45,6 +54,15 @@ export class SkySystem {
       const base = mix(this.uHorizonColor, this.uZenithColor, smoothstep(float(0.02), float(0.62), up));
 
       const cosSun = max(float(0), dot(ray, this.uSunDirection));
+      if (software) {
+        const sun = smoothstep(float(0.94), float(1), cosSun).mul(0.22)
+          .add(smoothstep(float(0.99925), float(0.9996), cosSun).mul(5)).mul(this.uDaylight);
+        const moon = smoothstep(float(0.9991), float(0.9994), dot(ray, this.uMoonDirection))
+          .mul(float(1).sub(this.uDaylight));
+        return vec4(base.add(this.uSunColor.mul(sun)).add(moon)
+          .mul(mix(float(1), float(0.22), blueprintGrid.on)), 1);
+      }
+      const noise = getDetailNoise();
       const halo = cosSun.pow(6).mul(0.16).add(cosSun.pow(48).mul(0.3));
       const disc = smoothstep(float(0.99925), float(0.9996), cosSun).mul(5);
       const sun = this.uSunColor.mul(halo.add(disc)).mul(this.uDaylight);

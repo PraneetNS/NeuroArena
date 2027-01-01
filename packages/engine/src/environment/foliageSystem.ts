@@ -17,6 +17,7 @@ export interface FoliageObject {
   position: THREE.Vector3;
   /** Solid radius for collision; 0 means walk-through. */
   radius: number;
+  height: number;
   rotationY: number;
   scale: number;
   color: THREE.Color;
@@ -215,7 +216,9 @@ export class FoliageSystem {
   constructor() {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     for (const type of Object.keys(GEOMETRY) as FoliageType[]) {
-      this.near.set(type, this.createPool(GEOMETRY[type](), material, type, true));
+      const geometry = GEOMETRY[type]();
+      geometry.computeBoundingBox();
+      this.near.set(type, this.createPool(geometry, material, type, true));
       const farGeometry = FAR_GEOMETRY[type];
       if (farGeometry) this.far.set(type, this.createPool(farGeometry(), material, `${type}-far`, false));
     }
@@ -231,6 +234,7 @@ export class FoliageSystem {
   private place(type: FoliageType, x: number, z: number, scale: number, radius: number, rotationY: number, color: THREE.Color, sink = 0): void {
     const object: FoliageObject = {
       id: this.nextId++, type, radius: radius * scale, rotationY, scale, color,
+      height: (this.near.get(type)?.mesh.geometry.boundingBox?.max.y ?? 0) * scale,
       position: new THREE.Vector3(x, getTerrainHeight(x, z) - sink * scale, z)
     };
     const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
@@ -337,10 +341,10 @@ export class FoliageSystem {
     for (const pool of this.far.values()) pool.end();
   }
 
-  public setQuality(tier: QualityTier): void {
+  public setQuality(tier: QualityTier, software = false): void {
     const spec = QUALITY_TIER_TABLE[tier];
-    this.nearDistance = spec.treeNearDistance;
-    this.farDistance = spec.treeFarDistance;
+    this.nearDistance = software ? 24 : spec.treeNearDistance;
+    this.farDistance = software ? 112 : spec.treeFarDistance;
     this.center.setX(NaN);
   }
 

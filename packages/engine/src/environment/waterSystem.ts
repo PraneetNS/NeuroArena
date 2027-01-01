@@ -1,10 +1,11 @@
 /**
  * Painterly water (TSL): depth tint and shoreline foam from the terrain depth map, moving
- * ripples, sky reflection by viewing angle, and sun glitter. A single quad, one draw call.
+ * ripples, sky reflection by viewing angle, and sun glitter. Nearby high-tier water also
+ * samples a quarter-resolution planar reflection of the world.
  */
 import * as THREE from 'three/webgpu';
 import {
-  Fn, cameraPosition, dot, float, max, mix, normalize, positionWorld, sin, smoothstep, texture, uniform, vec3, vec4
+  Fn, cameraPosition, dot, float, max, mix, normalize, positionWorld, reflector, sin, smoothstep, texture, uniform, vec3, vec4
 } from 'three/tsl';
 import { getDetailNoise } from '../render/detailNoise.js';
 import { blueprintGrid } from '../terrain/terrainMaterial.js';
@@ -26,11 +27,25 @@ export class WaterSystem {
   private uHorizon = uniform(new THREE.Color(0xcfe3f0));
   private uZenith = uniform(new THREE.Color(0x3f86d6));
   private depthTexture: ReturnType<typeof texture>;
+  private readonly baseMaterial: THREE.MeshBasicNodeMaterial;
+  private readonly mirrorMaterial: THREE.MeshBasicNodeMaterial;
 
   constructor() {
     const flat = new THREE.DataTexture(new Uint8Array([90]), 1, 1, THREE.RedFormat);
     flat.needsUpdate = true;
     this.depthTexture = texture(flat);
+    const plane = new THREE.Object3D();
+    plane.rotation.x = -Math.PI / 2;
+    this.baseMaterial = this.makeMaterial();
+    this.mirrorMaterial = this.makeMaterial(reflector({ target: plane, resolution: 0.24, bounces: false }));
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE * 2, WORLD_SIZE * 2).rotateX(-Math.PI / 2), this.baseMaterial);
+    this.mesh.name = 'water';
+    this.mesh.position.y = this.waterLevel;
+    this.mesh.add(plane);
+    this.group.add(this.mesh);
+  }
+
+  private makeMaterial(mirror?: ReturnType<typeof reflector>): THREE.MeshBasicNodeMaterial {
     const noise = getDetailNoise();
 
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
@@ -56,7 +71,8 @@ export class WaterSystem {
       const wash = sin(depth.mul(9).sub(t.mul(1.5)).add(r1.x.mul(9))).mul(0.5).add(0.5);
       const foam = float(1).sub(smoothstep(float(0.08), float(0.6), depth)).mul(wash.mul(0.55).add(0.25));
 
-      const surface = mix(body, sky, fresnel).add(this.uKeyColor.mul(glitter));
+      const reflection = mirror ? mix(sky, mirror.rgb, 0.72) : sky;
+      const surface = mix(body, reflection, fresnel).add(this.uKeyColor.mul(glitter));
       const alpha = mix(float(0.55), float(0.95), smoothstep(float(0), float(1.8), depth)).max(fresnel);
       // Blueprint: dark water with glowing ripples along the shore.
       const { on } = blueprintGrid;
@@ -64,10 +80,7 @@ export class WaterSystem {
       return vec4(mix(surface.mul(mix(float(1), float(0.25), on)), crest, foam), alpha);
     })();
 
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE * 2, WORLD_SIZE * 2).rotateX(-Math.PI / 2), material);
-    this.mesh.name = 'water';
-    this.mesh.position.y = this.waterLevel;
-    this.group.add(this.mesh);
+    return material;
   }
 
   /** Depth map covers the 2 km world; outside it the edge texel (open sea or buried) repeats. */
@@ -87,6 +100,10 @@ export class WaterSystem {
   public setWaterLevel(level: number): void {
     this.waterLevel = level;
     this.mesh.position.y = level;
+  }
+
+  public usePlanarReflection(enabled: boolean): void {
+    this.mesh.material = enabled ? this.mirrorMaterial : this.baseMaterial;
   }
 
   public getStats(): { triangles: number; drawCalls: number } {

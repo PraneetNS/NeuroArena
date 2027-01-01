@@ -64,6 +64,7 @@ function isStaticAsset(urlPath) {
   return (
     urlPath.startsWith('/assets/') ||
     urlPath.startsWith('/basis/') ||
+    urlPath.startsWith('/draco/') ||
     urlPath.startsWith('/models/') ||
     urlPath.startsWith('/textures/') ||
     /\.(?:wasm|ktx2|glb|woff2?|png|jpg|jpeg|bin)$/.test(urlPath)
