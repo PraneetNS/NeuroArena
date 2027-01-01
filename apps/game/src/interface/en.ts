@@ -19,6 +19,7 @@ export const en = {
   command_trainer: 'Training device',
   command_art: 'World art style',
   command_suit: 'Suit colour',
+  Accessory: 'Accessory',
   command_diagnostics: 'Frame rate and engine diagnostics',
   utility_settings: 'Settings',
   utilityDetail_settings: 'Change how the game looks, moves and sounds.',

@@ -1,5 +1,5 @@
 /** The Codex: one short page per idea, each with something to try. */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getGapSymbol } from '../components/badgeSymbols.js';
 import {
   CODEX_ENTRIES,
@@ -18,6 +18,7 @@ export interface CodexModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialEntryId?: CodexConceptId;
+  onEntryOpened?: (id: CodexConceptId) => void;
   completedStepIds?: string[];
   playerRuns?: RunSummary[];
   verdictHistory?: VerdictRecord[];
@@ -35,12 +36,14 @@ let lastEntry: CodexConceptId = 'token';
 const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
   onClose,
   initialEntryId = lastEntry,
+  onEntryOpened,
   completedStepIds: _completedStepIds = [],
   playerRuns = [],
   verdictHistory,
   leakQuestState
 }) => {
   const [selectedId, setSelectedId] = useState<CodexConceptId>(initialEntryId);
+  useEffect(() => { onEntryOpened?.(selectedId); }, [onEntryOpened, selectedId]);
 
   // Widget States
   const [sampleText, setSampleText] = useState('This world is made of words.');

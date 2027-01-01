@@ -16,6 +16,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SurfaceType } from './audio.js';
+import type { PlayerAccessoryId } from './characters/types.js';
 
 export type PlayerState = 'idle' | 'walk' | 'run' | 'jump' | 'land' | 'gather' | 'turn_in_place';
 
@@ -92,6 +93,9 @@ export class Player {
   private scarfParticles: VerletParticle[] = [];
   private scarfSegmentLength = 0.32;
   public scarfWindStrength = 1.0;
+  private accessory: PlayerAccessoryId = 'none';
+  private accessoryGroup = new THREE.Group();
+  private headBone: THREE.Bone | null = null;
 
   // Fallback Procedural Rig (active before glTF loads or in headless)
   private fallbackRoot: THREE.Group;
@@ -151,6 +155,7 @@ export class Player {
     scarfGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(scarfCount * 2 * 3).fill(0.577), 3));
     this.scarfMesh = new THREE.Mesh(scarfGeo, new THREE.MeshLambertMaterial({ color: 0xe8833a, side: THREE.DoubleSide }));
     this.scarfMesh.frustumCulled = false;
+    this.scarfMesh.visible = false;
     this.group.add(this.scarfMesh);
 
     // 3. Procedural Fallback Mesh (shown while glTF is loading)
@@ -262,6 +267,8 @@ export class Player {
         const name = obj.name.toLowerCase();
         if (name.includes('hips') || name === 'root') {
           this.hipsBone = obj as THREE.Bone;
+        } else if (name.includes('head') && (obj as THREE.Bone).isBone) {
+          this.headBone = obj as THREE.Bone;
         } else if (name.includes('neck') || name.includes('torso')) {
           if (!this.neckBone || name.includes('neck')) {
             this.neckBone = obj as THREE.Bone;
@@ -294,6 +301,7 @@ export class Player {
       // Hide procedural fallback
       this.fallbackRoot.visible = false;
       this.group.add(this.characterModel);
+      this.attachAccessory();
       this.setSuitColor(this.suitColor);
 
       // Initialize AnimationMixer
@@ -552,7 +560,7 @@ export class Player {
 
     // Step Verlet Scarf trailing behind character
     if (!this.fallbackRoot.visible) this.animTime += dt * 3;
-    this.updateScarf(dt);
+    if (this.scarfMesh.visible) this.updateScarf(dt);
   }
 
   /**
@@ -707,6 +715,61 @@ export class Player {
       if (hex) material.color.set(hex);
       else material.color.copy(material.userData.original);
     });
+  }
+
+  public setAccessory(id: PlayerAccessoryId): void {
+    if (this.accessory === id) return;
+    this.accessory = id;
+    this.scarfMesh.visible = id === 'scarf';
+    if (this.scarfMesh.visible) this.updateScarf(0);
+    this.accessoryGroup.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      object.geometry.dispose();
+      object.material.dispose();
+    });
+    this.accessoryGroup.clear();
+
+    const add = (geometry: THREE.BufferGeometry, color: number, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+      mesh.position.set(x, y, z);
+      this.accessoryGroup.add(mesh);
+      return mesh;
+    };
+    switch (id) {
+      case 'scroll_pack':
+        add(new THREE.BoxGeometry(0.35, 0.32, 0.16), 0x5a3e2d, 0, -0.3, -0.27);
+        add(new THREE.CylinderGeometry(0.05, 0.05, 0.38, 6), 0xe6c58d, 0.09, -0.19, -0.33).rotation.z = 0.45;
+        break;
+      case 'lantern_charm':
+        add(new THREE.OctahedronGeometry(0.075), 0xe8a33d, 0.2, -0.28, 0.24);
+        break;
+      case 'lens_monocle':
+        add(new THREE.TorusGeometry(0.072, 0.015, 4, 8), 0xe8a33d, 0.085, 0.07, 0.23);
+        break;
+      case 'weave_shawl':
+        add(new THREE.CylinderGeometry(0.16, 0.38, 0.21, 8, 1, true), 0x9169bb, 0, -0.12, 0);
+        break;
+      case 'compass_hat':
+        add(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 8), 0x5a3e2d, 0, 0.24, 0);
+        add(new THREE.CylinderGeometry(0.18, 0.22, 0.14, 8), 0x9169bb, 0, 0.31, 0);
+        break;
+      case 'audit_badge':
+        add(new THREE.OctahedronGeometry(0.08), 0x67d5bd, -0.16, -0.22, 0.24).scale.z = 0.35;
+        break;
+    }
+    this.attachAccessory();
+  }
+
+  private attachAccessory(): void {
+    this.accessoryGroup.removeFromParent();
+    if (this.accessoryGroup.children.length === 0) return;
+    const onHead = this.accessory === 'lens_monocle' || this.accessory === 'compass_hat';
+    const bone = onHead ? this.headBone : this.neckBone;
+    const parent = bone ?? (this.characterModel ? this.group : this.fallbackRoot);
+    parent.add(this.accessoryGroup);
+    this.accessoryGroup.position.set(0, bone ? 0 : onHead ? 1.62 : 1.45, 0);
+    const scale = bone?.getWorldScale(new THREE.Vector3());
+    this.accessoryGroup.scale.set(scale ? 1 / scale.x : 1, scale ? 1 / scale.y : 1, scale ? 1 / scale.z : 1);
   }
 
   /** Brightens the carried lantern as daylight fades (0 = day, 1 = night). */

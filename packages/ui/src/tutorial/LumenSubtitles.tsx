@@ -29,6 +29,7 @@ export interface LumenSubtitlesProps {
   performanceSettings?: PerformanceSettingsProps;
   /** Suit colours, some still locked. */
   looks?: { value: string; options: Array<{ id: string; label: string; hint: string; unlocked: boolean }>; onPick: (id: string) => void };
+  accessories?: LumenSubtitlesProps['looks'];
   /** Ways to draw the world. */
   artStyles?: { value: string; options: ReadonlyArray<{ id: string; label: string; hint: string }>; onPick: (id: string) => void };
   /** A panel is open: shrink to one line along the bottom so the instruction stays readable. */
@@ -91,7 +92,7 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onOpen
   );
 };
 
-export const WorldPreferences: React.FC<LumenSubtitlesProps & { translate?: (text: string) => string }> = ({ director, onExportTelemetry, performanceSettings: perf, looks, artStyles, translate: t = text => text }) => (
+export const WorldPreferences: React.FC<LumenSubtitlesProps & { translate?: (text: string) => string }> = ({ director, onExportTelemetry, performanceSettings: perf, looks, accessories, artStyles, translate: t = text => text }) => (
   <div className="na-world-preferences">{perf && (
             <>
               <Chips id="quality" label={t('Quality')} value={perf.overrideMode} options={QUALITY.map(([id, text]) => [id, t(text)] as const)} onPick={perf.onChangeOverride} />
@@ -115,6 +116,16 @@ export const WorldPreferences: React.FC<LumenSubtitlesProps & { translate?: (tex
               {looks.options.map((o) => (
                 <button key={o.id} className="na-chip" aria-pressed={looks.value === o.id} disabled={!o.unlocked} title={t(o.hint)} onClick={() => looks.onPick(o.id)}>
                   {t(o.label)}{o.unlocked ? '' : ` (${t('Locked')})`}
+                </button>
+              ))}
+            </fieldset>
+          )}
+          {accessories && (
+            <fieldset data-setting="accessory">
+              <legend>{t('Accessory')}</legend>
+              {accessories.options.map((option) => (
+                <button key={option.id} className="na-chip" aria-pressed={accessories.value === option.id} disabled={!option.unlocked} onClick={() => accessories.onPick(option.id)}>
+                  {option.label}{option.unlocked ? '' : ` (${option.hint})`}
                 </button>
               ))}
             </fieldset>

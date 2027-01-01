@@ -21,6 +21,7 @@ export default {
   command_trainer: 'प्रशिक्षण का उपकरण',
   command_art: 'दुनिया की चित्र शैली',
   command_suit: 'पोशाक का रंग',
+  Accessory: 'साज़-सज्जा',
   command_diagnostics: 'फ़्रेम दर और इंजन की जाँच',
   utility_settings: 'सेटिंग्स',
   utilityDetail_settings: 'खेल का रूप, हलचल और आवाज़ें बदलें।',
