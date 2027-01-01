@@ -1,5 +1,5 @@
 /** The Codex: one short page per idea, each with something to try. */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getGapSymbol } from '../components/badgeSymbols.js';
 import {
   CODEX_ENTRIES,
@@ -26,16 +26,27 @@ export interface CodexModalProps {
   leakQuestState?: LeakQuestState | null;
 }
 
-export const CodexModal: React.FC<CodexModalProps> = ({ isOpen, ...book }) => (
-  <ModalFrame isOpen={isOpen} onClose={book.onClose} panel="codex" label="The Codex"><Book {...book} /></ModalFrame>
-);
+export const CodexModal: React.FC<CodexModalProps> = ({ isOpen, ...book }) => {
+  // Set by the Book while there is a search to clear.
+  const clearSearch = useRef<(() => void) | undefined>(undefined);
+  return (
+    <ModalFrame
+      isOpen={isOpen} onClose={book.onClose} panel="codex" label="The Codex"
+      // The first Escape clears the search, wherever the focus is. The next one closes the Codex.
+      onEscape={() => (clearSearch.current ?? book.onClose)()}
+    >
+      <Book {...book} clearSearch={clearSearch} />
+    </ModalFrame>
+  );
+};
 
 const ALL_ENTRIES = Object.values(CODEX_ENTRIES);
 const CHAPTERS = [...new Set(ALL_ENTRIES.map((entry) => codexCategoryParts(entry.category)[0]))];
 let lastEntry: CodexConceptId = 'token';
 
-const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
+const Book: React.FC<Omit<CodexModalProps, 'isOpen'> & { clearSearch: React.RefObject<(() => void) | undefined> }> = ({
   onClose,
+  clearSearch,
   initialEntryId = lastEntry,
   completedStepIds: _completedStepIds = [],
   playerRuns = [],
@@ -46,6 +57,10 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
   const [query, setQuery] = useState('');
   const [chapterFilter, setChapterFilter] = useState<string>();
   const searchBox = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    clearSearch.current = query ? () => setQuery('') : undefined;
+    return () => { clearSearch.current = undefined; };
+  }, [clearSearch, query]);
 
   // Widget States
   const [sampleText, setSampleText] = useState('This world is made of words.');
@@ -223,13 +238,6 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
         <input
           ref={searchBox} className="na-lab-input" type="search" placeholder="Search the Codex" aria-label="Search the Codex"
           value={query} onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            // The first Escape empties the box, the next one closes the Codex.
-            if (e.key !== 'Escape' || !query) return;
-            e.preventDefault();
-            e.stopPropagation();
-            setQuery('');
-          }}
         />
         <span className="na-sr-only" role="status">{isFiltered ? `${found.length} ${found.length === 1 ? 'entry' : 'entries'} found` : ''}</span>
         <div className="na-codex-chapters" role="group" aria-label="Chapters">
