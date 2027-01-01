@@ -29,7 +29,7 @@ export interface LumenSubtitlesProps {
   performanceSettings?: PerformanceSettingsProps;
   /** Suit colours, some still locked. */
   looks?: { value: string; options: Array<{ id: string; label: string; hint: string; unlocked: boolean }>; onPick: (id: string) => void };
-  accessories?: LumenSubtitlesProps['looks'];
+  accessories?: { value: string; options: Array<{ id: string; label: string; unlocked: boolean; pageTitle?: string }>; onPick: (id: string) => void };
   /** Ways to draw the world. */
   artStyles?: { value: string; options: ReadonlyArray<{ id: string; label: string; hint: string }>; onPick: (id: string) => void };
   /** A panel is open: shrink to one line along the bottom so the instruction stays readable. */
@@ -123,11 +123,18 @@ export const WorldPreferences: React.FC<LumenSubtitlesProps & { translate?: (tex
           {accessories && (
             <fieldset data-setting="accessory">
               <legend>{t('Accessory')}</legend>
-              {accessories.options.map((option) => (
-                <button key={option.id} className="na-chip" aria-pressed={accessories.value === option.id} disabled={!option.unlocked} onClick={() => accessories.onPick(option.id)}>
-                  {option.label}{option.unlocked ? '' : ` (${option.hint})`}
-                </button>
-              ))}
+              {accessories.options.map(({ id, label, unlocked, pageTitle }) => {
+                const hint = !unlocked && pageTitle
+                  ? t('Open “{page}” in the Codex').replace('{page}', () => t(pageTitle))
+                  : '';
+                return (
+                  <button key={id} type="button" className="na-chip" aria-pressed={accessories.value === id} aria-disabled={!unlocked} onClick={() => {
+                    if (unlocked) accessories.onPick(id);
+                  }}>
+                    {t(label)}{hint ? ` (${hint})` : ''}
+                  </button>
+                );
+              })}
             </fieldset>
           )}
           {perf && (

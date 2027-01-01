@@ -7,7 +7,7 @@ test('accessories unlock only when their matching Codex page has been opened', (
   const options = accessoryOptions(opened);
   assert.equal(options.length, 8);
   assert.deepEqual(options.filter((option) => option.unlocked).map((option) => option.id), ['none', 'scarf']);
-  assert.ok(options.filter((option) => !option.unlocked).every((option) => option.hint.includes('Codex')));
+  assert.equal(options.find((option) => option.id === 'scroll_pack')?.pageTitle, 'The Training Corpus');
 
   assert.equal(resolveAccessory('scroll_pack', opened), 'none');
   opened.add('token');

@@ -7,7 +7,7 @@ export function accessoryOptions(readPages: ReadonlySet<string>) {
     id,
     label,
     unlocked: !codexUnlock || readPages.has(codexUnlock),
-    hint: codexUnlock ? `Open “${CODEX_ENTRIES[codexUnlock as CodexConceptId].title}” in the Codex` : ''
+    pageTitle: codexUnlock ? CODEX_ENTRIES[codexUnlock as CodexConceptId].title : undefined
   }));
 }
 
