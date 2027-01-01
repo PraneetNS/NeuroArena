@@ -12,7 +12,7 @@ import { penaliseRepeats } from '../sampler.js';
 import { ElderCheckpointManifest } from '../checkpoint.js';
 import { GPTConfig } from '../types.js';
 import { ByteBPE } from '../tokenizers/bpe.js';
-import { CpuWasmEngine } from './cpuWasmEngine.js';
+import { CpuWasmEngine, type KvCacheSnapshot } from './cpuWasmEngine.js';
 
 export const ELDER_PEBBLE_ASSET_URL = '/assets/elder_pebble_int8.bin';
 export const ELDER_PEBBLE_CONFIG: GPTConfig = {
@@ -264,6 +264,11 @@ export class CpuOracleGenerator {
     // prefill again with the shifted window so positional embeddings match
     // the old full recompute on ctx.slice(-T).
     let logits = engine.prefillCached(ctx.slice(-T));
+    // The engine is shared across generate() calls, so this stream keeps
+    // its own copy of the cache rows. Another stream may prefill while
+    // this one is suspended at a yield, and restoring before each decode
+    // keeps this stream decoding against its own prompt.
+    let cache: KvCacheSnapshot = engine.snapshotKvCache();
 
     for (let step = 0; step < maxTokens; step++) {
       if (opts.signal?.aborted) break;
@@ -322,9 +327,13 @@ export class CpuOracleGenerator {
       };
 
       if (step + 1 < maxTokens && !opts.signal?.aborted) {
-        logits = engine.kvCacheLength < T
-          ? engine.decodeCached(pick)
-          : engine.prefillCached(ctx.slice(-T));
+        if (cache.length < T) {
+          engine.restoreKvCache(cache);
+          logits = engine.decodeCached(pick);
+        } else {
+          logits = engine.prefillCached(ctx.slice(-T));
+        }
+        cache = engine.snapshotKvCache();
       }
 
       // Yield briefly to keep UI responsive

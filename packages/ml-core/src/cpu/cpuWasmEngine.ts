@@ -93,6 +93,17 @@ export interface CpuWasmCreateOptions {
   existingMemory?: WebAssembly.Memory;
 }
 
+/**
+ * A copy of one generation stream's KV cache rows, taken with
+ * snapshotKvCache and put back with restoreKvCache. It lets several
+ * streams share one engine without decoding against each other's prompt.
+ */
+export interface KvCacheSnapshot {
+  length: number;
+  keys: Float32Array[];
+  values: Float32Array[];
+}
+
 export class CpuWasmEngine {
   public readonly config: GPTConfig;
   public readonly B: number;
@@ -429,7 +440,10 @@ export class CpuWasmEngine {
     computeLoss: boolean,
     lastLogitsOnly = false
   ): number {
-    if (lastLogitsOnly && computeLoss) {      throw new Error('lastLogitsOnly cannot be combined with computeLoss');    }    if (bStart >= bEnd) return 0;
+    if (lastLogitsOnly && computeLoss) {
+      throw new Error('lastLogitsOnly cannot be combined with computeLoss');
+    }
+    if (bStart >= bEnd) return 0;
     this.kvCacheLen = 0;
     const V = this.config.vocabSize;
     const D = this.config.dModel;
@@ -718,6 +732,41 @@ export class CpuWasmEngine {
   /** Drops the KV cache. The next cached step must start with prefillCached. */
   public resetKvCache(): void {
     this.kvCacheLen = 0;
+  }
+
+  /**
+   * Copies the cached K and V rows out of the engine. The engine keeps a
+   * single cache, so a caller running several generation streams on one
+   * engine saves its own rows before yielding and restores them before
+   * the next decodeCached step.
+   */
+  public snapshotKvCache(): KvCacheSnapshot {
+    const D = this.config.dModel;
+    const rows = this.kvCacheLen * D;
+    return {
+      length: this.kvCacheLen,
+      keys: this.layers.map((ly) => new Float32Array(this.f32.subarray(ly.k >>> 2, (ly.k >>> 2) + rows))),
+      values: this.layers.map((ly) => new Float32Array(this.f32.subarray(ly.v >>> 2, (ly.v >>> 2) + rows)))
+    };
+  }
+
+  /** Puts a snapshot taken with snapshotKvCache back into the engine. */
+  public restoreKvCache(snapshot: KvCacheSnapshot): void {
+    const D = this.config.dModel;
+    if (
+      snapshot.length < 0 || snapshot.length > this.T ||
+      snapshot.keys.length !== this.layers.length ||
+      snapshot.values.length !== this.layers.length ||
+      snapshot.keys.some((rows) => rows.length !== snapshot.length * D) ||
+      snapshot.values.some((rows) => rows.length !== snapshot.length * D)
+    ) {
+      throw new Error('KV cache snapshot does not match this engine');
+    }
+    for (let l = 0; l < this.layers.length; l++) {
+      this.f32.set(snapshot.keys[l], this.layers[l].k >>> 2);
+      this.f32.set(snapshot.values[l], this.layers[l].v >>> 2);
+    }
+    this.kvCacheLen = snapshot.length;
   }
 
   /**
