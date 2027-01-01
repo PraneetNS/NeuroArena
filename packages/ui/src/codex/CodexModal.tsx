@@ -232,28 +232,26 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'>> = ({
           }}
         />
         <span className="na-sr-only" role="status">{isFiltered ? `${found.length} ${found.length === 1 ? 'entry' : 'entries'} found` : ''}</span>
-        <div>
-          <div className="na-codex-chapters" role="group" aria-label="Chapters">
-            <button type="button" aria-pressed={!chapterFilter} onClick={() => setChapterFilter(undefined)}>All</button>
-            {CHAPTERS.map((chapter) => (
-              <button key={chapter} type="button" aria-pressed={chapter === chapterFilter} onClick={() => setChapterFilter(chapter === chapterFilter ? undefined : chapter)}>{chapter}</button>
-            ))}
-          </div>
-          <div className="na-codex-entries">
-            <SlideMarker at={`${selectedId} ${found.map((entry) => entry.id).join(' ')}`} />
-            {[...chapters].map(([chapter, entries]) => (
-              <React.Fragment key={chapter}>
-                <h3>{chapter}</h3>
-                {entries.map((entry) => <button key={entry.id} aria-current={entry.id === selectedId} onClick={() => { lastEntry = entry.id; setSelectedId(entry.id); }}>{entry.title}</button>)}
-              </React.Fragment>
-            ))}
-            {found.length === 0 && (
-              <>
-                <p>Nothing found. Try another word or chapter.</p>
-                <button type="button" onClick={() => { setQuery(''); setChapterFilter(undefined); searchBox.current?.focus(); }}>Show all entries</button>
-              </>
-            )}
-          </div>
+        <div className="na-codex-chapters" role="group" aria-label="Chapters">
+          <button type="button" aria-pressed={!chapterFilter} onClick={() => setChapterFilter(undefined)}>All</button>
+          {CHAPTERS.map((chapter) => (
+            <button key={chapter} type="button" aria-pressed={chapter === chapterFilter} onClick={() => setChapterFilter(chapter === chapterFilter ? undefined : chapter)}>{chapter}</button>
+          ))}
+        </div>
+        <div className="na-codex-entries">
+          <SlideMarker at={`${selectedId} ${found.map((entry) => entry.id).join(' ')}`} />
+          {[...chapters].map(([chapter, entries]) => (
+            <React.Fragment key={chapter}>
+              <h3>{chapter}</h3>
+              {entries.map((entry) => <button key={entry.id} aria-current={entry.id === selectedId} onClick={() => { lastEntry = entry.id; setSelectedId(entry.id); }}>{entry.title}</button>)}
+            </React.Fragment>
+          ))}
+          {found.length === 0 && (
+            <>
+              <p>Nothing found. Try another word or chapter.</p>
+              <button type="button" onClick={() => { setQuery(''); setChapterFilter(undefined); searchBox.current?.focus(); }}>Show all entries</button>
+            </>
+          )}
         </div>
       </nav>
       <main className="na-lab-body" key={currentEntry.id}>
