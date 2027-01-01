@@ -4,6 +4,30 @@
  */
 
 import * as THREE from 'three/webgpu';
+import { Break, Fn, If, Loop, cameraPosition, float, max, mix, modelWorldMatrixInverse, positionLocal, sin, time, uniform, vec3, vec4 } from 'three/tsl';
+import { getLandmarkEnvironment } from '../render/landmarkEnvironment.js';
+
+let plinthOcclusion: THREE.DataTexture | undefined;
+
+/** Bake the contact darkening around the pillar into the plinth's top-cap UVs. */
+function getPlinthOcclusion(): THREE.DataTexture {
+  if (plinthOcclusion) return plinthOcclusion;
+  const size = 32;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const radius = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) * 2.6 / size;
+      const outsidePillar = Math.max(0, radius - 0.76);
+      const shade = Math.round(255 * (1 - 0.55 * Math.exp(-((outsidePillar / 0.27) ** 2))));
+      const i = (y * size + x) * 4;
+      pixels.set([shade, shade, shade, 255], i);
+    }
+  }
+  plinthOcclusion = new THREE.DataTexture(pixels, size, size);
+  plinthOcclusion.minFilter = plinthOcclusion.magFilter = THREE.LinearFilter;
+  plinthOcclusion.needsUpdate = true;
+  return plinthOcclusion;
+}
 
 export class OracleStone {
   public group: THREE.Group;
@@ -42,7 +66,9 @@ export class OracleStone {
       metalness: 0.2
     });
     const plinthGeo = new THREE.CylinderGeometry(1.3, 1.6, 0.45, 6);
-    const plinth = new THREE.Mesh(plinthGeo, plinthMat);
+    const capMat = plinthMat.clone();
+    capMat.aoMap = getPlinthOcclusion();
+    const plinth = new THREE.Mesh(plinthGeo, [plinthMat, capMat, plinthMat]);
     plinth.position.y = 0.225;
     plinth.castShadow = true;
     plinth.receiveShadow = true;
@@ -83,14 +109,40 @@ export class OracleStone {
 
     // 4. Levitating Runic Crystal Beacon (floating above monolith)
     const crystalGeo = new THREE.OctahedronGeometry(0.38, 0);
-    const crystalMat = new THREE.MeshStandardMaterial({
+    const crystalMat = new THREE.MeshPhysicalNodeMaterial({
       color: runeColorHex,
       emissive: runeColorHex,
-      emissiveIntensity: 1.2,
-      roughness: 0.1,
-      metalness: 0.9,
-      wireframe: false
+      emissiveIntensity: 0.55,
+      roughness: 0.19,
+      metalness: 0.65,
+      iridescence: 1,
+      iridescenceIOR: 1.45,
+      iridescenceThicknessRange: [180, 360],
+      envMap: getLandmarkEnvironment(),
+      envMapIntensity: 0.8
     });
+    const coreColor = uniform(crystalMat.emissive);
+    crystalMat.emissiveNode = Fn(() => {
+      const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
+      const ray = positionLocal.sub(eye).normalize();
+      const orbit = vec3(sin(time.mul(1.3)), sin(time.mul(1.8)), sin(time)).mul(0.078);
+      const travel = float(0).toVar();
+      const glow = float(0).toVar();
+      Loop(14, () => {
+        const p = positionLocal.add(ray.mul(travel));
+        const a = p.sub(orbit).length().sub(0.073);
+        const b = p.add(orbit).length().sub(0.06);
+        const blend = float(0.5).add(b.sub(a).mul(7)).clamp(0, 1);
+        const distance = mix(b, a, blend).sub(blend.mul(float(1).sub(blend)).mul(0.071));
+        If(distance.lessThan(0.006), () => {
+          glow.assign(float(1).sub(travel.mul(0.8)));
+          Break();
+        });
+        travel.addAssign(max(distance, float(0.006)));
+        If(travel.greaterThan(0.65), () => { Break(); });
+      });
+      return coreColor.mul(float(crystalMat.emissiveIntensity).add(glow.mul(1.8)));
+    })();
     this.floatingCrystal = new THREE.Mesh(crystalGeo, crystalMat);
     this.floatingCrystal.position.y = 4.1;
     this.floatingCrystal.castShadow = true;

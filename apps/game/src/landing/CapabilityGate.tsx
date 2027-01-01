@@ -42,6 +42,7 @@ export interface CapabilityGateProps {
   duel?: Duel | null;
   onAcceptDuel?: () => void;
   onLaunchGame: (lab?: boolean) => void;
+  onChooseCharacter: () => void;
   live?: boolean;
   onPreview?: () => void;
   /** The save in this browser was loaded from elsewhere or deleted. */
@@ -51,6 +52,7 @@ export interface CapabilityGateProps {
 
 export const CapabilityGate: React.FC<CapabilityGateProps> = ({
   onLaunchGame,
+  onChooseCharacter,
   onOpenDiagnostics,
   duel,
   onAcceptDuel,
@@ -216,6 +218,7 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
 
   return (
     <div className="na-title" data-live={live}>
+      <div className="na-title-aurora" aria-hidden="true" />
       <div className="na-title-tokens" aria-hidden="true">{DRIFTING.map((word, i) => <span key={word} style={{ '--i': i } as React.CSSProperties}>{word}</span>)}</div>
       <div className="na-title-shade">
         <main>
@@ -233,6 +236,7 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
               {hasSave ? 'Continue' : 'Enter the world'}
             </Button>
             <Button size="lg" onClick={() => onLaunchGame(true)}>Lab</Button>
+            <Button size="lg" onClick={onChooseCharacter}>Character</Button>
           </div>
           {audit && !audit.webgpu && (
             <p className="under" data-testid="compatibility-mode-notice">

@@ -35,6 +35,7 @@ export interface DeviceProfile {
   webgl2MaxTextureSize: number;
   webgl2Renderer: string;
   webgl2Vendor: string;
+  softwareRendering: boolean;
 
   // Classification & Platform Hints
   isLikelyIntegratedGpu: boolean;
@@ -84,8 +85,8 @@ const INTEGRATED_GPU_RE =
   /intel|uhd|iris|hd graphics|radeon\(tm\)\s*graphics|vega|680m|780m|610m|apple m[1-4]|mali|adreno|swiftshader|llvmpipe|microsoft basic|warp/i;
 const DISCRETE_GPU_RE =
   /nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|rx \d{3,4}|arc a\d{3}/i;
-const SOFTWARE_GPU_RE =
-  /swiftshader|llvmpipe|microsoft basic render|software|warp/i;
+export const isSoftwareRenderer = (name: string): boolean =>
+  /swiftshader|llvmpipe|softpipe|swrast|microsoft basic render|software|\bwarp\b/i.test(name);
 
 function classifyIntegratedGpu(rendererStr: string, vendor: string, description: string): boolean {
   const combined = `${rendererStr} ${vendor} ${description}`.trim();
@@ -344,7 +345,7 @@ export async function detectDeviceProfile(options?: {
         webgpuAdapterInfo.description = info.description || '';
         webgpuIsFallback =
           Boolean((adapter as any).isFallbackAdapter) ||
-          SOFTWARE_GPU_RE.test(`${webgpuAdapterInfo.description} ${webgpuAdapterInfo.device}`);
+          isSoftwareRenderer(`${webgpuAdapterInfo.description} ${webgpuAdapterInfo.device}`);
         try {
           probeDevice = await adapter.requestDevice();
           webgpuAvailable = true;
@@ -517,10 +518,15 @@ export async function detectDeviceProfile(options?: {
     trainingBackend = 'none';
   }
 
+  const softwareRendering = forceWebGL || !webgpuAvailable
+    ? isSoftwareRenderer(webgl2Renderer)
+    : webgpuIsFallback;
+
   // 6. Deterministic startup QualityTier (honoring ?tier= override)
   const selection = forcedTier
     ? { tier: forcedTier, reason: `Forced via ?tier=${forcedTier}` }
     : selectQualityTier({
+        softwareRendering,
         webgpuAvailable: forcedRenderer === 'webgl' ? false : webgpuAvailable,
         webgpuIsFallback,
         webgl2Available,
@@ -543,6 +549,7 @@ export async function detectDeviceProfile(options?: {
     webgl2MaxTextureSize,
     webgl2Renderer,
     webgl2Vendor,
+    softwareRendering,
     isLikelyIntegratedGpu,
     hardwareConcurrency,
     deviceMemoryGB,

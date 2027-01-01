@@ -1,0 +1,34 @@
+.na-avatar-studio {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
+  align-content: center;
+  gap: clamp(20px, 5vw, 88px);
+  overflow: auto;
+  padding: clamp(20px, 6vw, 96px);
+  color: var(--na-text);
+  font-family: var(--na-font-ui);
+  background: radial-gradient(ellipse at 72% 50%, #203a47 0%, #101d29 38%, var(--na-ink) 76%);
+}
+.na-avatar-panel { display: grid; align-content: center; justify-items: start; gap: var(--na-space-4); }
+.na-avatar-panel h1 { margin: 0; font: 650 var(--na-text-4xl)/1.05 var(--na-font-display); }
+.na-avatar-panel p { color: var(--na-text-secondary); max-width: 27em; line-height: 1.55; margin: var(--na-space-2) 0 0; }
+.na-avatar-panel fieldset { box-sizing: border-box; width: 100%; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--na-space-2); border: 0; }
+.na-avatar-panel legend { padding: 0; margin-bottom: var(--na-space-2); font-size: var(--na-text-sm); color: var(--na-text-secondary); }
+.na-avatar-panel label { position: relative; cursor: pointer; }
+.na-avatar-panel input { position: absolute; opacity: 0; }
+.na-avatar-panel label span { display: grid; gap: var(--na-space-1); padding: var(--na-space-3) var(--na-space-4); background: var(--na-glass); border: 1px solid var(--na-line-strong); border-radius: var(--na-radius-md); }
+.na-avatar-panel input:checked + span { border-color: var(--na-accent); background: color-mix(in srgb, var(--na-accent) 12%, var(--na-glass)); }
+.na-avatar-panel input:focus-visible + span { outline: 2px solid var(--na-accent); outline-offset: 3px; }
+.na-avatar-panel small { color: var(--na-text-secondary); }
+.na-avatar-stage { position: relative; min-height: min(72vh, 700px); display: grid; place-items: center; }
+.na-avatar-canvas, .na-avatar-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.na-avatar-stage p { position: absolute; bottom: var(--na-space-3); margin: 0; color: var(--na-text-secondary); }
+.na-avatar-studio[data-leaving='true'] .na-avatar-panel { opacity: 0; transition: opacity 260ms ease; }
+@media (max-width: 720px) {
+  .na-avatar-studio { grid-template-columns: 1fr; align-content: start; }
+  .na-avatar-stage { order: -1; min-height: 50svh; }
+  .na-avatar-panel h1 { font-size: var(--na-text-3xl); }
+}

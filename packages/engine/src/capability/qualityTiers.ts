@@ -204,6 +204,7 @@ export const QUALITY_TIER_TABLE: Record<QualityTier, QualityTierSpec> = {
 };
 
 export interface TierSelectionInput {
+  softwareRendering?: boolean;
   webgpuAvailable: boolean;
   webgpuIsFallback: boolean;
   webgl2Available: boolean;
@@ -224,7 +225,7 @@ export interface TierSelectionResult {
  * Deterministic mapping from DeviceProfile + GPU micro-benchmark score (0..1000) to QualityTier.
  */
 export function selectQualityTier(profile: TierSelectionInput): TierSelectionResult {
-  if (profile.webgpuIsFallback || (!profile.webgpuAvailable && !profile.webgl2Available)) {
+  if (profile.softwareRendering || profile.webgpuIsFallback || (!profile.webgpuAvailable && !profile.webgl2Available)) {
     return { tier: 'ultra-low', reason: 'software/fallback GPU adapter detected' };
   }
 

@@ -17,7 +17,9 @@ import { Player } from './player.js';
 import { TerrainManager, QualityTier } from './terrain/terrainManager.js';
 import { blueprintGrid } from './terrain/terrainMaterial.js';
 import { QUALITY_TIER_TABLE } from './capability/qualityTiers.js';
+import { isSoftwareRenderer } from './capability/deviceProfile.js';
 import { ART_STYLES, ArtStyleId, getSavedArtStyle } from './art/artStyles.js';
+import { cameraBoomLimit } from './kinematicMotion.js';
 import { FreeFlyCamera } from './camera/freeFlyCamera.js';
 import { EnvironmentManager, EnvironmentStats } from './environment/environmentManager.js';
 import { OracleStone } from './entities/oracleStone.js';
@@ -101,6 +103,8 @@ export class World {
   private fpsUpdateTime = performance.now();
   private clock = new THREE.Clock();
   private readonly scratchCamTarget = new THREE.Vector3();
+  private boomLength = Infinity;
+  private readonly cameraGround = (x: number, z: number) => this.terrain?.getHeight(x, z) ?? 0;
 
   public rendererBackendPref: RendererBackendPreference = 'auto';
   public activeBackendName: string = 'WebGPU';
@@ -140,6 +144,7 @@ export class World {
     // 3. WebGPURenderer with Automatic WebGL2 Fallback
     // Ensure WebGL fallback also receives powerPreference: 'high-performance'
     const canvas = document.createElement('canvas');
+    const world = this;
     const origGetContext = canvas.getContext.bind(canvas);
     (canvas as any).getContext = function (contextId: string, contextAttributes?: any) {
       if (contextId === 'webgpu') {
@@ -158,7 +163,7 @@ export class World {
       }
       if (contextId === 'webgl2' || contextId === 'webgl' || contextId === 'experimental-webgl') {
         contextAttributes = Object.assign(
-          { powerPreference: targetPowerPreference, antialias: true, alpha: false },
+          { powerPreference: targetPowerPreference, antialias: !world.gpuInfo.isFallback, alpha: false },
           contextAttributes
         );
       }
@@ -204,10 +209,12 @@ export class World {
     this.setupCameraControls();
 
     // 8. Window resize handling
-    window.addEventListener('resize', this.onResize);
+    window.addEventListener('resize', this.onWindowResize);
   }
 
-  public async init(): Promise<void> {
+  public async init(softwareHint = false): Promise<void> {
+    this.gpuInfo.isFallback = softwareHint;
+    if (softwareHint) this.renderer.samples = 0;
     await this.renderer.init();
     const backend: any = (this.renderer as any).backend;
     const isRealWebGPU = Boolean(backend?.isWebGPUBackend);
@@ -238,6 +245,8 @@ export class World {
     }
 
     await this.detectGpuDeviceInfo();
+    if (this.gpuInfo.isFallback) this.environment.enableSoftwareRendering();
+    this.renderer.samples = this.gpuInfo.isFallback ? 0 : 4;
     this.setArtStyle(getSavedArtStyle());
   }
 
@@ -320,12 +329,12 @@ export class World {
         const adapter = await nav.gpu.requestAdapter({ powerPreference: this.targetPowerPreference });
         if (adapter) {
           const info = adapter.info || (await adapter.requestAdapterInfo?.()) || {};
-          const isFallback = !!adapter.isFallbackAdapter;
           const gpuName =
             info.description ||
             info.device ||
             (info.vendor && info.architecture ? `${info.vendor} ${info.architecture}` : '') ||
             'WebGPU Hardware Device';
+          const isFallback = Boolean(adapter.isFallbackAdapter || info.isFallbackAdapter || isSoftwareRenderer(gpuName));
 
           this.gpuInfo = {
             name: gpuName,
@@ -361,7 +370,7 @@ export class World {
           device: unmaskedRenderer || 'WebGL2 Device',
           description: `WebGL2 Fallback (${unmaskedRenderer})`,
           powerPreference: this.targetPowerPreference,
-          isFallback: false,
+          isFallback: isSoftwareRenderer(gpuName) || (!dbg && this.gpuInfo.isFallback),
           backend: 'WebGL2'
         };
         return;
@@ -384,7 +393,7 @@ export class World {
 
   /** Creates the streamed 2 km x 2 km terrain. The ground around the player is ready within a few frames. */
   public async loadTerrain(qualityTier: QualityTier = 'high'): Promise<void> {
-    this.terrain = new TerrainManager(qualityTier);
+    this.terrain = new TerrainManager(qualityTier, this.gpuInfo.isFallback);
     this.terrain.onDepthMap = (depth) => this.environment.water.setDepthMap(depth);
     this.scene.add(this.terrain.group);
     this.setQualityTier(qualityTier);
@@ -480,7 +489,9 @@ export class World {
   private applyResolution(): void {
     const spec = QUALITY_TIER_TABLE[this.tier];
     const native = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
-    let dpr = Math.max(spec.dprMin, Math.min(native * spec.renderScale, spec.dprCap)) * this.resolutionScale;
+    let dpr = Math.max(spec.dprMin, Math.min(native * spec.renderScale, spec.dprCap));
+    if (this.gpuInfo.isFallback) dpr = Math.min(dpr, 0.5, 240 / Math.max(1, this.container.clientHeight));
+    dpr *= this.resolutionScale;
     const lines = ART_STYLES.find((s) => s.id === this.artStyle)?.pixelLines;
     if (lines) dpr = Math.min(dpr, lines / Math.max(1, this.container.clientHeight));
     this.renderer.domElement.style.imageRendering = lines ? 'pixelated' : '';
@@ -503,7 +514,7 @@ export class World {
     }
     this.applyResolution();
 
-    this.sunLight.castShadow = spec.shadowQuality === 'cascaded';
+    this.sunLight.castShadow = !this.gpuInfo.isFallback && spec.shadowQuality === 'cascaded';
     // renderer.shadowMap stays enabled: toggling both switches left three with a half-built shadow node.
     if (this.terrain) {
       this.terrain.setQualityTier(tier);
@@ -578,12 +589,13 @@ export class World {
     );
   }
 
-  public updateCamera(player: Player): void {
+  public updateCamera(player: Player, dt = 1 / 60): void {
     if (this.isFreeFly) return;
 
     // Smooth camera orbit interpolation
-    this.cameraAngleY = THREE.MathUtils.lerp(this.cameraAngleY, this.targetCameraAngleY, 0.18);
-    this.cameraPitch = THREE.MathUtils.lerp(this.cameraPitch, this.targetCameraPitch, 0.18);
+    const tracking = 1 - Math.exp(-dt * 12);
+    this.cameraAngleY = THREE.MathUtils.lerp(this.cameraAngleY, this.targetCameraAngleY, tracking);
+    this.cameraPitch = THREE.MathUtils.lerp(this.cameraPitch, this.targetCameraPitch, tracking);
 
     // 1. Subtle camera lead in player movement direction (zero per-frame allocation)
     const target = this.scratchCamTarget.set(
@@ -595,28 +607,29 @@ export class World {
     const horizontalDist = this.cameraDistance * Math.cos(this.cameraPitch);
     const verticalDist = this.cameraDistance * Math.sin(this.cameraPitch);
 
-    let camX = target.x + Math.sin(this.cameraAngleY) * horizontalDist;
-    let camY = target.y + verticalDist;
-    let camZ = target.z + Math.cos(this.cameraAngleY) * horizontalDist;
+    this.camera.position.set(
+      target.x + Math.sin(this.cameraAngleY) * horizontalDist,
+      target.y + verticalDist,
+      target.z + Math.cos(this.cameraAngleY) * horizontalDist
+    );
 
-    // 2. Spring-Arm Soft Collision against Terrain (Never clip into the ground)
+    // Retract immediately on contact and ease back out after the obstruction clears.
     if (this.terrain) {
-      const groundH = this.terrain.getHeight(camX, camZ);
-      const minCamElevation = groundH + 1.75;
-      if (camY < minCamElevation) {
-        camY = THREE.MathUtils.lerp(camY, minCamElevation, 0.4);
-      }
+      const end = this.camera.position;
+      const obstacles = this.environment.queryFoliage((target.x + end.x) * 0.5, (target.z + end.z) * 0.5, horizontalDist * 0.5 + 5);
+      const limit = this.cameraDistance * Math.max(0.025, cameraBoomLimit(target, end, this.cameraGround, obstacles));
+      this.boomLength = this.boomLength >= limit ? limit : THREE.MathUtils.lerp(this.boomLength, limit, 1 - Math.exp(-dt * 7));
+      end.lerpVectors(target, end, this.boomLength / this.cameraDistance);
     }
 
-    this.camera.position.set(camX, camY, camZ);
     this.camera.lookAt(target);
 
     // 3. Dynamic Field-of-View widening on sprint with smooth easing
-    const isSprinting = player.controls.sprint && player.velocity.lengthSq() > 2.0;
+    const isSprinting = player.state === 'run';
     const targetFov = isSprinting ? 68 : 60;
     const fovDiff = targetFov - this.camera.fov;
     if (Math.abs(fovDiff) > 0.02) {
-      this.camera.fov += fovDiff * (isSprinting ? 0.09 : 0.06);
+      this.camera.fov += fovDiff * (1 - Math.exp(-dt * (isSprinting ? 6 : 4)));
       this.camera.updateProjectionMatrix();
     }
   }
@@ -639,6 +652,16 @@ export class World {
     // 3. Update Environment (Sky, Time of day, Grass, Foliage, Water, Fog)
     if (this.environment) {
       this.environment.update(dt, elapsed, pos);
+      const water = this.environment.water;
+      water.usePlanarReflection(this.artStyle === 'diorama' && this.terrain?.getQualityTier() === 'high'
+        && this.camera.position.y > water.waterLevel + 0.15
+        && pos.y < water.waterLevel + 8);
+      this.terrain?.updateLighting(
+        this.environment.timeOfDay.getState(),
+        this.environment.features.sun,
+        this.environment.water.waterLevel,
+        this.environment.features.water && this.artStyle === 'diorama'
+      );
     }
 
     // 4. Update Oracle Stone (distance-culled against active drawDistance)
@@ -767,8 +790,13 @@ export class World {
     this.renderer.setSize(width, height);
   };
 
+  private onWindowResize = (): void => {
+    if (this.gpuInfo.isFallback) this.applyResolution();
+    else this.onResize();
+  };
+
   public destroy(): void {
-    window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('resize', this.onWindowResize);
     this.cameraControlCleanup?.abort();
     this.freeFlyCamera.dispose();
     if (this.terrain) {

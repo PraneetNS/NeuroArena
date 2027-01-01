@@ -8,8 +8,12 @@
  */
 
 import * as THREE from 'three/webgpu';
+import type { SurfaceType } from '../audio.js';
 import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
 import { TimeOfDayState } from './timeOfDay.js';
+
+const STEP_CAPACITY = 40;
+const STEP_COLORS: Record<SurfaceType, number> = { grass: 0xaab67c, sand: 0xd6b48e, rock: 0xb4b1ac, water: 0x9fdbeb };
 
 export class AtmosphereParticles {
   public group = new THREE.Group();
@@ -19,6 +23,14 @@ export class AtmosphereParticles {
   private velocities: Float32Array;
   private material: THREE.PointsMaterial;
   private bounds = { x: 50, y: 16, z: 50 };
+  private steps = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial(), STEP_CAPACITY
+  );
+  private stepPool = Array.from({ length: STEP_CAPACITY }, () => ({
+    position: new THREE.Vector3(), velocity: new THREE.Vector3(), age: 1, color: new THREE.Color(), water: false
+  }));
+  private stepCursor = 0;
+  private stepTransform = new THREE.Matrix4();
 
   constructor() {
     const geo = new THREE.BufferGeometry();
@@ -49,9 +61,48 @@ export class AtmosphereParticles {
     this.points = new THREE.Points(geo, this.material);
     this.points.frustumCulled = false;
     this.group.add(this.points);
+    this.steps.count = 0;
+    this.steps.frustumCulled = false;
+    this.steps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.steps);
+  }
+
+  public kickUp(position: THREE.Vector3, surface: SurfaceType, waterLevel: number): void {
+    if (!this.group.visible) return;
+    const water = surface === 'water';
+    for (let i = 0; i < 6; i++) {
+      const mote = this.stepPool[this.stepCursor];
+      this.stepCursor = (this.stepCursor + 1) % STEP_CAPACITY;
+      const angle = Math.random() * Math.PI * 2;
+      const dx = Math.cos(angle);
+      const dz = Math.sin(angle);
+      mote.position.set(position.x + dx * 0.16, (water ? waterLevel : position.y) + 0.07, position.z + dz * 0.16);
+      mote.velocity.set(dx * 0.6, (water ? 0.85 : 0.25) + Math.random() * 0.6, dz * 0.6);
+      mote.age = 0;
+      mote.color.setHex(STEP_COLORS[surface]);
+      mote.water = water;
+    }
   }
 
   public update(dt: number, timeState: TimeOfDayState, cameraPos: THREE.Vector3): void {
+    let activeSteps = 0;
+    for (const mote of this.stepPool) {
+      if (mote.age >= 0.42) continue;
+      mote.age += dt;
+      if (mote.age >= 0.42) continue;
+      mote.position.addScaledVector(mote.velocity, dt);
+      mote.velocity.y -= dt * (mote.water ? 5.5 : 1.3);
+      const radius = (mote.water ? 0.045 : 0.067) * (1 - mote.age / 0.42);
+      this.stepTransform.makeScale(radius, radius, radius).setPosition(mote.position);
+      this.steps.setMatrixAt(activeSteps, this.stepTransform);
+      this.steps.setColorAt(activeSteps++, mote.color);
+    }
+    this.steps.count = activeSteps;
+    if (activeSteps) {
+      this.steps.instanceMatrix.needsUpdate = true;
+      if (this.steps.instanceColor) this.steps.instanceColor.needsUpdate = true;
+    }
+
     const posAttr = this.points.geometry.attributes.position as THREE.BufferAttribute;
     const array = posAttr.array as Float32Array;
 

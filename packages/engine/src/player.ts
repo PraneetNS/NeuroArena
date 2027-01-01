@@ -14,8 +14,11 @@
  */
 
 import * as THREE from 'three/webgpu';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SurfaceType } from './audio.js';
+import { moveOnTerrain, type SceneryCollider } from './kinematicMotion.js';
+import { TerrainFootIK } from './characters/terrainFootIK.js';
+import { AvatarMotion, disposeAvatarModel, loadAvatarAsset } from './characters/avatarAsset.js';
+import { AvatarTelemetry, type AvatarTrainingState } from './characters/avatarTelemetry.js';
 
 export type PlayerState = 'idle' | 'walk' | 'run' | 'jump' | 'land' | 'gather' | 'turn_in_place';
 
@@ -76,12 +79,15 @@ export class Player {
   public isFootIKEnabled = true;
   public onFootstep?: (surface?: SurfaceType) => void;
   private strideDistance = 0;
-  private footLOffset = 0;
-  private footROffset = 0;
-  private pelvisOffset = 0;
-  private appliedPelvisDrop = 0;
+  private footIK: TerrainFootIK[] = [];
+  private avatarMotion: AvatarMotion | null = null;
+  private modelRequest = 0;
+  private loadedModelPath: string | null = null;
+  public calmAvatar = false;
+  private avatarTraining: AvatarTrainingState = { phase: 'collecting' };
+  private avatarDevice: AvatarTelemetry | null = null;
+  private avatarAccents: Array<THREE.MeshStandardMaterial | THREE.MeshLambertMaterial> = [];
   private suitColor: string | null = null;
-  private boneWorldScale = 1;
 
   // Carried Lantern
   public lanternGroup: THREE.Group;
@@ -106,12 +112,13 @@ export class Player {
   // Animation & Motion timing
   private animTime = 0;
   private landingSquash = 1.0;
+  private impactHold = 0;
   private currentSpeedMag = 0;
   private turnLean = 0;
   private isTurning = false;
   private isLandingTimer = 0;
 
-  constructor(modelPath: string = '/models/character.glb') {
+  constructor(modelPath: string | null = '/models/character.glb') {
     this.group = new THREE.Group();
     this.group.position.set(0, 0, 10);
     this.group.rotation.y = Math.PI; // face into the world, away from the camera
@@ -200,7 +207,7 @@ export class Player {
     this.fallbackRightArm.add(this.lanternGroup);
 
     // 4. Asynchronously Load Real CC0 Rigged Character
-    this.loadCharacterModel(modelPath);
+    if (modelPath) void this.loadCharacterModel(modelPath);
   }
 
   private createFallbackLeg(robeMat: THREE.Material, bootMat: THREE.Material): THREE.Group {
@@ -229,27 +236,48 @@ export class Player {
   /**
    * Loads the CC0 Skinned Model via GLTFLoader and sets up bone references & AnimationMixer.
    */
-  public async loadCharacterModel(modelPath: string): Promise<void> {
+  public async loadCharacterModel(modelPath: string, renderer?: THREE.WebGPURenderer): Promise<boolean> {
+    const request = ++this.modelRequest;
+    if (modelPath === this.loadedModelPath) return true;
     try {
-      const loader = new GLTFLoader();
-      const gltf = await loader.loadAsync(modelPath);
+      const gltf = await loadAvatarAsset(modelPath, renderer, 1024);
+      if (request !== this.modelRequest) {
+        disposeAvatarModel(gltf.scene);
+        return false;
+      }
+      if (this.characterModel) {
+        this.lanternGroup.removeFromParent();
+        this.avatarDevice?.group.removeFromParent();
+        this.mixer?.stopAllAction();
+        this.mixer?.uncacheRoot(this.characterModel);
+        this.characterModel.removeFromParent();
+        disposeAvatarModel(this.characterModel);
+      }
 
       this.characterModel = gltf.scene;
+      this.loadedModelPath = modelPath;
+      this.hipsBone = this.neckBone = this.handRightBone = this.footLeftBone = this.footRightBone = null;
+      const modern = Boolean(gltf.scene.userData.neuroArenaAvatar);
+      const lightweight = gltf.scene.userData.neuroArenaLite === true;
+      this.avatarMotion = modern ? new AvatarMotion(gltf.scene) : null;
+      this.scarfMesh.visible = !modern;
+      this.avatarAccents = [];
 
       // Scale to target indie character height (~1.9m)
-      const targetScale = 0.56;
+      const targetScale = modern ? 1 : 0.56;
       this.characterModel.scale.set(targetScale, targetScale, targetScale);
       this.characterModel.position.set(0, 0, 0);
 
       // Stylized material enhancement & shadow casting
       this.characterModel.traverse((node) => {
         if ((node as THREE.Mesh).isMesh || (node as THREE.SkinnedMesh).isSkinnedMesh) {
-          node.castShadow = true;
-          node.receiveShadow = true;
+          node.castShadow = !lightweight;
+          node.receiveShadow = !lightweight;
           const mesh = node as THREE.Mesh;
           if (mesh.material) {
-            const mat = mesh.material as THREE.MeshStandardMaterial;
-            if (mat.isMeshStandardMaterial) {
+            const mat = mesh.material as THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
+            if (mat.name === 'NeuralAccents' && !this.avatarAccents.includes(mat)) this.avatarAccents.push(mat);
+            if (!modern && mat instanceof THREE.MeshStandardMaterial) {
               mat.roughness = Math.max(0.65, mat.roughness);
               mat.metalness = Math.min(0.2, mat.metalness);
             }
@@ -270,23 +298,41 @@ export class Player {
           if (!this.handRightBone || name.includes('fist') || name.includes('hand')) {
             this.handRightBone = obj as THREE.Bone;
           }
-        } else if (name.includes('footl') || name.includes('foot.l')) {
+        } else if (name === 'footl' || name === 'foot.l') {
           this.footLeftBone = obj as THREE.Bone;
-        } else if (name.includes('footr') || name.includes('foot.r')) {
+        } else if (name === 'footr' || name === 'foot.r') {
           this.footRightBone = obj as THREE.Bone;
         }
       });
+      this.footIK = [];
+      const named = (name: string) => gltf.scene.getObjectByName(name) ?? gltf.scene.getObjectByName(name.replace('.', ''));
+      for (const side of ['L', 'R']) {
+        const upper = named(`UpperLeg.${side}`);
+        const lower = named(`LowerLeg.${side}`);
+        const shoe = side === 'L' ? this.footLeftBone : this.footRightBone;
+        const ankle = named(`LowerLeg.${side}_end`) ?? shoe;
+        if (upper && lower && ankle && shoe) this.footIK.push(new TerrainFootIK(upper, lower, ankle, shoe));
+      }
+      if (modern) {
+        const wrist = named('Fist.L');
+        if (wrist) {
+          this.avatarDevice ??= new AvatarTelemetry();
+          this.avatarDevice.group.position.set(0.02, -0.01, 0.025);
+          wrist.add(this.avatarDevice.group);
+        }
+      }
+      this.setAvatarTraining(this.avatarTraining);
 
       // Attach lantern to right hand bone
-      if (this.handRightBone) {
+      const lanternHand = named('Fist.R') ?? this.handRightBone;
+      if (lanternHand) {
         if (this.lanternGroup.parent) {
           this.lanternGroup.parent.remove(this.lanternGroup);
         }
-        this.handRightBone.add(this.lanternGroup);
+        lanternHand.add(this.lanternGroup);
         // The armature carries its own x100 scale, so undo the bone's full scale rather than just the model's.
         this.characterModel.updateWorldMatrix(true, true);
-        const boneScale = this.handRightBone.getWorldScale(new THREE.Vector3());
-        this.boneWorldScale = boneScale.y;
+        const boneScale = lanternHand.getWorldScale(new THREE.Vector3());
         this.lanternGroup.scale.set(1 / boneScale.x, 1 / boneScale.y, 1 / boneScale.z);
         this.lanternGroup.position.set(0.02, 0.2, 0.05).divide(boneScale);
       }
@@ -298,6 +344,8 @@ export class Player {
 
       // Initialize AnimationMixer
       this.mixer = new THREE.AnimationMixer(this.characterModel);
+      this.animations.clear();
+      this.currentAction = null;
 
       // Register animations
       this.availableAnimationNames = [];
@@ -311,11 +359,12 @@ export class Player {
         }
       }
 
-      // Start in idle
-      this.playAnimation('idle', 0.1);
+      this.playAnimation(this.mapStateToAnimClip(this.state), 0.1);
+      return true;
     } catch (err) {
       console.warn('[Player] Could not load GLTF character model, keeping fallback rig:', err);
-      this.fallbackRoot.visible = true;
+      if (request === this.modelRequest && !this.characterModel) this.fallbackRoot.visible = true;
+      return false;
     }
   }
 
@@ -408,7 +457,12 @@ export class Player {
     return 2908;
   }
 
-  public update(dt: number, cameraAngle: number, getGroundHeight?: (x: number, z: number) => number): void {
+  /** Only the pose holds on impact, so controls, collisions and the rest of the world keep running. */
+  public holdImpactPose(): void {
+    this.impactHold = 0.05;
+  }
+
+  public update(dt: number, cameraAngle: number, getGroundHeight?: (x: number, z: number) => number, obstacles: readonly SceneryCollider[] = []): void {
     const moveDir = new THREE.Vector3();
 
     if (this.controls.forward) moveDir.z -= 1;
@@ -443,9 +497,9 @@ export class Player {
     // Apply horizontal velocity with smoothing
     const targetVx = moveDir.x * currentSpeed;
     const targetVz = moveDir.z * currentSpeed;
-    this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, targetVx, dt * 10);
-    this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, targetVz, dt * 10);
-    this.currentSpeedMag = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.z * this.velocity.z);
+    const response = 1 - Math.exp(-dt * (isMoving ? 16 : 20));
+    this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, targetVx, response);
+    this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, targetVz, response);
 
     // Jump & Gravity
     if (this.controls.jump && this.isGrounded) {
@@ -460,20 +514,42 @@ export class Player {
     }
 
     // Apply displacement
-    this.group.position.x += this.velocity.x * dt;
+    const startX = this.position.x;
+    const startZ = this.position.z;
+    if (getGroundHeight) {
+      let slideX = 0;
+      let slideZ = 0;
+      if (this.isGrounded) {
+        const gx = getGroundHeight(startX + 0.4, startZ) - getGroundHeight(startX - 0.4, startZ);
+        const gz = getGroundHeight(startX, startZ + 0.4) - getGroundHeight(startX, startZ - 0.4);
+        const steepness = Math.hypot(gx, gz);
+        const slide = Math.min(3.6, Math.max(0, steepness - 0.76) * 5);
+        if (slide > 0) {
+          slideX = -gx / steepness * slide;
+          slideZ = -gz / steepness * slide;
+        }
+      }
+      moveOnTerrain(this.position, (this.velocity.x + slideX) * dt, (this.velocity.z + slideZ) * dt,
+        this.isGrounded, getGroundHeight, obstacles);
+    } else {
+      this.position.x += this.velocity.x * dt;
+      this.position.z += this.velocity.z * dt;
+    }
     this.group.position.y += this.velocity.y * dt;
-    this.group.position.z += this.velocity.z * dt;
+    this.position.x = THREE.MathUtils.clamp(this.position.x, -950, 950);
+    this.position.z = THREE.MathUtils.clamp(this.position.z, -950, 950);
+    this.currentSpeedMag = Math.hypot(this.position.x - startX, this.position.z - startZ) / Math.max(dt, 1e-5);
 
     // Floor / Terrain collision & Foot IK snap
     const groundY = getGroundHeight ? getGroundHeight(this.group.position.x, this.group.position.z) : 0;
     if (this.group.position.y <= groundY) {
+      this.group.position.y = groundY;
       if (!this.isGrounded) {
         // Landing squash trigger
         this.landingSquash = 0.82;
         this.isLandingTimer = 0.28;
         this.onFootstep?.();
       }
-      this.group.position.y = groundY;
       this.velocity.y = 0;
       this.isGrounded = true;
     } else if (this.isGrounded) {
@@ -489,10 +565,6 @@ export class Player {
       this.isLandingTimer -= dt;
     }
 
-    // Clamp boundary [-950, 950]
-    this.group.position.x = THREE.MathUtils.clamp(this.group.position.x, -950, 950);
-    this.group.position.z = THREE.MathUtils.clamp(this.group.position.z, -950, 950);
-
     // Determine State Machine State
     let nextState: PlayerState = 'idle';
     if (!this.isGrounded) {
@@ -501,7 +573,7 @@ export class Player {
       nextState = 'land';
     } else if (this.controls.gather) {
       nextState = 'gather';
-    } else if (isMoving) {
+    } else if (isMoving && this.currentSpeedMag > 0.12) {
       nextState = isSprinting ? 'run' : 'walk';
     } else if (this.isTurning) {
       nextState = 'turn_in_place';
@@ -515,10 +587,10 @@ export class Player {
     }
 
     // Speed-matched animation playback rate to eliminate foot sliding
-    if (this.currentAction && (this.state === 'walk' || this.state === 'run')) {
+    if (this.state === 'walk' || this.state === 'run') {
       const nominalSpeed = this.state === 'run' ? this.baseSpeed * this.sprintMultiplier : this.baseSpeed;
       const speedRatio = Math.max(0.3, this.currentSpeedMag / nominalSpeed);
-      this.currentAction.setEffectiveTimeScale(speedRatio * this.playbackSpeed);
+      this.currentAction?.setEffectiveTimeScale(speedRatio * this.playbackSpeed);
 
       // Speed-matched rhythmic footstep pacing
       this.strideDistance += this.currentSpeedMag * dt;
@@ -527,65 +599,32 @@ export class Player {
         this.strideDistance = 0;
         this.onFootstep?.();
       }
-    } else if (this.currentAction) {
-      this.currentAction.setEffectiveTimeScale(this.playbackSpeed);
+    } else {
+      this.currentAction?.setEffectiveTimeScale(this.playbackSpeed);
       this.strideDistance = 0;
     }
 
     // Step AnimationMixer
-    if (this.mixer) {
-      // Lift last frame's pelvis drop first: clips without a hips track would otherwise accumulate it.
-      if (this.hipsBone) this.hipsBone.position.y += this.appliedPelvisDrop;
-      this.appliedPelvisDrop = 0;
-      this.mixer.update(dt);
-    }
+    const animationDt = Math.max(0, dt - this.impactHold);
+    this.impactHold = Math.max(0, this.impactHold - dt);
+    for (const foot of this.footIK) foot.reset();
+    this.mixer?.update(animationDt);
 
-    // Step Speed-matched Foot IK against CPU terrain height sampler
-    if (getGroundHeight && this.isFootIKEnabled) {
-      this.updateFootIK(dt, getGroundHeight);
+    if (getGroundHeight && this.isFootIKEnabled && this.isGrounded) {
+      for (const foot of this.footIK) foot.plant(animationDt, this.position.y, getGroundHeight);
     }
 
     // Step Procedural Fallback Animation (if active)
     if (this.fallbackRoot.visible) {
-      this.updateFallbackAnimation(dt);
+      this.updateFallbackAnimation(animationDt);
     }
 
     // Step Verlet Scarf trailing behind character
     if (!this.fallbackRoot.visible) this.animTime += dt * 3;
-    this.updateScarf(dt);
-  }
-
-  /**
-   * Speed-matched Foot IK:
-   * Raycasts / samples terrain height at each foot bone, tilts pelvis to match terrain slope,
-   * and adjusts ankle offsets to eliminate slope penetration or hovering.
-   */
-  private updateFootIK(dt: number, getGroundHeight: (x: number, z: number) => number): void {
-    if (!this.footLeftBone || !this.footRightBone) return;
-
-    const leftWorld = new THREE.Vector3();
-    const rightWorld = new THREE.Vector3();
-    this.footLeftBone.getWorldPosition(leftWorld);
-    this.footRightBone.getWorldPosition(rightWorld);
-
-    const groundLeft = getGroundHeight(leftWorld.x, leftWorld.z);
-    const groundRight = getGroundHeight(rightWorld.x, rightWorld.z);
-
-    const diffLeft = groundLeft - this.group.position.y;
-    const diffRight = groundRight - this.group.position.y;
-
-    // Smoothly adjust foot height offsets
-    this.footLOffset = THREE.MathUtils.lerp(this.footLOffset, Math.max(0, diffLeft), dt * 10);
-    this.footROffset = THREE.MathUtils.lerp(this.footROffset, Math.max(0, diffRight), dt * 10);
-
-    // Subtle pelvis drop on steep slopes
-    const avgDiff = (this.footLOffset + this.footROffset) * 0.5;
-    this.pelvisOffset = THREE.MathUtils.lerp(this.pelvisOffset, avgDiff * 0.4, dt * 10);
-
-    if (this.hipsBone) {
-      this.appliedPelvisDrop = this.pelvisOffset / this.boneWorldScale;
-      this.hipsBone.position.y -= this.appliedPelvisDrop;
-    }
+    if (this.scarfMesh.visible) this.updateScarf(dt);
+    this.avatarMotion?.update(dt, this.calmAvatar, this.currentSpeedMag, this.velocity.y, this.avatarTraining.phase === 'finished');
+    const pulse = this.avatarTraining.phase === 'training' && !this.calmAvatar ? Math.sin(this.animTime * 1.35) * 0.24 : 0;
+    for (const material of this.avatarAccents) material.emissiveIntensity = 0.85 + pulse + (this.avatarTraining.validated ? 0.45 : 0);
   }
 
   private updateFallbackAnimation(dt: number): void {
@@ -707,6 +746,12 @@ export class Player {
       if (hex) material.color.set(hex);
       else material.color.copy(material.userData.original);
     });
+  }
+
+  public setAvatarTraining(state: AvatarTrainingState): void {
+    this.avatarTraining = state;
+    this.avatarDevice?.setState(state);
+    for (const material of this.avatarAccents) material.emissive.setHex(state.validated ? 0xffbb58 : 0x44d5f3);
   }
 
   /** Brightens the carried lantern as daylight fades (0 = day, 1 = night). */

@@ -35,6 +35,8 @@ import {
   SentenceGate
 } from '@na/engine';
 import { tierCeiling } from '@na/engine';
+import type { AvatarTrainingState } from '@na/engine';
+import { gameplayAvatarModel, getAvatarChoice, type AvatarId } from './avatarPreference.js';
 import { ByteBPE, PlayerModel, TextGenerator, createPlayerGenerator, decodePlayerModel, deletePlayerModel, getPlayerId, GpuContext, encodePlayerModel, listPlayerModels, savePlayerModel, toTinyGPT, loadShippedBrowserAssets, fetchValidatedAsset, SHIPPED_TOKENIZER_ID, CORPUS_PROVENANCE, NGramEngine, NGRAM_CANONICAL_GATES, assertSameTokenizerForGate, resolveTrainerOverride, selectEffectiveTrainerBackend, getTrainingBudget, setTrainerOverride, markWebGpuUnusable, loadElderCheckpoint, loadElderPebbleCheckpoint, Xoshiro128StarStar } from '@na/ml-core';
 import type { LoraBase } from '@na/ml-core';
 import { makeGuessRound } from '@na/ui/lab/labCore.js';
@@ -335,6 +337,7 @@ export class NeuroArenaGame {
   private hubHold = 0;
   private nextTitleFrame = 0;
   private readonly promptProjection = new THREE.Vector3();
+  private readonly audioRight = new THREE.Vector3();
   private lastPromptPoint: { x: number; y: number } | undefined;
   private readonly notifications: Notifications;
   private playerPausedTraining = false;
@@ -351,7 +354,15 @@ export class NeuroArenaGame {
   private activeRuntime: RealRuntime | null = null;
   private campOverlayContainer: HTMLElement | null = null;
   private campOverlayRoot: ReactDOM.Root | null = null;
-  private campCinematicOverlay: HTMLElement | null = null;
+  private portalStartedAt = -Infinity;
+  private portalHandoffAt = -Infinity;
+  private displayedCamp = false;
+  private titleStudioActive = false;
+  private arrivalProgress = 1;
+  private avatarChoice = getAvatarChoice();
+  private pendingAvatar?: { path: string; promise: Promise<void> };
+  private avatarTraining: AvatarTrainingState = { phase: 'collecting' };
+  private readonly systemReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private campUnsubscribe: (() => void) | null = null;
   private latestStepStats: any = null;
   private latestSample: any = null;
@@ -371,7 +382,7 @@ export class NeuroArenaGame {
     const preferredGpu = getPreferredGpuSetting();
     const targetPowerPreference = resolvePowerPreference(preferredGpu);
     this.world = new World(this.canvasContainer, { powerPreference: targetPowerPreference, initialTier: 'ultra-low' });
-    this.player = new Player();
+    this.player = new Player(null);
     this.world.scene.add(this.player.group);
 
     this.audio = new SoundEngine();
@@ -394,6 +405,12 @@ export class NeuroArenaGame {
       else if (y < 2.8) surface = 'sand';
       else if (y > 20.0) surface = 'rock';
       this.audio.playFootstep(surface);
+      const env = this.world.environment;
+      if (env.features.particles && this.world.artStyle === 'diorama' && !getInterfaceSettings().reducedMotion) {
+        const waterLevel = env.water.waterLevel;
+        const particleSurface = y <= waterLevel && env.features.water ? 'water' : surface === 'water' ? 'sand' : surface;
+        env.particles.kickUp(this.player.position, particleSurface, waterLevel);
+      }
     };
 
     // User gesture handler to initiate ambient soundscape
@@ -692,7 +709,12 @@ export class NeuroArenaGame {
       this.activeTier = this.adaptiveQuality.getCurrentTier();
       console.info(formatDeviceProfileOneLine(profile, this.activeTier));
 
-      await this.world.init();
+      await this.world.init(profile.softwareRendering);
+      if (this.world.gpuInfo.isFallback) {
+        this.adaptiveQuality.setCeiling('ultra-low');
+        this.activeTier = this.adaptiveQuality.getCurrentTier();
+      }
+      void this.selectAvatar(this.avatarChoice);
       this.onBootProgress?.(75, 'Lighting the sky');
       await this.world.loadTerrain(this.activeTier);
       this.onBootProgress?.(90, 'Growing the grass');
@@ -736,7 +758,7 @@ export class NeuroArenaGame {
       else setTimeout(run, 1000);
     };
     setTimeout(schedulePrefetch, 10000);
-    if (!this.deviceProfile?.benchmarkCached && this.adaptiveQuality?.getMode() === 'auto') {
+    if (!this.world.gpuInfo.isFallback && !this.deviceProfile?.benchmarkCached && this.adaptiveQuality?.getMode() === 'auto') {
       const benchmark = () => void detectDeviceProfile({ powerPreference: resolvePowerPreference(getPreferredGpuSetting()) }).then(profile => {
         this.deviceProfile = profile;
         (window as any).__deviceProfile = profile;
@@ -803,11 +825,38 @@ export class NeuroArenaGame {
     return this.titlePreview && (recommended === 'medium' || recommended === 'high');
   }
 
-  public enterFromTitle(): void {
+  public pauseTitlePreview(paused: boolean): void {
+    this.titleStudioActive = paused;
+  }
+
+  public selectAvatar(choice: AvatarId): Promise<void> {
+    this.avatarChoice = choice;
+    const path = gameplayAvatarModel(choice, this.activeTier, this.world.gpuInfo.isFallback);
+    if (this.pendingAvatar?.path === path) return this.pendingAvatar.promise;
+    const promise = this.player.loadCharacterModel(path, this.world.renderer).then(async loaded => {
+      if (!loaded && this.pendingAvatar?.path === path && !this.player.characterModel) {
+        await this.player.loadCharacterModel('/models/character.glb');
+      }
+    });
+    this.pendingAvatar = { path, promise };
+    return promise;
+  }
+
+  public enterFromTitle(fromStudio = false): void {
     const wasPreview = this.titlePreview;
     this.titlePreview = false;
     this.uiContainer.inert = false;
     if (wasPreview) this.world.targetCameraAngleY = 0;
+    if (fromStudio && !this.calmMotion()) {
+      this.arrivalProgress = 0;
+      this.world.cameraDistance = 5.4;
+    }
+  }
+
+  private showAvatarTraining(state: AvatarTrainingState): void {
+    this.avatarTraining = state;
+    this.player.setAvatarTraining(state);
+    this.campScene?.trainingProjection.setState(state);
   }
 
   private openNavigation(surface: Surface, setting?: string, back: Surface | null = null): void {
@@ -1120,6 +1169,7 @@ export class NeuroArenaGame {
       } else if (hit.broke) {
         this.audio.playCrystalStrike(true);
         this.feel.nudge(0.3);
+        if (!this.calmMotion()) this.player.holdImpactPose();
         this.companions.did('mine');
         this.pagesSinceTraining++;
         const mined = this.vaultManager.getState().entries.at(-1);
@@ -1333,6 +1383,7 @@ export class NeuroArenaGame {
       runtime.setThrottle(1.0 - fraction);
     });
     this.campScene.enterCamp(nLayers);
+    this.showAvatarTraining({ phase: 'training' });
 
     // Setup overlay container if needed
     if (!this.campOverlayContainer) {
@@ -1346,28 +1397,6 @@ export class NeuroArenaGame {
       this.campOverlayRoot = ReactDOM.createRoot(this.campOverlayContainer);
     }
     this.campOverlayContainer.style.display = 'block';
-
-    // Cinematic fade overlay (1.5s transition)
-    if (!this.campCinematicOverlay) {
-      this.campCinematicOverlay = document.createElement('div');
-      this.campCinematicOverlay.id = 'app-camp-cinematic-overlay';
-      this.campCinematicOverlay.style.position = 'fixed';
-      this.campCinematicOverlay.style.inset = '0';
-      this.campCinematicOverlay.style.zIndex = '145';
-      this.campCinematicOverlay.style.backgroundColor = '#070a13';
-      this.campCinematicOverlay.style.pointerEvents = 'none';
-      this.campCinematicOverlay.style.transition = 'opacity 0.75s ease-in-out';
-      this.campCinematicOverlay.style.opacity = '1';
-      this.uiContainer.appendChild(this.campCinematicOverlay);
-    } else {
-      this.campCinematicOverlay.style.opacity = '1';
-    }
-
-    setTimeout(() => {
-      if (this.campCinematicOverlay) {
-        this.campCinematicOverlay.style.opacity = '0';
-      }
-    }, 100);
 
     if (this.campUnsubscribe) {
       this.campUnsubscribe();
@@ -1449,6 +1478,10 @@ export class NeuroArenaGame {
         } else if (stats.tokensPerSec > 0) {
           companion.emit({ type: 'training_tick', stepsPerSec: stats.tokensPerSec / 2048 });
         }
+        this.showAvatarTraining({
+          phase: this.playerPausedTraining ? 'paused' : 'training',
+          tokensPerSecond: stats.tokensPerSec, loss: stats.trainLoss, validated: bestValSeen < liveBigramLoss
+        });
         if (runtime.bestStep > noticedCheckpoint && performance.now() - lastCheckpointNotice >= 3500) {
           noticedCheckpoint = runtime.bestStep;
           lastCheckpointNotice = performance.now();
@@ -1474,6 +1507,8 @@ export class NeuroArenaGame {
       },
       onStateChange: (state, error) => {
         this.playerPausedTraining = state === 'paused';
+        const phase = state === 'running' ? 'training' : state === 'completed' ? 'finished' : state === 'paused' ? 'paused' : 'collecting';
+        this.showAvatarTraining(phase === 'collecting' ? { phase } : { ...this.avatarTraining, phase });
         if (state === 'paused') this.feel.trainingPaused();
         if (state === 'error') {
           this.feel.trainingEnded(true);
@@ -1513,6 +1548,8 @@ export class NeuroArenaGame {
     });
 
     this.isCampActive = true;
+    this.portalStartedAt = performance.now();
+    this.portalHandoffAt = -Infinity;
     this.shardHudContainer.hidden = true;
     this.renderCampOverlay();
   }
@@ -1520,16 +1557,9 @@ export class NeuroArenaGame {
   public exitCamp(): void {
     if (!this.isCampActive) return;
 
-    if (this.campCinematicOverlay) {
-      this.campCinematicOverlay.style.opacity = '1';
-      setTimeout(() => {
-        if (this.campCinematicOverlay) {
-          this.campCinematicOverlay.style.opacity = '0';
-        }
-      }, 750);
-    }
-
     this.isCampActive = false;
+    this.portalStartedAt = performance.now();
+    this.portalHandoffAt = -Infinity;
     this.shardHudContainer.hidden = false;
     // Walking out with a finished model: one ring of light runs out over the world.
     if (this.isTrainingCompleted) setTimeout(() => this.world.pulseGrid(), 900);
@@ -2947,19 +2977,8 @@ export class NeuroArenaGame {
     message.hidden = resume.hidden = !this.trainingPausedForFrames;
   }
 
-  /** Slides the player around trunks, rocks and columns instead of through them. */
-  private collideWithScenery(): void {
-    const p = this.player.position;
-    for (const o of this.world.environment.queryFoliage(p.x, p.z, 4)) {
-      if (o.radius === 0) continue;
-      const reach = o.radius + 0.4;
-      const dx = p.x - o.position.x;
-      const dz = p.z - o.position.z;
-      const d = Math.hypot(dx, dz);
-      if (d >= reach || d < 1e-4) continue;
-      p.x = o.position.x + (dx / d) * reach;
-      p.z = o.position.z + (dz / d) * reach;
-    }
+  private calmMotion(): boolean {
+    return getInterfaceSettings().reducedMotion || this.systemReducedMotion.matches;
   }
 
   private animate = (): void => {
@@ -2972,19 +2991,45 @@ export class NeuroArenaGame {
     const dt = Math.min(0.1, rawDelta);
     const time = this.clock.elapsedTime;
     if (this.titlePreview) {
-      if (this.isTitlePreviewLive && !document.hidden && !getInterfaceSettings().reducedMotion && frameStart >= this.nextTitleFrame) {
+      if (!this.titleStudioActive && this.isTitlePreviewLive && !document.hidden && !getInterfaceSettings().reducedMotion && frameStart >= this.nextTitleFrame) {
         this.nextTitleFrame = frameStart + 50;
         this.world.targetCameraAngleY = .18 + Math.sin(time * .15) * .14;
-        this.world.updateCamera(this.player);
+        this.world.updateCamera(this.player, 0.05);
         this.world.update(.05, this.player.position);
         this.characters.update(.05, this.player.position, this.world.camera.position, (x, z) => this.world.terrain!.getHeight(x, z));
         this.world.render();
       }
       return;
     }
+
+    const { postProcessing: post, features } = this.world.environment;
+    const portalAge = frameStart - this.portalStartedAt;
+    const calm = this.calmMotion();
+    const canCross = !calm && features.postProcessing && post.isSupported && portalAge < 900;
+    const covering = canCross && this.displayedCamp !== this.isCampActive && portalAge < 140;
+    if (!covering && this.displayedCamp !== this.isCampActive) {
+      this.displayedCamp = this.isCampActive;
+      this.portalHandoffAt = canCross ? frameStart : -Infinity;
+    }
+    const reveal = canCross ? Math.max(0, 1 - (frameStart - this.portalHandoffAt) / 340) : 0;
+    const portalCover = covering ? portalAge / 140 : reveal;
+    const crossing = covering || reveal > 0;
+    post.setMotionEffects(THREE.MathUtils.smoothstep(portalCover, 0, 1), !calm && !this.isCampActive && this.player.state === 'run', dt);
+    if (covering) {
+      // Keep the outgoing scene on screen until the fog fully covers the cut.
+      if (this.displayedCamp && this.campScene) post.renderScene(this.campScene.scene, this.campScene.camera);
+      else this.world.render();
+      this.renderedFrames++;
+      return;
+    }
+    if (!this.displayedCamp && this.campScene) {
+      this.campScene.dispose();
+      this.campScene = null;
+    }
     const overlayDue = frameStart >= this.nextOverlayAt;
     if (overlayDue) {
       this.nextOverlayAt = frameStart + 100;
+      void this.selectAvatar(this.avatarChoice);
       if (document.documentElement.dataset.uiTier !== this.activeTier) document.documentElement.dataset.uiTier = this.activeTier;
       this.interfaceGamepad.update(frameStart, this.uiContainer,
         () => this.navigation ? this.backFromNavigation() : this.openNavigation('radial'),
@@ -3010,12 +3055,11 @@ export class NeuroArenaGame {
     // If The Camp is active, render Camp scene with 30fps budget & auto-throttling
     if (this.isCampActive && this.campScene) {
       const nowMs = performance.now();
-      if (this.campScene.shouldRenderFrame(nowMs)) {
+      if (this.campScene.shouldRenderFrame(nowMs) || crossing) {
         this.campScene.update(dt);
-        const post = this.world.environment.postProcessing;
         const { scene, camera } = this.campScene;
         this.feel.shaken(camera, dt, () => {
-          if (post.isStyled) post.renderScene(scene, camera);
+          if (crossing || (features.postProcessing && (post.isStyled || post.config.enableBloom))) post.renderScene(scene, camera);
           else this.world.renderer.render(scene, camera);
         });
         this.renderedFrames++;
@@ -3031,12 +3075,17 @@ export class NeuroArenaGame {
 
     // 1. Update Player (when not in modal and not in free-fly)
     if (!this.isPanelOpen() && !this.world.isFreeFly) {
-      this.player.update(dt, this.world.cameraAngleY, groundFn);
-      this.collideWithScenery();
+      const { x, z } = this.player.position;
+      this.player.calmAvatar = calm;
+      this.player.update(dt, this.world.cameraAngleY, groundFn, this.world.environment.queryFoliage(x, z, 6));
       const c = this.player.controls;
       if (c.forward || c.backward || c.left || c.right) this.director.handleEvent(tutorialEvents.moved());
     }
-    this.world.updateCamera(this.player);
+    if (this.arrivalProgress < 1) {
+      this.arrivalProgress = calm ? 1 : Math.min(1, this.arrivalProgress + dt * 1.34);
+      this.world.cameraDistance = THREE.MathUtils.lerp(5.4, 12, THREE.MathUtils.smoothstep(this.arrivalProgress, 0, 1));
+    }
+    this.world.updateCamera(this.player, dt);
 
     // 2. Update characters & Lumen Spirit
     const sky = this.world.environment.timeOfDay.getState();
@@ -3096,7 +3145,9 @@ export class NeuroArenaGame {
       if (this.shardHumTimer >= 2.4) {
         this.shardHumTimer = 0;
         const shardPos = this.lastInteractionState.targetShard.position;
-        this.audio.playSpatialChime(this.player.position, shardPos, 740);
+        this.world.camera.updateMatrixWorld();
+        this.audioRight.setFromMatrixColumn(this.world.camera.matrixWorld, 0);
+        this.audio.playSpatialChime(this.player.position, shardPos, 740, this.audioRight);
       }
     } else {
       this.shardHumTimer = Math.max(0, this.shardHumTimer - dt);
@@ -3257,6 +3308,7 @@ export async function initApp(onBootProgress?: (percent: number, label: string) 
           if (!renderer) {
             renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance' });
             await renderer.init();
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.setSize(window.innerWidth, window.innerHeight);
             renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.0));
             canvasContainer.appendChild(renderer.domElement);
@@ -3268,6 +3320,7 @@ export async function initApp(onBootProgress?: (percent: number, label: string) 
             runtime.setThrottle(1.0 - fraction);
           });
           campScene.enterCamp(nLayers);
+          campScene.trainingProjection.setState({ phase: 'training' });
 
           uiContainer.style.display = 'none';
 
@@ -3287,6 +3340,15 @@ export async function initApp(onBootProgress?: (percent: number, label: string) 
           let latestSample: any = null;
           let isCompleted = false;
 
+          const leaveCamp = () => {
+            isCampActive = false;
+            campScene?.dispose();
+            campScene = null;
+            if (overlayContainer) overlayContainer.style.display = 'none';
+            canvasContainer.style.display = 'none';
+            uiContainer.style.display = 'block';
+          };
+
           const renderOverlay = () => {
             if (!overlayRoot || !campScene) return;
             overlayRoot.render(React.createElement(CampOverlay, {
@@ -3301,13 +3363,7 @@ export async function initApp(onBootProgress?: (percent: number, label: string) 
               finalSample: latestSample || undefined,
               findings: campScene.mentorsNotes?.getFindings() || [],
               isCompleted,
-              onReturnToWorld: () => {
-                isCampActive = false;
-                campScene?.audio.stop();
-                if (overlayContainer) overlayContainer.style.display = 'none';
-                if (canvasContainer) canvasContainer.style.display = 'none';
-                uiContainer.style.display = 'block';
-              },
+              onReturnToWorld: leaveCamp,
               onChangeCameraMode: (m: CameraMode) => campScene?.setCameraMode(m),
               onChangeFpsSetting: (t: FpsTargetSetting) => campScene?.setFpsTarget(t),
               onToggleMute: () => {
@@ -3315,25 +3371,25 @@ export async function initApp(onBootProgress?: (percent: number, label: string) 
                   campScene.audio.setMuted(!campScene.audio.getIsMuted());
                 }
               },
-              onOpenAutopsy: () => {
-                isCampActive = false;
-                campScene?.audio.stop();
-                if (overlayContainer) overlayContainer.style.display = 'none';
-                if (canvasContainer) canvasContainer.style.display = 'none';
-                uiContainer.style.display = 'block';
-              }
+              onOpenAutopsy: leaveCamp
             }));
           };
 
           runtime.subscribe({
-            onStep: (s: any) => { latestStats = s; campScene?.onTrainingStep(s); },
+            onStep: (s: any) => {
+              latestStats = s;
+              campScene?.onTrainingStep(s);
+              campScene?.trainingProjection.setState({ phase: 'training', loss: s.trainLoss, tokensPerSecond: s.tokensPerSec });
+            },
             onSample: (sm: any) => { latestSample = sm; campScene?.onSampleGenerated(sm); },
             onFinding: (f: any) => { campScene?.onDiagnosticsFindings([f]); },
             onDiagnostics: (fs: any) => { campScene?.onDiagnosticsFindings(fs); },
             onStateChange: (st: string) => {
+              if (st === 'paused') campScene?.trainingProjection.setState({ phase: 'paused', loss: latestStats?.trainLoss });
               if (st === 'completed') {
                 isCompleted = true;
                 campScene?.onTrainingFinished();
+                campScene?.trainingProjection.setState({ phase: 'finished', loss: latestStats?.trainLoss });
                 renderOverlay();
               }
             }

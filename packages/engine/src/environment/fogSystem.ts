@@ -6,8 +6,9 @@
 
 import * as THREE from 'three/webgpu';
 import { QualityTier, QUALITY_TIER_TABLE } from '../capability/qualityTiers.js';
-import { uniform, vec4, float, Fn, length, clamp, uv } from 'three/tsl';
+import { uniform, vec4, float, Fn, length, clamp, uv, fog, cameraPosition, positionWorld, positionView, exp } from 'three/tsl';
 import { TimeOfDayState } from './timeOfDay.js';
+import { biomeWeight, WATER_LEVEL } from '../terrain/noise.js';
 
 export class FogSystem {
   public scene: THREE.Scene;
@@ -16,6 +17,7 @@ export class FogSystem {
   // Configuration
   public enabled: boolean = true;
   public enableLightShafts: boolean = true;
+  public useDepthShafts = false;
   public heightFogDecay: number = 0.025; // Controls height falloff
   public baseDensity: number = 0.0012;
 
@@ -35,6 +37,9 @@ export class FogSystem {
   private uSunColor = uniform(new THREE.Color(0xffedd5));
   private uIntensity = uniform(0.35);
   private uSunVisible = uniform(1.0);
+  private readonly fogColor = uniform(new THREE.Color(0xfde68a));
+  private readonly density = uniform(0);
+  private readonly heightDecay = uniform(0.025);
 
   constructor(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     this.scene = scene;
@@ -42,6 +47,11 @@ export class FogSystem {
 
     // 1. Initial Scene Distance Fog (FogExp2)
     this.scene.fog = new THREE.FogExp2(0xfde68a, this.baseDensity);
+    // Sample the middle of the sightline to keep mist denser in valleys and thin above them.
+    const heightFactor = exp(positionWorld.y.add(cameraPosition.y).mul(0.5).sub(WATER_LEVEL)
+      .clamp(-12, 55).mul(this.heightDecay).negate());
+    const fogFactor = float(1).sub(exp(positionView.z.abs().mul(this.density).mul(heightFactor).pow(2).negate()));
+    (scene as THREE.Scene & { fogNode: unknown }).fogNode = fog(this.fogColor, fogFactor);
 
     // 2. Light Shaft Screen Quad (View space billboard facing camera)
     const shaftGeo = new THREE.PlaneGeometry(2, 2);
@@ -98,8 +108,14 @@ export class FogSystem {
     this.scene.add(this.motePoints);
   }
 
-  public update(state: TimeOfDayState, dt: number = 0.016): void {
+  public useDistanceFog(): void {
+    this.scene.fogNode = null;
+  }
+
+  public update(state: TimeOfDayState, dt: number = 0.016, observer = this.camera.position): void {
     if (!this.enabled) {
+      this.density.value = 0;
+      this.uSunVisible.value = 0;
       if (this.scene.fog) {
         this.scene.fog.color.setHex(0x000000);
         (this.scene.fog as THREE.FogExp2).density = 0.0;
@@ -112,12 +128,17 @@ export class FogSystem {
     // 1. Update Exponential Scene Fog (Aerial perspective color & density)
     if (this.scene.fog && this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.copy(state.fogColor);
-      this.scene.fog.density = state.fogDensity;
+      const fen = biomeWeight(5, observer.x, observer.z);
+      const hollow = biomeWeight(2, observer.x, observer.z);
+      this.scene.fog.density = state.fogDensity * (1 + Math.max(fen * 0.45, hollow * 0.27));
+      this.fogColor.value.copy(state.fogColor);
+      this.density.value = this.scene.fog.density;
+      this.heightDecay.value = this.heightFogDecay;
     }
 
     // 2. Update Light Shafts
     if (this.enableLightShafts && state.sunIntensity > 0.1) {
-      this.shaftMesh.visible = true;
+      this.shaftMesh.visible = !this.useDepthShafts;
 
       // Position quad in front of camera view
       const camDir = this.scratchDir;
@@ -148,6 +169,7 @@ export class FogSystem {
       }
     } else {
       this.shaftMesh.visible = false;
+      this.uSunVisible.value = 0;
     }
 
     // 3. Update Dust Motes (Drifting with subtle wind and wrapping around camera)
@@ -189,6 +211,11 @@ export class FogSystem {
       moteMat.color.copy(state.sunColor);
       moteMat.opacity = state.isGoldenHour ? 0.4 : 0.2;
     }
+  }
+
+  public updateShaftPass(post: { setSunShafts(position: THREE.Vector2, color: THREE.Color, strength: number): void }): void {
+    post.setSunShafts(this.sunScreenPos, this.uSunColor.value,
+      this.useDepthShafts ? this.uIntensity.value * this.uSunVisible.value : 0);
   }
 
   public setQuality(tier: QualityTier): void {

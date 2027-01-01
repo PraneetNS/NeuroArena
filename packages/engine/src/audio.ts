@@ -119,7 +119,8 @@ export class SoundEngine {
   public playSpatialChime(
     listenerPos: { x: number; y: number; z: number },
     emitterPos: { x: number; y: number; z: number },
-    basePitch = 880
+    basePitch = 880,
+    listenerRight?: { x: number; z: number }
   ): void {
     if (this.isMutedState) return;
     const spatialGain = this.calculateSpatialGain(listenerPos, emitterPos, 40.0, 1.6);
@@ -141,7 +142,18 @@ export class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
 
     osc.connect(gain);
-    gain.connect(this.sfxGain);
+    if (listenerRight && typeof ctx.createStereoPanner === 'function') {
+      const dx = emitterPos.x - listenerPos.x;
+      const dz = emitterPos.z - listenerPos.z;
+      const pan = (dx * listenerRight.x + dz * listenerRight.z) / Math.max(0.5, Math.hypot(dx, dz));
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
+      gain.connect(panner);
+      panner.connect(this.sfxGain);
+      osc.onended = () => panner.disconnect();
+    } else {
+      gain.connect(this.sfxGain);
+    }
 
     osc.start(now);
     osc.stop(now + 0.45);

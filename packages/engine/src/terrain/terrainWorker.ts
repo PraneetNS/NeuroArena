@@ -13,6 +13,7 @@ export interface ChunkBuildRequest {
   chunkSize: number; // 64 meters
   lod: 0 | 1 | 2;
   skirtDepth?: number;
+  segments?: number;
 }
 
 export interface ChunkBuildResponse {
@@ -34,7 +35,8 @@ export function buildChunkMesh(
   chunkZ: number,
   chunkSize: number,
   lod: 0 | 1 | 2,
-  skirtDepth = 12.0
+  skirtDepth = 12.0,
+  segments = LOD_SEGMENTS[lod]
 ): {
   positions: Float32Array;
   normals: Float32Array;
@@ -42,7 +44,6 @@ export function buildChunkMesh(
   colors: Float32Array;
   indices: Uint16Array | Uint32Array;
 } {
-  const segments = LOD_SEGMENTS[lod] || 16;
   const vertCount1D = segments + 1;
   const mainVertCount = vertCount1D * vertCount1D;
 
@@ -266,7 +267,7 @@ if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'functio
       ]);
       return;
     }
-    const mesh = buildChunkMesh(req.chunkX, req.chunkZ, req.chunkSize, req.lod, req.skirtDepth);
+    const mesh = buildChunkMesh(req.chunkX, req.chunkZ, req.chunkSize, req.lod, req.skirtDepth, req.segments);
 
     const response: ChunkBuildResponse = {
       chunkKey: req.chunkKey,
