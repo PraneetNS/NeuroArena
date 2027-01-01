@@ -8,6 +8,9 @@
 
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
+import { createPortal } from 'react-dom';
+import { ModalFrame } from '@na/ui/components/ModalFrame.js';
+import { Button } from '@na/ui';
 import '@na/ui/styles';
 import { GlobalErrorBoundary } from './landing/ErrorBoundary.js';
 import { CapabilityGate } from './landing/CapabilityGate.js';
@@ -61,7 +64,7 @@ export const AppRoot: React.FC = () => {
   const boot = useRef<Promise<Game> | null>(null);
   const entering = useRef(false);
   const saveReplaced = useRef(false);
-
+  const [graphicsNoticeOpen, setGraphicsNoticeOpen] = useState(false);
   const startBoot = useCallback((preview: boolean) => {
     if (!boot.current) boot.current = import('./gameWorldBootstrap.js').then(({ initApp }) => initApp((percent, label) => {
       setLoadProgress(percent);
@@ -149,7 +152,7 @@ export const AppRoot: React.FC = () => {
               try {
                 localStorage.setItem('na_device_lost_timestamp', new Date().toISOString());
               } catch {}
-              alert('WebGPU device connection was reset by graphics driver. Your progress has been preserved.');
+              setGraphicsNoticeOpen(true);
             });
           }
         } catch {}
@@ -190,6 +193,30 @@ export const AppRoot: React.FC = () => {
 
       {appState === 'loading' && (
         <LoadingScreen progress={loadProgress} stepLabel={loadStepLabel} error={loadError} />
+      )}
+      {graphicsNoticeOpen && createPortal(
+        <ModalFrame
+          panel="graphics-lost"
+          label="Game graphics reset"
+          onClose={() => setGraphicsNoticeOpen(false)}
+        >
+          <header className="na-panel-head">
+            <h2>Game graphics reset</h2>
+          </header>
+          <div className="na-dialog-body">
+            <p>Your pages and finished models are safe.</p>
+            <p>
+              If the screen is frozen, reload the page.
+              You may lose any training still in progress.
+            </p>
+            <div className="na-lab-row">
+              <Button variant="primary" onClick={() => setGraphicsNoticeOpen(false)}>
+                Got it
+              </Button>
+            </div>
+          </div>
+        </ModalFrame>,
+        document.body
       )}
     </GlobalErrorBoundary>
   );
