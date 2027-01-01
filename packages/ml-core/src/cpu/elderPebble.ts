@@ -268,7 +268,8 @@ export class CpuOracleGenerator {
     // its own copy of the cache rows. Another stream may prefill while
     // this one is suspended at a yield, and restoring before each decode
     // keeps this stream decoding against its own prompt.
-    let cache: KvCacheSnapshot = engine.snapshotKvCache();
+    let cacheLength = engine.kvCacheLength;
+  let cache: KvCacheSnapshot | null = cacheLength < T ? engine.snapshotKvCache() : null;
 
     for (let step = 0; step < maxTokens; step++) {
       if (opts.signal?.aborted) break;
@@ -327,13 +328,14 @@ export class CpuOracleGenerator {
       };
 
       if (step + 1 < maxTokens && !opts.signal?.aborted) {
-        if (cache.length < T) {
+        if (cache && cacheLength < T) {
           engine.restoreKvCache(cache);
           logits = engine.decodeCached(pick);
         } else {
           logits = engine.prefillCached(ctx.slice(-T));
         }
-        cache = engine.snapshotKvCache();
+        cacheLength = engine.kvCacheLength;
+      cache = cacheLength < T ? engine.snapshotKvCache() : null;
       }
 
       // Yield briefly to keep UI responsive
