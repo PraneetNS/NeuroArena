@@ -61,6 +61,46 @@ test('adapters and habits are kept per player, in the database or in object stor
   storage.close();
 });
 
+test('account deletion waits for an in-progress file upload and removes the object', { timeout: 5000 }, async () => {
+  const files = new Map<string, Uint8Array>();
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const call = caller(createApp({ db, allowedOrigins: [], blobs: {
+    external: true,
+    async put(key, data) { entered.resolve(); await resume.promise; files.set(key, data); },
+    async get(key) { return files.get(key) ?? null; },
+    async remove(key) { files.delete(key); }
+  } }));
+  const token = await signUp(call, 'Concurrent upload');
+  const upload = call('/v1/weights/adapter/a', 'PUT', token, adapter(3));
+  await entered.promise;
+  const deletion = call('/v1/me', 'DELETE', token);
+  resume.resolve();
+  assert.equal((await upload).status, 200);
+  assert.equal((await deletion).status, 204);
+  assert.equal(files.size, 0);
+  assert.equal((await call('/v1/weights/adapter/a', 'PUT', token, adapter(3))).status, 401);
+});
+
+test('account deletion retries cleanup for an interrupted upload', async () => {
+  const files = new Map<string, Uint8Array>();
+  let storageDown = true;
+  const call = caller(createApp({ db, allowedOrigins: [], blobs: {
+    external: true,
+    async put(key, data) { files.set(key, data); throw new Error('Upload response lost'); },
+    async get(key) { return files.get(key) ?? null; },
+    async remove(key) { if (storageDown) throw new Error('Storage unavailable'); files.delete(key); }
+  } }));
+  const token = await signUp(call, 'Interrupted upload');
+  assert.equal((await call('/v1/weights/adapter/a', 'PUT', token, adapter(3))).status, 500);
+  assert.equal(files.size, 1);
+  assert.equal((await call('/v1/me', 'DELETE', token)).status, 500);
+  assert.equal((await call('/v1/weights/adapter/b', 'PUT', token, adapter(3))).status, 409);
+  storageDown = false;
+  assert.equal((await call('/v1/me', 'DELETE', token)).status, 204);
+  assert.equal(files.size, 0);
+});
+
 test('memories are found by meaning, and only by their owner', async () => {
   const call = caller(createApp({ db, allowedOrigins: [] }));
   const [ann, bob] = [await signUp(call, 'Ann M'), await signUp(call, 'Bob M')];
@@ -145,7 +185,7 @@ test('over real WebSockets: accounts bring their name, and other sites are refus
   const call = caller(createApp({ db, allowedOrigins: [] }));
   const token = await signUp(call, 'Walker');
   const server = createServer();
-  const live = attachLive(server, { db, allowedOrigins: ['http://game.test'] });
+  const live = attachLive(server, { db, allowedOrigins: ['http://game.test'], most: 2 });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}/v1/live`;
   const open = (origin: string, first: object) => new Promise<{ ws: WebSocket; next(t: string): Promise<any> }>((resolve, reject) => {
@@ -162,6 +202,11 @@ test('over real WebSockets: accounts bring their name, and other sites are refus
     await assert.rejects(open('http://evil.test', {}), /refused/);
     const a = await open('http://game.test', { token });
     assert.equal((await a.next('hello')).name, 'Walker');
+    const pending = new WebSocket(url, { headers: { Origin: 'http://game.test' } } as any);
+    await new Promise<void>((resolve, reject) => { pending.onopen = () => resolve(); pending.onerror = reject; });
+    assert.equal(live.rooms.size, 1, 'the second connection has not joined a room');
+    await assert.rejects(open('http://game.test', {}), /refused/, 'pending greetings still count toward capacity');
+    await new Promise<void>((resolve) => { pending.onclose = () => resolve(); pending.close(); });
     const b = await open('http://game.test', { token: 'f'.repeat(64) });
     assert.match((await b.next('hello')).name, /^Guest/);
     a.ws.send('{"t":"at","x":1,"z":2,"r":0,"m":1}');

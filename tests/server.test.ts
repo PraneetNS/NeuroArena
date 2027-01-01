@@ -135,7 +135,8 @@ test('the same service works over the PostgreSQL wire protocol, binary saves inc
   await socket.start();
   const remote = await connectPostgres(`postgres://postgres:postgres@${socket.getServerConn()}/postgres?sslmode=disable`);
   try {
-    assert.deepEqual(await migrate(remote), ['001_init.sql', '002_weights_and_memories.sql']);
+    const results = await Promise.all([migrate(remote), migrate(remote)]);
+    assert.deepEqual(results.flat().sort(), ['001_init.sql', '002_weights_and_memories.sql', '003_weight_objects.sql']);
     const wire = createApp({ db: remote, allowedOrigins: [], now: () => clock });
     const token = await join('Wired', wire);
     const save = gzipSync(Buffer.from(Array.from({ length: 3000 }, (_, i) => (i * 31) & 255)));

@@ -4,7 +4,7 @@
  */
 import { readFile, readdir } from 'node:fs/promises';
 
-import type { Db, Row } from './postgres.js';
+import type { Db, DbTransaction, Row } from './postgres.js';
 
 export type { Db, Row } from './postgres.js';
 export { connectPostgres } from './postgres.js';
@@ -18,6 +18,10 @@ export async function openPglite(folder?: string): Promise<Db & { raw: unknown }
     raw: pg, // for tests that put it behind a socket
     query: async (text, params = []) => (await pg.query<Row>(text, params as any[])).rows,
     script: async (text) => { await pg.transaction(async (tx) => { await tx.exec(text); }); },
+    transaction: async <T>(run: (tx: DbTransaction) => Promise<T>) => pg.transaction((tx) => run({
+      query: async (text, params = []) => (await tx.query<Row>(text, params as any[])).rows,
+      script: async (text) => { await tx.exec(text); }
+    })),
     close: () => pg.close()
   };
 }
@@ -25,14 +29,18 @@ export async function openPglite(folder?: string): Promise<Db & { raw: unknown }
 /** Applies each file in migrations/ once, in order. Two servers starting together take turns. */
 export async function migrate(db: Db): Promise<string[]> {
   const folder = new URL('../migrations/', import.meta.url);
-  await db.query('create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())');
-  const applied: string[] = [];
-  for (const name of (await readdir(folder)).filter((f) => /^[\w-]+\.sql$/.test(f)).sort()) {
-    if ((await db.query('select 1 from schema_migrations where name = $1', [name])).length > 0) continue;
-    const sql = await readFile(new URL(name, folder), 'utf8');
-    // The insert comes first: a second server waits on it, then fails instead of applying the file twice.
-    await db.script(`insert into schema_migrations (name) values ('${name}');\n${sql}`);
-    applied.push(name);
-  }
-  return applied;
+  const files = await Promise.all((await readdir(folder)).filter((f) => /^[\w-]+\.sql$/.test(f)).sort()
+    .map(async (name) => ({ name, sql: await readFile(new URL(name, folder), 'utf8') })));
+  return db.transaction(async (tx) => {
+    await tx.query('select pg_advisory_xact_lock(2106672421)');
+    await tx.query('create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())');
+    const applied: string[] = [];
+    for (const { name, sql } of files) {
+      if ((await tx.query('select 1 from schema_migrations where name = $1', [name])).length > 0) continue;
+      await tx.script(sql);
+      await tx.query('insert into schema_migrations (name) values ($1)', [name]);
+      applied.push(name);
+    }
+    return applied;
+  });
 }

@@ -2,6 +2,14 @@ packages:
   - 'packages/*'
   - 'apps/*'
 
+overrides:
+  'eslint>cross-spawn': 7.1.1
+  '@eslint/eslintrc>js-yaml': 4.3.3
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.33
+  'miniflare>ws': 8.23.4
+  'semver@6.3.1': 6.3.2
+  'semver@7.8.5': 7.8.6
+
 allowBuilds:
   esbuild: true
   onnxruntime-node: false
@@ -12,3 +20,5 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - hono@5.0.6
   - postgres@4.4.0
+  - '@isaacs/nonrecursive-glob-match@1.1.15'
+  - minimatch@11.0.33

@@ -86,8 +86,10 @@ async function writeIdb(entry: ThreadCalibrationResult): Promise<void> {
 export async function calibrateCpuThreads(
   config: GPTConfig,
   batchSize: number,
-  maxBudgetThreads: number
+  maxBudgetThreads: number,
+  signal?: AbortSignal
 ): Promise<ThreadCalibrationResult> {
+  signal?.throwIfAborted();
   const hasCOI =
     typeof globalThis !== 'undefined' &&
     Boolean((globalThis as any).crossOriginIsolated) &&
@@ -105,6 +107,7 @@ export async function calibrateCpuThreads(
   }
 
   const cached = await readIdb(key);
+  signal?.throwIfAborted();
   if (cached && cached.bestThreads >= 1 && cached.bestThreads <= hardCap) {
     return cached;
   }
@@ -125,7 +128,10 @@ export async function calibrateCpuThreads(
   let bestMs = Infinity;
 
   for (const n of candidates) {
+    signal?.throwIfAborted();
     const trainer = new CpuWasmTrainer({ maxThreads: n });
+    const stop = () => trainer.dispose();
+    signal?.addEventListener('abort', stop, { once: true });
     try {
       await trainer.init(config, { vocabSize: V, version: 'bpe1024-v2' }, {
         batchSize,
@@ -152,6 +158,7 @@ export async function calibrateCpuThreads(
         bestThreads = n;
       }
     } finally {
+      signal?.removeEventListener('abort', stop);
       trainer.dispose();
     }
   }

@@ -67,18 +67,22 @@ export function getPlayerId(): string {
 /** Used when IndexedDB is unavailable (private windows, Node). */
 const memory = new Map<string, PlayerModel>();
 
-function openDb(): Promise<IDBDatabase | null> {
+function openDb(strict = false): Promise<IDBDatabase | null> {
+  if (strict && typeof indexedDB === 'undefined') return Promise.reject(new Error('Model storage is unavailable.'));
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => resolve(null);
+    request.onerror = () => {
+      if (strict) reject(request.error ?? new Error('Model storage could not be opened.'));
+      else resolve(null);
+    };
   });
 }
 
-async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>, fallback: () => T): Promise<T> {
-  const db = await openDb();
+async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>, fallback: () => T, strict = false): Promise<T> {
+  const db = await openDb(strict);
   if (!db) return fallback();
   try {
     return await new Promise<T>((resolve, reject) => {
@@ -93,13 +97,15 @@ async function transact<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore
 }
 
 /** Newest first. */
-export async function listPlayerModels(): Promise<PlayerModel[]> {
-  const all = await transact<PlayerModel[]>('readonly', (s) => s.getAll(), () => [...memory.values()]);
+export async function listPlayerModels({ strict = false, onUnreadable }: { strict?: boolean; onUnreadable?: () => void } = {}): Promise<PlayerModel[]> {
+  const all = await transact<PlayerModel[]>('readonly', (s) => s.getAll(), () => [...memory.values()], strict);
   return all.filter((m) => {
     try {
       assertComplete(m);
       return true;
     } catch (err) {
+      if (strict && !onUnreadable) throw err;
+      onUnreadable?.();
       console.warn(`[PlayerModel] Skipping stored model ${m?.id}:`, err);
       return false;
     }
@@ -112,6 +118,33 @@ export async function savePlayerModel(model: PlayerModel): Promise<void> {
     memory.set(model.id, model);
     return model.id;
   });
+}
+
+/** Imports an entire set or leaves all existing models in place. */
+export async function restorePlayerModels(models: PlayerModel[], check: () => void, signal?: AbortSignal): Promise<void> {
+  if (models.length === 0) return;
+  const db = await openDb(true);
+  if (!db) throw new Error('Model storage is unavailable.');
+  try {
+    check();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const abort = () => { try { tx.abort(); } catch { /* already finished */ } };
+      let failure: unknown;
+      tx.oncomplete = () => { signal?.removeEventListener('abort', abort); resolve(); };
+      tx.onabort = () => { signal?.removeEventListener('abort', abort); reject(failure ?? tx.error ?? new Error('Model restore cancelled.')); };
+      signal?.addEventListener('abort', abort, { once: true });
+      try {
+        const store = tx.objectStore(STORE);
+        for (const model of models) store.put(model);
+      } catch (error) {
+        failure = error;
+        abort();
+      }
+    });
+  } finally {
+    db.close();
+  }
 }
 
 export async function deletePlayerModel(id: string): Promise<void> {
