@@ -1,0 +1,2 @@
+# The game checks these files against a SHA-256 hash, so Git must not change their line endings.
+apps/game/public/data/** -text
