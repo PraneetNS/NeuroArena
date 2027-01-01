@@ -94,7 +94,7 @@ select:focus-visible,
   transition: transform var(--na-duration-base) var(--na-ease-spring);
 }
 /* Down at once, back up on a spring. */
-.na-button:active:not(:disabled), .na-chip:active:not(:disabled) { transform: scale(0.97); transition-duration: var(--na-duration-instant); }
+.na-button:active:not(:disabled), .na-chip:active:not(:disabled):not([aria-disabled='true']) { transform: scale(0.97); transition-duration: var(--na-duration-instant); }
 .na-button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .na-button--sm { height: 30px; padding: 0 11px; font-size: var(--na-text-sm); }

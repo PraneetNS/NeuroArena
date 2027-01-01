@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { ByteBPE } from '../packages/ml-core/src/tokenizers/bpe.ts';
 import { getTrainTokens, getValTokens, CORPUS_PROVENANCE } from '../packages/ml-core/src/data/validation.ts';
-import { NGramEngine } from './test_ngram_engine.ts';
+import { NGramEngine } from '../packages/ml-core/src/ngram/ngramEngine.ts';
 import { loadElderCheckpoint } from '../packages/ml-core/src/checkpoint.ts';
 
 // Softmax helper for logits slice
@@ -164,6 +164,7 @@ Then must thou needs find out new heaven, new earth.`;
   const ngramGen = engine.generate(prompt, 3, 20, 0.7);
   console.log('\n[Trigram Continuation]:\n' + ngramGen.text);
 
+  fs.mkdirSync('scratch', { recursive: true });
   fs.writeFileSync(
     'scratch/head_to_head_results.json',
     JSON.stringify(

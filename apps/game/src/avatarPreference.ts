@@ -1,8 +1,8 @@
 import type { QualityTier } from '@na/engine';
 
 export const AVATARS = {
-  male: { label: 'Male', name: 'Aren', model: '/models/aren.glb?v=2', gameplay: '/models/aren-lite.glb' },
-  female: { label: 'Female', name: 'Mira', model: '/models/mira.glb?v=2', gameplay: '/models/mira-lite.glb' }
+  male: { name: 'Aren', model: '/models/aren.glb?v=2', gameplay: '/models/aren-lite.glb' },
+  female: { name: 'Mira', model: '/models/mira.glb?v=2', gameplay: '/models/mira-lite.glb' }
 } as const;
 
 export type AvatarId = keyof typeof AVATARS;

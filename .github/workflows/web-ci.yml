@@ -26,3 +26,6 @@ jobs:
       - run: npm install --global pnpm@12.16.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm ${{ matrix.task }}
+      - name: Check initial JavaScript bundle budget
+        if: matrix.task == 'build'
+        run: node scripts/check-bundle-budget.mjs

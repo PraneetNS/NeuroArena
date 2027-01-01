@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { AvatarMotion, disposeAvatarModel, loadAvatarAsset } from '@na/engine';
 import { Button } from '@na/ui/components/Button.js';
 import { isCalm } from '@na/ui/motion/ease.js';
+import { useMessages } from '../interface/settings.js';
 import { AVATARS, type AvatarId } from '../avatarPreference.js';
 import './characterStudio.css';
 
@@ -13,6 +14,7 @@ type Props = {
 };
 
 export default function CharacterStudio({ initial, onBack, onEnter }: Props) {
+  const { t, language } = useMessages();
   const [choice, setChoice] = useState(initial);
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [leaving, setLeaving] = useState(false);
@@ -164,21 +166,21 @@ export default function CharacterStudio({ initial, onBack, onEnter }: Props) {
   };
 
   return (
-    <main className="na-avatar-studio" data-leaving={leaving} onKeyDown={event => {
+    <main lang={language} className="na-avatar-studio" data-leaving={leaving} onKeyDown={event => {
       if (event.key === 'Escape' && !leaving) { event.preventDefault(); onBack(); }
     }}>
       <section className="na-avatar-panel" aria-labelledby="avatar-title">
-        <Button variant="secondary" onClick={onBack} disabled={leaving}>Back</Button>
+        <Button variant="secondary" onClick={onBack} disabled={leaving}>{t('back')}</Button>
         <div>
-          <h1 id="avatar-title">Choose a character</h1>
-          <p>Pick who will explore NeuroArena and train your models.</p>
+          <h1 id="avatar-title">{t('chooseCharacter')}</h1>
+          <p>{t('chooseCharacterInfo')}</p>
         </div>
         <fieldset disabled={leaving}>
-          <legend>Explorer</legend>
+          <legend>{t('explorer')}</legend>
           {(Object.keys(AVATARS) as AvatarId[]).map(id => (
             <label key={id}>
               <input type="radio" name="avatar" value={id} checked={choice === id} autoFocus={initial === id} onChange={() => setChoice(id)} />
-              <span><strong>{AVATARS[id].name}</strong><small>{AVATARS[id].label}</small></span>
+              <span><strong>{AVATARS[id].name}</strong><small>{t(`avatar_${id}`)}</small></span>
             </label>
           ))}
         </fieldset>
@@ -186,13 +188,13 @@ export default function CharacterStudio({ initial, onBack, onEnter }: Props) {
           portrait.current = !closeUp;
           setCloseUp(!closeUp);
         }}>
-          {closeUp ? 'Full body' : 'Close-up'}
+          {t(closeUp ? 'fullBody' : 'closeUp')}
         </Button>
-        <Button size="lg" variant="primary" onClick={enter} disabled={leaving}>Enter the world</Button>
+        <Button size="lg" variant="primary" onClick={enter} disabled={leaving}>{t('enter')}</Button>
       </section>
-      <div className="na-avatar-stage" role="region" aria-label={AVATARS[choice].name + ' character preview'}>
+      <div className="na-avatar-stage" role="region" aria-label={t('characterPreview', { name: AVATARS[choice].name })}>
         <div className="na-avatar-canvas" ref={slot} />
-        {state !== 'ready' && <p role="status">{state === 'loading' ? 'Loading character preview…' : '3D preview unavailable'}</p>}
+        {state !== 'ready' && <p role="status">{t(state === 'loading' ? 'characterLoading' : 'characterUnavailable')}</p>}
       </div>
     </main>
   );

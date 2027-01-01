@@ -16,6 +16,7 @@ import {
   WorldCharacterManager,
   PLAYER_PALETTES,
   PlayerPaletteId,
+  PlayerAccessoryId,
   QualityTier,
   CampScene,
   CameraMode,
@@ -82,7 +83,9 @@ import { GameFeel } from './gameFeel.js';
 import { ExamBits, Haunting, UNSEEN_PLAYS, examine, hauntingsFrom } from './ghosts.js';
 import { ShardHUD } from './shardHUD.js';
 import { Navigation, type NavigationTarget, type Surface } from './interface/Navigation.js';
+import type { MessageKey } from './interface/en.js';
 import { getInterfaceSettings, subscribeInterfaceSettings } from './interface/settings.js';
+import { accessoryOptions, resolveAccessory } from './playerAccessories.js';
 import { setPanelOrigin } from '@na/ui/components/ModalFrame.js';
 import { Skeleton } from '@na/ui/design/feedback.js';
 import { InterfaceGamepad } from './interface/gamepad.js';
@@ -208,6 +211,8 @@ export class NeuroArenaGame {
   private oracleHumTimer = 0;
   public characters!: WorldCharacterManager;
   public activePlayerPalette: PlayerPaletteId = 'scholar_teal';
+  private activeAccessory: PlayerAccessoryId = 'none';
+  private readonly openedCodexPages = new Set<string>();
 
   private terminals: WorldTerminal[] = [];
 
@@ -383,6 +388,14 @@ export class NeuroArenaGame {
     const targetPowerPreference = resolvePowerPreference(preferredGpu);
     this.world = new World(this.canvasContainer, { powerPreference: targetPowerPreference, initialTier: 'ultra-low' });
     this.player = new Player(null);
+    try {
+      const pages: unknown = JSON.parse(localStorage.getItem('na_opened_codex_pages') ?? '[]');
+      if (Array.isArray(pages)) {
+        for (const page of pages) if (typeof page === 'string') this.openedCodexPages.add(page);
+      }
+      this.activeAccessory = resolveAccessory(localStorage.getItem('na_player_accessory'), this.openedCodexPages);
+      this.player.setAccessory(this.activeAccessory);
+    } catch {}
     this.world.scene.add(this.player.group);
 
     this.audio = new SoundEngine();
@@ -880,11 +893,11 @@ export class NeuroArenaGame {
   private renderNavigation(): void {
     const surface = this.navigation;
     if (!surface || !this.navigationRoot) return;
-    const locked: Partial<Record<Tool, string>> = {};
-    if (!ONLINE_URL) locked.rankings = 'Online service is unavailable in this build.';
-    if (!this.ownModels.length) locked.xray = 'Train your own model first.';
-    else if (!this.gate.isNear(this.player.position, 9)) locked.xray = 'Available at the Sentence Door.';
-    if (this.activeNearbyTerminal?.type !== 'reactor') locked.reactor = 'Available at the Attention Reactor.';
+    const locked: Partial<Record<Tool, MessageKey>> = {};
+    if (!ONLINE_URL) locked.rankings = 'offline';
+    if (!this.ownModels.length) locked.xray = 'trainFirst';
+    else if (!this.gate.isNear(this.player.position, 9)) locked.xray = 'door';
+    if (this.activeNearbyTerminal?.type !== 'reactor') locked.reactor = 'atReactor';
     this.navigationRoot.render(React.createElement(Navigation, {
       key: surface,
       surface,
@@ -892,7 +905,7 @@ export class NeuroArenaGame {
       locked,
       onClose: () => this.backFromNavigation(),
       onPick: target => this.pickNavigation(target),
-      worldSettings: surface === 'settings' ? React.createElement(WorldPreferences, this.lumenProps()) : undefined
+      worldSettings: surface === 'settings' ? translate => React.createElement(WorldPreferences, { ...this.lumenProps(), translate }) : undefined
     }));
   }
 
@@ -1814,11 +1827,18 @@ export class NeuroArenaGame {
       React.createElement(CodexModal, {
         isOpen: this.isCodexOpen,
         initialEntryId: this.codexInitialEntry,
+        onEntryOpened: this.recordCodexPage,
         completedStepIds: this.director.getState().progress.completedStepIds,
         onClose: () => this.toggleCodex(false)
       })
     );
   }
+
+  private recordCodexPage = (id: CodexConceptId): void => {
+    if (this.openedCodexPages.has(id)) return;
+    this.openedCodexPages.add(id);
+    try { localStorage.setItem('na_opened_codex_pages', JSON.stringify([...this.openedCodexPages])); } catch {}
+  };
 
   private isCompatibilityMode(): boolean {
     const hwBackend = this.deviceProfile?.trainingBackend ?? 'webgpu';
@@ -2726,6 +2746,18 @@ export class NeuroArenaGame {
           onPick: (id: string) => {
             this.applyPalette(id as PlayerPaletteId);
             try { localStorage.setItem('na_player_palette', id); } catch {}
+            this.renderLumenSubtitles();
+          }
+        },
+        accessories: {
+          value: this.activeAccessory,
+          options: accessoryOptions(this.openedCodexPages),
+          onPick: (id) => {
+            const accessory = resolveAccessory(id, this.openedCodexPages);
+            if (accessory !== id) return;
+            this.activeAccessory = accessory;
+            this.player.setAccessory(accessory);
+            try { localStorage.setItem('na_player_accessory', accessory); } catch {}
             this.renderLumenSubtitles();
           }
         },

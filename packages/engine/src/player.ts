@@ -19,6 +19,7 @@ import { moveOnTerrain, type SceneryCollider } from './kinematicMotion.js';
 import { TerrainFootIK } from './characters/terrainFootIK.js';
 import { AvatarMotion, disposeAvatarModel, loadAvatarAsset } from './characters/avatarAsset.js';
 import { AvatarTelemetry, type AvatarTrainingState } from './characters/avatarTelemetry.js';
+import type { PlayerAccessoryId } from './characters/types.js';
 
 export type PlayerState = 'idle' | 'walk' | 'run' | 'jump' | 'land' | 'gather' | 'turn_in_place';
 
@@ -31,6 +32,22 @@ export interface PlayerControlsState {
   jump: boolean;
   gather?: boolean;
 }
+
+type AccessoryFit = { scale: number; offset: [x: number, y: number, z: number] };
+
+/** The accessories are modelled once. These place them on the slim explorers, and on the old hero's very large head. */
+const EXPLORER_FIT: Partial<Record<PlayerAccessoryId, AccessoryFit>> = {
+  scroll_pack: { scale: 0.85, offset: [0, 0, 0.06] },
+  lantern_charm: { scale: 0.6, offset: [-0.01, -0.04, 0] },
+  lens_monocle: { scale: 0.42, offset: [-0.004, 0.005, 0.01] },
+  weave_shawl: { scale: 0.9, offset: [0, 0.04, 0] },
+  compass_hat: { scale: 0.54, offset: [0, -0.04, 0.015] },
+  audit_badge: { scale: 0.6, offset: [0, -0.03, 0] }
+};
+const HERO_FIT: Partial<Record<PlayerAccessoryId, AccessoryFit>> = {
+  lens_monocle: { scale: 2, offset: [0.1, 0.11, 0.02] },
+  compass_hat: { scale: 1.3, offset: [0, 0.31, 0] }
+};
 
 interface VerletParticle {
   pos: THREE.Vector3;
@@ -98,6 +115,9 @@ export class Player {
   private scarfParticles: VerletParticle[] = [];
   private scarfSegmentLength = 0.32;
   public scarfWindStrength = 1.0;
+  private accessory: PlayerAccessoryId = 'none';
+  private accessoryGroup = new THREE.Group();
+  private headBone: THREE.Bone | null = null;
 
   // Fallback Procedural Rig (active before glTF loads or in headless)
   private fallbackRoot: THREE.Group;
@@ -158,6 +178,7 @@ export class Player {
     scarfGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(scarfCount * 2 * 3).fill(0.577), 3));
     this.scarfMesh = new THREE.Mesh(scarfGeo, new THREE.MeshLambertMaterial({ color: 0xe8833a, side: THREE.DoubleSide }));
     this.scarfMesh.frustumCulled = false;
+    this.scarfMesh.visible = false;
     this.group.add(this.scarfMesh);
 
     // 3. Procedural Fallback Mesh (shown while glTF is loading)
@@ -248,6 +269,7 @@ export class Player {
       if (this.characterModel) {
         this.lanternGroup.removeFromParent();
         this.avatarDevice?.group.removeFromParent();
+        this.accessoryGroup.removeFromParent();
         this.mixer?.stopAllAction();
         this.mixer?.uncacheRoot(this.characterModel);
         this.characterModel.removeFromParent();
@@ -256,11 +278,10 @@ export class Player {
 
       this.characterModel = gltf.scene;
       this.loadedModelPath = modelPath;
-      this.hipsBone = this.neckBone = this.handRightBone = this.footLeftBone = this.footRightBone = null;
+      this.hipsBone = this.headBone = this.neckBone = this.handRightBone = this.footLeftBone = this.footRightBone = null;
       const modern = Boolean(gltf.scene.userData.neuroArenaAvatar);
       const lightweight = gltf.scene.userData.neuroArenaLite === true;
       this.avatarMotion = modern ? new AvatarMotion(gltf.scene) : null;
-      this.scarfMesh.visible = !modern;
       this.avatarAccents = [];
 
       // Scale to target indie character height (~1.9m)
@@ -290,6 +311,8 @@ export class Player {
         const name = obj.name.toLowerCase();
         if (name.includes('hips') || name === 'root') {
           this.hipsBone = obj as THREE.Bone;
+        } else if (name.includes('head') && (obj as THREE.Bone).isBone) {
+          this.headBone = obj as THREE.Bone;
         } else if (name.includes('neck') || name.includes('torso')) {
           if (!this.neckBone || name.includes('neck')) {
             this.neckBone = obj as THREE.Bone;
@@ -333,13 +356,14 @@ export class Player {
         // The armature carries its own x100 scale, so undo the bone's full scale rather than just the model's.
         this.characterModel.updateWorldMatrix(true, true);
         const boneScale = lanternHand.getWorldScale(new THREE.Vector3());
-        this.lanternGroup.scale.set(1 / boneScale.x, 1 / boneScale.y, 1 / boneScale.z);
-        this.lanternGroup.position.set(0.02, 0.2, 0.05).divide(boneScale);
+        this.lanternGroup.scale.setScalar(modern ? 0.75 : 1).divide(boneScale);
+        this.lanternGroup.position.set(modern ? 0 : 0.02, modern ? -0.2 : 0.2, modern ? 0.03 : 0.05).divide(boneScale);
       }
 
       // Hide procedural fallback
       this.fallbackRoot.visible = false;
       this.group.add(this.characterModel);
+      this.attachAccessory();
       this.setSuitColor(this.suitColor);
 
       // Initialize AnimationMixer
@@ -752,6 +776,65 @@ export class Player {
     this.avatarTraining = state;
     this.avatarDevice?.setState(state);
     for (const material of this.avatarAccents) material.emissive.setHex(state.validated ? 0xffbb58 : 0x44d5f3);
+  }
+
+  public setAccessory(id: PlayerAccessoryId): void {
+    if (this.accessory === id) return;
+    this.accessory = id;
+    this.scarfMesh.visible = id === 'scarf';
+    if (this.scarfMesh.visible) this.updateScarf(0);
+    this.accessoryGroup.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      object.geometry.dispose();
+      object.material.dispose();
+    });
+    this.accessoryGroup.clear();
+
+    const add = (geometry: THREE.BufferGeometry, color: number, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+      mesh.position.set(x, y, z);
+      this.accessoryGroup.add(mesh);
+      return mesh;
+    };
+    switch (id) {
+      case 'scroll_pack':
+        add(new THREE.BoxGeometry(0.35, 0.32, 0.16), 0x5a3e2d, 0, -0.3, -0.27);
+        add(new THREE.CylinderGeometry(0.05, 0.05, 0.38, 6), 0xe6c58d, 0.09, -0.19, -0.33).rotation.z = 0.45;
+        break;
+      case 'lantern_charm':
+        add(new THREE.OctahedronGeometry(0.075), 0xe8a33d, 0.2, -0.28, 0.24);
+        break;
+      case 'lens_monocle':
+        add(new THREE.TorusGeometry(0.072, 0.015, 4, 8), 0xe8a33d, 0.085, 0.07, 0.23);
+        break;
+      case 'weave_shawl':
+        add(new THREE.CylinderGeometry(0.16, 0.38, 0.21, 8, 1, true), 0x9169bb, 0, -0.12, 0);
+        break;
+      case 'compass_hat':
+        add(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 8), 0x5a3e2d, 0, 0.24, 0);
+        add(new THREE.CylinderGeometry(0.18, 0.22, 0.14, 8), 0x9169bb, 0, 0.31, 0);
+        break;
+      case 'audit_badge':
+        add(new THREE.OctahedronGeometry(0.08), 0x67d5bd, -0.16, -0.22, 0.24).scale.z = 0.35;
+        break;
+    }
+    this.attachAccessory();
+  }
+
+  private attachAccessory(): void {
+    this.accessoryGroup.removeFromParent();
+    if (this.accessoryGroup.children.length === 0) return;
+    const onHead = this.accessory === 'lens_monocle' || this.accessory === 'compass_hat';
+    const bone = onHead ? this.headBone : this.neckBone;
+    const parent = bone ?? (this.characterModel ? this.group : this.fallbackRoot);
+    parent.add(this.accessoryGroup);
+    this.accessoryGroup.position.set(0, bone ? 0 : onHead ? 1.62 : 1.45, 0);
+    this.accessoryGroup.scale.setScalar(1);
+    if (!bone) return;
+    const fit = (this.avatarMotion ? EXPLORER_FIT : HERO_FIT)[this.accessory];
+    const boneScale = bone.getWorldScale(new THREE.Vector3());
+    this.accessoryGroup.scale.setScalar(fit?.scale ?? 1).divide(boneScale);
+    if (fit) this.accessoryGroup.position.set(...fit.offset).divide(boneScale);
   }
 
   /** Brightens the carried lantern as daylight fades (0 = day, 1 = night). */

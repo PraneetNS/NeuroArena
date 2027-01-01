@@ -1,8 +1,11 @@
-import { useSyncExternalStore } from 'react';
 import { Segments } from '@na/ui/components/Segments.js';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { en, type Messages } from './en.js';
+import { translator } from './translate.js';
 import './interface.css';
 
 export type InterfaceSettings = {
+  language: 'en' | 'hi';
   size: 'small' | 'medium' | 'large';
   contrast: boolean;
   patterns: boolean;
@@ -13,12 +16,13 @@ export type InterfaceSettings = {
 };
 
 const key = 'na_interface_v1';
-const defaults: InterfaceSettings = { size: 'medium', contrast: false, patterns: false, reducedMotion: false, captions: false, uiMuted: false, uiVolume: 65 };
+const defaults: InterfaceSettings = { language: 'en', size: 'medium', contrast: false, patterns: false, reducedMotion: false, captions: false, uiMuted: false, uiVolume: 65 };
 
 function load(): InterfaceSettings {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<InterfaceSettings>;
     return {
+      language: saved.language === 'hi' ? 'hi' : 'en',
       size: saved.size === 'small' || saved.size === 'large' ? saved.size : defaults.size,
       contrast: saved.contrast === true,
       patterns: saved.patterns === true,
@@ -53,39 +57,52 @@ function update(patch: Partial<InterfaceSettings>): void {
   listeners.forEach(listener => listener());
 }
 
-const SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']] as const;
-const CHECKS = [
-  ['contrast', 'High contrast'],
-  ['patterns', 'Colour-blind indicators'],
-  ['reducedMotion', 'Reduce motion'],
-  ['captions', 'Captions for sounds'],
-  ['uiMuted', 'Mute interface sounds']
-] as const;
+export function useMessages() {
+  const { language } = useSyncExternalStore(subscribeInterfaceSettings, getInterfaceSettings, () => defaults);
+  const [hindi, setHindi] = useState<Messages>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (language !== 'hi' || hindi) return;
+    let active = true;
+    setFailed(false);
+    import('./hi.js').then(({ default: messages }) => {
+      if (active) setHindi(messages);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [language, hindi]);
+  const translated = language === 'hi' && hindi;
+  return { t: translator(translated || en), language: translated ? 'hi' : 'en', failed: language === 'hi' && failed };
+}
+
+const SIZES = ['small', 'medium', 'large'] as const;
+const CHECKS = ['contrast', 'patterns', 'reducedMotion', 'captions', 'uiMuted'] as const;
 
 export const interfaceCommands = [
-  ['size', 'Text and interface size'],
-  ...CHECKS,
-  ['uiVolume', 'Interface sound volume'],
-  ['quality', 'Graphics quality'],
-  ['trainer', 'Training device'],
-  ['art', 'World art style'],
-  ['suit', 'Suit colour'],
-  ['diagnostics', 'Frame rate and engine diagnostics']
+  ['language', 'language'], ['size', 'size'], ...CHECKS.map(id => [id, id] as const),
+  ['uiVolume', 'uiVolume'], ['quality', 'command_quality'], ['trainer', 'command_trainer'],
+  ['art', 'command_art'], ['suit', 'command_suit'], ['accessory', 'Accessory'],
+  ['diagnostics', 'command_diagnostics']
 ] as const;
 
 export function InterfacePreferences({ focus }: { focus?: string }) {
   const values = useSyncExternalStore(subscribeInterfaceSettings, getInterfaceSettings, () => defaults);
+  const { t, failed } = useMessages();
   return <div className="na-preferences">
-    <fieldset data-setting="size">
-      <legend>Text and interface size</legend>
-      <Segments label="Text and interface size" value={values.size} options={SIZES} onPick={(size) => update({ size })} />
+    <fieldset data-setting="language">
+      <legend>{t('language')}</legend>
+      <Segments label={t('language')} value={values.language} options={[['en', <span lang="en">English</span>], ['hi', <span lang="hi">हिन्दी</span>]]} onPick={language => update({ language })} />
+      {failed && <p role="alert">Hindi could not load. Select English and try again.</p>}
     </fieldset>
-    {CHECKS.map(([id, label]) => <label key={id}>
+    <fieldset data-setting="size">
+      <legend>{t('size')}</legend>
+      <Segments label={t('size')} value={values.size} options={SIZES.map(id => [id, t(id)] as const)} onPick={(size) => update({ size })} />
+    </fieldset>
+    {CHECKS.map(id => <label key={id}>
       <input data-setting={id} autoFocus={focus === id} type="checkbox" checked={values[id]} onChange={event => update({ [id]: event.target.checked })} />
-      {label}
+      {t(id)}
     </label>)}
     <label>
-      Interface sound volume <output>{values.uiVolume}%</output>
+      {t('uiVolume')} <output>{values.uiVolume}%</output>
       <input data-setting="uiVolume" autoFocus={focus === 'uiVolume'} type="range" min="0" max="100" value={values.uiVolume} onChange={event => update({ uiVolume: event.target.valueAsNumber })} />
     </label>
   </div>;

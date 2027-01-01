@@ -2,7 +2,7 @@ import fs from 'fs';
 import { getTrainTokens, getValTokens, CORPUS_PROVENANCE } from '../packages/ml-core/src/data/validation.ts';
 import { ByteBPE } from '../packages/ml-core/src/tokenizers/bpe.ts';
 import { BASELINES, BASELINES_PER_CHAR } from '../packages/ml-core/src/baselines.ts';
-import { NGramEngine } from './test_ngram_engine.ts';
+import { NGramEngine } from '../packages/ml-core/src/ngram/ngramEngine.ts';
 
 async function main() {
   const tokJson = JSON.parse(fs.readFileSync('apps/game/public/data/bpe_1024.json', 'utf8'));
@@ -50,6 +50,7 @@ async function main() {
   }
 
   console.table(results);
+  fs.mkdirSync('scratch', { recursive: true });
   fs.writeFileSync('scratch/ngram_experiment_table.json', JSON.stringify(results, null, 2));
 }
 
