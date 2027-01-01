@@ -80,7 +80,8 @@ const CHECKS = ['contrast', 'patterns', 'reducedMotion', 'captions', 'uiMuted'] 
 export const interfaceCommands = [
   ['language', 'language'], ['size', 'size'], ...CHECKS.map(id => [id, id] as const),
   ['uiVolume', 'uiVolume'], ['quality', 'command_quality'], ['trainer', 'command_trainer'],
-  ['art', 'command_art'], ['suit', 'command_suit'], ['diagnostics', 'command_diagnostics']
+  ['art', 'command_art'], ['suit', 'command_suit'], ['accessory', 'Accessory'],
+  ['diagnostics', 'command_diagnostics']
 ] as const;
 
 export function InterfacePreferences({ focus }: { focus?: string }) {

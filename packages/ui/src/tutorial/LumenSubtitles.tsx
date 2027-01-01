@@ -29,6 +29,7 @@ export interface LumenSubtitlesProps {
   performanceSettings?: PerformanceSettingsProps;
   /** Suit colours, some still locked. */
   looks?: { value: string; options: Array<{ id: string; label: string; hint: string; unlocked: boolean }>; onPick: (id: string) => void };
+  accessories?: { value: string; options: Array<{ id: string; label: string; unlocked: boolean; pageTitle?: string }>; onPick: (id: string) => void };
   /** Ways to draw the world. */
   artStyles?: { value: string; options: ReadonlyArray<{ id: string; label: string; hint: string }>; onPick: (id: string) => void };
   /** A panel is open: shrink to one line along the bottom so the instruction stays readable. */
@@ -91,7 +92,7 @@ export const LumenSubtitles: React.FC<LumenSubtitlesProps> = ({ director, onOpen
   );
 };
 
-export const WorldPreferences: React.FC<LumenSubtitlesProps & { translate?: (text: string) => string }> = ({ director, onExportTelemetry, performanceSettings: perf, looks, artStyles, translate: t = text => text }) => (
+export const WorldPreferences: React.FC<LumenSubtitlesProps & { translate?: (text: string) => string }> = ({ director, onExportTelemetry, performanceSettings: perf, looks, accessories, artStyles, translate: t = text => text }) => (
   <div className="na-world-preferences">{perf && (
             <>
               <Chips id="quality" label={t('Quality')} value={perf.overrideMode} options={QUALITY.map(([id, text]) => [id, t(text)] as const)} onPick={perf.onChangeOverride} />
@@ -117,6 +118,23 @@ export const WorldPreferences: React.FC<LumenSubtitlesProps & { translate?: (tex
                   {t(o.label)}{o.unlocked ? '' : ` (${t('Locked')})`}
                 </button>
               ))}
+            </fieldset>
+          )}
+          {accessories && (
+            <fieldset data-setting="accessory">
+              <legend>{t('Accessory')}</legend>
+              {accessories.options.map(({ id, label, unlocked, pageTitle }) => {
+                const hint = !unlocked && pageTitle
+                  ? t('Open “{page}” in the Codex').replace('{page}', () => t(pageTitle))
+                  : '';
+                return (
+                  <button key={id} type="button" className="na-chip" aria-pressed={accessories.value === id} aria-disabled={!unlocked} onClick={() => {
+                    if (unlocked) accessories.onPick(id);
+                  }}>
+                    {t(label)}{hint ? ` (${hint})` : ''}
+                  </button>
+                );
+              })}
             </fieldset>
           )}
           {perf && (

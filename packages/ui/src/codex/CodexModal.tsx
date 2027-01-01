@@ -1,5 +1,5 @@
 /** The Codex: one short page per idea, each with something to try. */
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getGapSymbol } from '../components/badgeSymbols.js';
 import {
   CODEX_ENTRIES,
@@ -20,6 +20,7 @@ export interface CodexModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialEntryId?: CodexConceptId;
+  onEntryOpened?: (id: CodexConceptId) => void;
   completedStepIds?: string[];
   playerRuns?: RunSummary[];
   verdictHistory?: VerdictRecord[];
@@ -48,6 +49,7 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'> & { clearSearch: React.RefO
   onClose,
   clearSearch,
   initialEntryId = lastEntry,
+  onEntryOpened,
   completedStepIds: _completedStepIds = [],
   playerRuns = [],
   verdictHistory,
@@ -61,6 +63,7 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'> & { clearSearch: React.RefO
     clearSearch.current = query ? () => setQuery('') : undefined;
     return () => { clearSearch.current = undefined; };
   }, [clearSearch, query]);
+  useEffect(() => { onEntryOpened?.(selectedId); }, [onEntryOpened, selectedId]);
 
   // Widget States
   const [sampleText, setSampleText] = useState('This world is made of words.');
