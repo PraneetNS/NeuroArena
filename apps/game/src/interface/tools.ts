@@ -33,10 +33,10 @@ export const toolIds = Object.keys(tools) as Tool[];
 export const keyForTool = (id: Tool): string | undefined => id === 'map' ? 'N' : KEYMAP[id]?.keyLabel;
 
 export const utilityTools = {
-  settings: { label: 'Settings', detail: 'Change how the game looks, moves and sounds.', icon: SettingsIcon },
-  lens: { label: 'Inspector Lens', detail: 'See signals in nearby pages.', icon: ScanIcon },
-  sweep: { label: 'Sweep Net', detail: 'Collect nearby pages that pass your rules.', icon: NetIcon },
-  bit: { label: 'Talk to Bit', detail: 'Ask your companion a question.', icon: ChatIcon },
-  controls: { label: 'Controls', detail: 'See movement and tool shortcuts.', icon: KeyboardIcon }
+  settings: SettingsIcon,
+  lens: ScanIcon,
+  sweep: NetIcon,
+  bit: ChatIcon,
+  controls: KeyboardIcon
 } as const;
 export type UtilityTool = keyof typeof utilityTools;

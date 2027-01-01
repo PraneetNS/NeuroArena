@@ -75,24 +75,12 @@ export function useMessages() {
 }
 
 const SIZES = ['small', 'medium', 'large'] as const;
-const CHECKS = [
-  ['contrast', 'High contrast'],
-  ['patterns', 'Colour-blind indicators'],
-  ['reducedMotion', 'Reduce motion'],
-  ['captions', 'Captions for sounds'],
-  ['uiMuted', 'Mute interface sounds']
-] as const;
+const CHECKS = ['contrast', 'patterns', 'reducedMotion', 'captions', 'uiMuted'] as const;
 
 export const interfaceCommands = [
-  ['language', 'Language'],
-  ['size', 'Text and interface size'],
-  ...CHECKS,
-  ['uiVolume', 'Interface sound volume'],
-  ['quality', 'Graphics quality'],
-  ['trainer', 'Training device'],
-  ['art', 'World art style'],
-  ['suit', 'Suit colour'],
-  ['diagnostics', 'Frame rate and engine diagnostics']
+  ['language', 'language'], ['size', 'size'], ...CHECKS.map(id => [id, id] as const),
+  ['uiVolume', 'uiVolume'], ['quality', 'command_quality'], ['trainer', 'command_trainer'],
+  ['art', 'command_art'], ['suit', 'command_suit'], ['diagnostics', 'command_diagnostics']
 ] as const;
 
 export function InterfacePreferences({ focus }: { focus?: string }) {
@@ -101,14 +89,14 @@ export function InterfacePreferences({ focus }: { focus?: string }) {
   return <div className="na-preferences">
     <fieldset data-setting="language">
       <legend>{t('language')}</legend>
-      <Segments label={t('language')} value={values.language} options={[['en', 'English'], ['hi', 'हिन्दी']]} onPick={language => update({ language })} />
+      <Segments label={t('language')} value={values.language} options={[['en', <span lang="en">English</span>], ['hi', <span lang="hi">हिन्दी</span>]]} onPick={language => update({ language })} />
       {failed && <p role="alert">Hindi could not load. Select English and try again.</p>}
     </fieldset>
     <fieldset data-setting="size">
       <legend>{t('size')}</legend>
       <Segments label={t('size')} value={values.size} options={SIZES.map(id => [id, t(id)] as const)} onPick={(size) => update({ size })} />
     </fieldset>
-    {CHECKS.map(([id]) => <label key={id}>
+    {CHECKS.map(id => <label key={id}>
       <input data-setting={id} autoFocus={focus === id} type="checkbox" checked={values[id]} onChange={event => update({ [id]: event.target.checked })} />
       {t(id)}
     </label>)}

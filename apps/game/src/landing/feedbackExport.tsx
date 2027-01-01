@@ -175,7 +175,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
   };
 
   return (
-    <div className="na-dialog-back" role="dialog" aria-modal="true" aria-label="Playtest report" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+    <div lang="en" className="na-dialog-back" role="dialog" aria-modal="true" aria-label="Playtest report" onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
       <form onSubmit={(e) => { e.preventDefault(); void handleExport(); }}>
         <h2>Playtest report</h2>
         <p>This makes a file on your computer. Nothing is sent: you decide who gets it.</p>

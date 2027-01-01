@@ -270,7 +270,7 @@ export const CapabilityGate: React.FC<CapabilityGateProps> = ({
             {ONLINE_URL && (
               <details name="na-more">
                 <summary>{t('online')}</summary>
-                <div><AccountPanel onLoaded={() => { onSaveReplaced?.(); void loadStorageInfo(); }} /></div>
+                <div lang="en"><AccountPanel onLoaded={() => { onSaveReplaced?.(); void loadStorageInfo(); }} /></div>
               </details>
             )}
             <details name="na-more">

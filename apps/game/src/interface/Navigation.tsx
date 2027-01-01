@@ -21,15 +21,10 @@ type Entry = {
   key?: string;
   locked?: string;
   lockedLabel?: string;
+  aliases?: string;
 };
 
 const worldKeys = new Map(Object.entries(en).map(([key, text]) => [text, key as MessageKey]));
-const utilities = Object.entries(utilityTools).map(([id, tool]): Entry => ({ id: id as UtilityTool, ...tool }));
-const commands: Entry[] = [
-  ...utilities,
-  ...interfaceCommands.map(([id, label]): Entry => ({ id: `setting:${id}`, label, detail: 'Settings', icon: utilityTools.settings.icon })),
-  ...Object.values(CODEX_ENTRIES).map(({ id, title, category }): Entry => ({ id: `codex:${id}`, label: title, detail: category, icon: JournalIcon }))
-];
 let rememberedGroup: ToolGroup = 'Data';
 
 function EntryButton({ item, onPick }: { item: Entry; onPick: (id: NavigationTarget) => void }) {
@@ -75,12 +70,28 @@ function Hub({ radial, items, onPick }: { radial: boolean; items: Entry[]; onPic
 }
 
 function Commands({ items, onPick }: { items: Entry[]; onPick: (id: NavigationTarget) => void }) {
+  const { t, language } = useMessages();
   const search = useRef<HTMLInputElement>(null);
   const resultList = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
-  const terms = query.trim().toLowerCase().split(/\s+/);
-  const matches = items.filter(item => terms.every(term =>
-    `${item.label} ${item.detail} ${item.key ?? ''}`.toLowerCase().includes(term)
+  const terms = query.normalize().trim().toLowerCase().split(/\s+/);
+  const labels = (name: MessageKey, detail: MessageKey) => ({
+    label: t(name), detail: t(detail), aliases: language === 'hi' ? en[name] + ' ' + en[detail] : ''
+  });
+  const commands: Entry[] = [
+    ...items,
+    ...(Object.keys(utilityTools) as UtilityTool[]).map(id => ({
+      id, ...labels(`utility_${id}`, `utilityDetail_${id}`), icon: utilityTools[id]
+    })),
+    ...interfaceCommands.map(([id, key]): Entry => ({
+      id: `setting:${id}`, ...labels(key, 'settings'), icon: utilityTools.settings
+    })),
+    ...Object.values(CODEX_ENTRIES).map(({ id }): Entry => ({
+      id: `codex:${id}`, ...labels(`codex_${id}`, `category_${id}`), icon: JournalIcon
+    }))
+  ];
+  const matches = commands.filter(item => terms.every(term =>
+    `${item.label} ${item.detail} ${item.key ?? ''} ${item.aliases ?? ''}`.normalize().toLowerCase().includes(term)
   ));
 
   useEffect(() => { search.current?.focus(); }, []);
@@ -99,11 +110,11 @@ function Commands({ items, onPick }: { items: Entry[]; onPick: (id: NavigationTa
       else resultButtons[Math.min(next, resultButtons.length - 1)]?.focus();
     }
   };
-  return <div className="na-command-body" onKeyDown={onKeyDown}>
-    <input ref={search} className="na-command-search" type="search" aria-label="Search tools, settings and Codex" placeholder="Search tools, settings and Codex" value={query} onChange={event => setQuery(event.target.value)} />
+  return <div lang={language} className="na-command-body" onKeyDown={onKeyDown}>
+    <input ref={search} className="na-command-search" type="search" aria-label={t('commandSearch')} placeholder={t('commandSearch')} value={query} onChange={event => setQuery(event.target.value)} />
     <div className="na-navigation-list" ref={resultList} data-panel-scroll>
       {matches.map(item => <EntryButton key={item.id} item={item} onPick={onPick} />)}
-      {!matches.length && <EmptyState title="No matches" detail="Try a tool name or a topic such as attention." />}
+      {!matches.length && <EmptyState title={t('noMatches')} detail={t('searchHint')} />}
     </div>
   </div>;
 }
@@ -117,7 +128,7 @@ export function Navigation({ surface, locked, onPick, onClose, setting, worldSet
   worldSettings?: (translate: (text: string) => string) => React.ReactNode;
 }) {
   const { t, language } = useMessages();
-  const title = surface === 'commands' ? 'Command palette' : surface === 'settings' ? t('settings') : t('hub');
+  const title = surface === 'commands' ? t('commandPalette') : surface === 'settings' ? t('settings') : t('hub');
   const items: Entry[] = toolIds.map(id => {
     const reason = locked[id];
     return {
@@ -140,7 +151,7 @@ export function Navigation({ surface, locked, onPick, onClose, setting, worldSet
         const key = worldKeys.get(text);
         return key ? t(key) : text;
       })}
-    </div> : surface === 'commands' ? <Commands items={[...items, ...commands]} onPick={onPick} />
+    </div> : surface === 'commands' ? <Commands items={items} onPick={onPick} />
       : <div lang={language} className="na-window-body"><Hub radial={surface === 'radial'} items={items} onPick={onPick} /></div>}
   </ModalFrame>;
 }
