@@ -60,3 +60,32 @@ test('cached decoding matches generateNext logits within 1e-4, including a full 
   assert.equal(cached.kvCacheLength, 0);
   assert.throws(() => cached.decodeCached(1), /prefillCached/);
 });
+
+test('interleaved streams on one generator match their independent seeded runs', async () => {
+  const { config } = MODEL_PRESETS.Spark;
+  const cpu = new CpuOracleGenerator(config, new TinyGPT(config, 3).params, getBpeTokenizer());
+  const opts = { temperature: 0.8, topK: 10, topP: 0.9, maxTokens: 16 };
+  const collect = async (prompt: string, seed: number): Promise<number[]> => {
+    const ids: number[] = [];
+    for await (const t of cpu.generate(prompt, { ...opts, seed })) ids.push(t.tokenId);
+    return ids;
+  };
+
+  const expectedA = await collect('The cat sat', 11);
+  const expectedB = await collect('Once upon a time there was a', 23);
+
+  // Advance two streams on the same generator in turn, so each one resumes
+  // after the other has prefilled and decoded on the shared engine.
+  const streamA = cpu.generate('The cat sat', { ...opts, seed: 11 });
+  const streamB = cpu.generate('Once upon a time there was a', { ...opts, seed: 23 });
+  const gotA: number[] = [];
+  const gotB: number[] = [];
+  for (let i = 0; i < opts.maxTokens; i++) {
+    const a = await streamA.next();
+    if (!a.done) gotA.push(a.value.tokenId);
+    const b = await streamB.next();
+    if (!b.done) gotB.push(b.value.tokenId);
+  }
+  assert.deepEqual(gotA, expectedA);
+  assert.deepEqual(gotB, expectedB);
+});
