@@ -12,7 +12,7 @@ import { penaliseRepeats } from '../sampler.js';
 import { ElderCheckpointManifest } from '../checkpoint.js';
 import { GPTConfig } from '../types.js';
 import { ByteBPE } from '../tokenizers/bpe.js';
-import { CpuWasmEngine } from './cpuWasmEngine.js';
+import { CpuWasmEngine, type KvCacheSnapshot } from './cpuWasmEngine.js';
 
 export const ELDER_PEBBLE_ASSET_URL = '/assets/elder_pebble_int8.bin';
 export const ELDER_PEBBLE_CONFIG: GPTConfig = {
@@ -259,9 +259,20 @@ export class CpuOracleGenerator {
     if (ctx.length === 0) ctx.push(0);
     const probs = new Float32Array(V);
 
+    // Cached decoding: prefill the prompt window once, then append each
+    // sampled token as a single new position. When the window is full,
+    // prefill again with the shifted window so positional embeddings match
+    // the old full recompute on ctx.slice(-T).
+    let logits = engine.prefillCached(ctx.slice(-T));
+    // The engine is shared across generate() calls, so this stream keeps
+    // its own copy of the cache rows. Another stream may prefill while
+    // this one is suspended at a yield, and restoring before each decode
+    // keeps this stream decoding against its own prompt.
+    let cacheLength = engine.kvCacheLength;
+  let cache: KvCacheSnapshot | null = cacheLength < T ? engine.snapshotKvCache() : null;
+
     for (let step = 0; step < maxTokens; step++) {
       if (opts.signal?.aborted) break;
-      const logits = engine.generateNext(ctx.slice(-T));
 
       penaliseRepeats(logits, ctx.slice(-T), repPen);
 
@@ -315,6 +326,17 @@ export class CpuOracleGenerator {
         surprise,
         top5
       };
+
+      if (step + 1 < maxTokens && !opts.signal?.aborted) {
+        if (cache && cacheLength < T) {
+          engine.restoreKvCache(cache);
+          logits = engine.decodeCached(pick);
+        } else {
+          logits = engine.prefillCached(ctx.slice(-T));
+        }
+        cacheLength = engine.kvCacheLength;
+      cache = cacheLength < T ? engine.snapshotKvCache() : null;
+      }
 
       // Yield briefly to keep UI responsive
       if (step % 4 === 3) await new Promise((res) => setTimeout(res, 0));
