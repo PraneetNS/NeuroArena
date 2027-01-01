@@ -33,6 +33,7 @@ export type CodexConceptId =
   | 'min_p'
   | 'next_token_distribution'
   | 'fine_tuning'
+  | 'lora'
   | 'replay_buffer'
   | 'catastrophic_forgetting'
   | 'domain_shift'
@@ -72,6 +73,7 @@ export interface CodexEntryDef {
     | 'min_p_widget'
     | 'next_token_dist_widget'
     | 'fine_tuning_widget'
+    | 'lora_widget'
     | 'replay_widget'
     | 'forgetting_widget'
     | 'domain_shift_widget'
@@ -357,6 +359,20 @@ export const CODEX_ENTRIES: Record<CodexConceptId, CodexEntryDef> = {
     ],
     formulaPlain: 'Loss_Adapted = -ln P_θ(Austen_HeldOut) ; Δ_Gain = 4.418 - 2.556 = +1.862 nats',
     widgetType: 'fine_tuning_widget'
+  },
+
+  lora: {
+    id: 'lora',
+    title: 'LoRA: Small Add-On Learning',
+    category: 'Transfer // Domain Adaptation',
+    unlockedAtStep: 'oracle_unlocked',
+    paragraphs: [
+      'The Elder has already learned from a lot of text. That knowledge lives in big tables of numbers called weights. LoRA freezes them. They never change, so the new lesson cannot overwrite them, and you can remove the lesson at any time.',
+      'Next to each frozen table, LoRA adds two thin ones, A and B. A turns the input into a few short notes. B turns those notes into a small correction. The correction is added to what the frozen table already says. The number of notes is called the rank.',
+      'Training again would change every weight. LoRA learns only A and B: 73,728 numbers at rank 8. There is much less to update and to save. The model still reads the text through all its frozen weights, so each step is not free.'
+    ],
+    formulaPlain: 'New table = Frozen table + scale × (A × B)',
+    widgetType: 'lora_widget'
   },
 
   replay_buffer: {
