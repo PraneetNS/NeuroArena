@@ -9,7 +9,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
-import type { Db, Row } from './postgres.js';
+import type { Db, DbTransaction, Row } from './postgres.js';
 import { BadRequest, GAMES, MAX_WEIGHTS, cleanEvaluation, cleanMemories, cleanName, cleanScore, cleanVector, cleanWeightsPath, looksLikeWeights } from './validate.js';
 import { blobKey, inDatabase, removeAllBlobs } from './blobs.js';
 import type { Blobs } from './blobs.js';
@@ -42,7 +42,7 @@ const hashToken = async (token: string): Promise<string> => hex(new Uint8Array(a
 export async function nameOf(db: Db, first: string): Promise<string | undefined> {
   const token = JSON.parse(first)?.token;
   if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return undefined;
-  return (await db.query('select name from players where token_hash = $1', [await hashToken(token)]))[0]?.name;
+  return (await db.query('select name from players where token_hash = $1 and not deletion_pending', [await hashToken(token)]))[0]?.name;
 }
 
 /** Counts per key in fixed windows, in memory: each server instance keeps its own count. */
@@ -83,10 +83,32 @@ export function createApp({ db, allowedOrigins, clientIp = () => 'unknown', now 
 
   const json = async (c: Context): Promise<any> => c.req.json().catch(() => { throw new BadRequest('The request is not valid JSON.'); });
 
+  const lockPlayer = async (tx: DbTransaction, player: string, allowDeleting = false) => {
+    const [owner] = await tx.query('select deletion_pending from players where id = $1 for update', [player]);
+    if (!owner) throw new HTTPException(401, { message: 'This account is no longer available.' });
+    if (owner.deletion_pending && !allowDeleting) throw new HTTPException(409, { message: 'This account is being deleted. Retry account deletion to finish.' });
+  };
+
+  const discardUnusedObject = async (player: string, key: string): Promise<void> => {
+    try {
+      await db.transaction(async (tx) => {
+        await lockPlayer(tx, player, true);
+        const [live] = await tx.query('select 1 from weights where player_id = $1 and object_key = $2', [player, key]);
+        if (live) return;
+        await blobs.remove(key);
+        await tx.query('delete from weight_objects where player_id = $1 and object_key = $2', [player, key]);
+      });
+    } catch (err) {
+      // The inventory survives transient storage errors. Account deletion will retry these keys.
+      if (!(err instanceof HTTPException && err.status === 401)) console.warn('[server] Could not remove an unused weight object:', err);
+    }
+  };
+
   const signedIn: MiddlewareHandler<Env> = async (c, next) => {
     const token = /^Bearer ([0-9a-f]{64})$/.exec(c.req.header('Authorization') ?? '')?.[1];
-    const [player] = token ? await db.query('select id, name, created_at from players where token_hash = $1', [await hashToken(token)]) : [];
+    const [player] = token ? await db.query('select id, name, created_at, deletion_pending from players where token_hash = $1', [await hashToken(token)]) : [];
     if (!player) throw new HTTPException(401, { message: 'This recovery code is not known here.' });
+    if (player.deletion_pending && c.req.path !== '/v1/me') throw new HTTPException(409, { message: 'This account is being deleted. Retry account deletion to finish.' });
     if (c.req.method !== 'GET') writes.check(player.id);
     c.set('player', player);
     await next();
@@ -121,8 +143,13 @@ export function createApp({ db, allowedOrigins, clientIp = () => 'unknown', now 
 
   /** Everything that belongs to the player goes with the account. */
   app.delete('/v1/me', signedIn, async (c) => {
-    await removeAllBlobs(db, blobs, c.get('player').id);
-    await db.query('delete from players where id = $1', [c.get('player').id]);
+    const player = c.get('player').id;
+    await db.query('update players set deletion_pending = true where id = $1', [player]);
+    await db.transaction(async (tx) => {
+      await lockPlayer(tx, player, true);
+      await removeAllBlobs(tx, blobs, player);
+      await tx.query('delete from players where id = $1', [player]);
+    });
     return c.body(null, 204);
   });
 
@@ -161,22 +188,42 @@ export function createApp({ db, allowedOrigins, clientIp = () => 'unknown', now 
     const player = c.get('player').id;
     const data = new Uint8Array(await c.req.arrayBuffer());
     if (!looksLikeWeights(kind, data)) throw new BadRequest('This is not a file this game makes.');
-    const [{ others }] = await db.query('select count(*)::int as others from weights where player_id = $1 and not (kind = $2 and id = $3)', [player, kind, id]);
-    if (others >= MAX_WEIGHTS.files) throw new HTTPException(409, { message: `${MAX_WEIGHTS.files} files are kept online at most. Delete an adapter first.` });
-    await blobs.put(blobKey(player, kind, id), data);
-    await db.query(
-      `insert into weights (player_id, kind, id, bytes, data) values ($1, $2, $3, $4, $5)
-       on conflict (player_id, kind, id) do update set bytes = excluded.bytes, data = excluded.data, updated_at = now()`,
-      [player, kind, id, data.length, blobs.external ? null : data]
-    );
+    const key = blobs.external ? `${blobKey(player, kind, id)}/${crypto.randomUUID()}` : null;
+    if (key) await db.transaction(async (tx) => {
+      await lockPlayer(tx, player);
+      await tx.query('insert into weight_objects (player_id, object_key) values ($1, $2)', [player, key]);
+    });
+    let previous: string | null = null;
+    try {
+      await db.transaction(async (tx) => {
+        await lockPlayer(tx, player);
+        const [{ others }] = await tx.query('select count(*)::int as others from weights where player_id = $1 and not (kind = $2 and id = $3)', [player, kind, id]);
+        if (others >= MAX_WEIGHTS.files) throw new HTTPException(409, { message: `${MAX_WEIGHTS.files} files are kept online at most. Delete an adapter first.` });
+        const [existing] = await tx.query('select object_key from weights where player_id = $1 and kind = $2 and id = $3', [player, kind, id]);
+        previous = existing?.object_key ?? null;
+        if (key) await blobs.put(key, data);
+        await tx.query(
+          `insert into weights (player_id, kind, id, bytes, data, object_key) values ($1, $2, $3, $4, $5, $6)
+           on conflict (player_id, kind, id) do update set bytes = excluded.bytes, data = excluded.data, object_key = excluded.object_key, updated_at = now()`,
+          [player, kind, id, data.length, key ? null : data, key]
+        );
+      });
+    } catch (err) {
+      if (key) await discardUnusedObject(player, key);
+      throw err;
+    }
+    if (previous && blobs.external) await discardUnusedObject(player, previous);
     return c.json({ ok: true });
   });
 
   app.get('/v1/weights/:kind/:id', signedIn, async (c) => {
     const { kind, id } = cleanWeightsPath(c.req.param());
     const player = c.get('player').id;
-    const [row] = await db.query('select data from weights where player_id = $1 and kind = $2 and id = $3', [player, kind, id]);
-    const data = row && (blobs.external ? await blobs.get(blobKey(player, kind, id)) : new Uint8Array(row.data));
+    const data = await db.transaction(async (tx) => {
+      await lockPlayer(tx, player);
+      const [row] = await tx.query('select data, object_key from weights where player_id = $1 and kind = $2 and id = $3', [player, kind, id]);
+      return row && (row.object_key ? await blobs.get(row.object_key) : new Uint8Array(row.data));
+    });
     if (!data) throw new HTTPException(404, { message: 'This file is not online.' });
     return c.body(data as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' });
   });
@@ -184,8 +231,15 @@ export function createApp({ db, allowedOrigins, clientIp = () => 'unknown', now 
   app.delete('/v1/weights/:kind/:id', signedIn, async (c) => {
     const { kind, id } = cleanWeightsPath(c.req.param());
     const player = c.get('player').id;
-    await blobs.remove(blobKey(player, kind, id));
-    await db.query('delete from weights where player_id = $1 and kind = $2 and id = $3', [player, kind, id]);
+    await db.transaction(async (tx) => {
+      await lockPlayer(tx, player);
+      const [row] = await tx.query('delete from weights where player_id = $1 and kind = $2 and id = $3 returning object_key', [player, kind, id]);
+      if (row?.object_key) {
+        if (!blobs.external) throw new Error('Object storage is required to remove this file.');
+        await blobs.remove(row.object_key);
+        await tx.query('delete from weight_objects where player_id = $1 and object_key = $2', [player, row.object_key]);
+      }
+    });
     return c.body(null, 204);
   });
 

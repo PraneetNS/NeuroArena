@@ -4,7 +4,7 @@ import { createApp, nameOf } from '../../server/src/app.js';
 import type { Blobs } from '../../server/src/blobs.js';
 import { connectPostgres } from '../../server/src/postgres.js';
 import type { Db } from '../../server/src/postgres.js';
-import { Rooms, TICK_MS } from '../../server/src/rooms.js';
+import { LIVE_CONNECTIONS, LIVE_HELLO_TIMEOUT_MS, LIVE_MESSAGE_BYTES, Rooms, TICK_MS } from '../../server/src/rooms.js';
 
 interface Env {
   ALLOWED_ORIGINS: string;
@@ -18,6 +18,7 @@ const current = new AsyncLocalStorage<{ db: Db; env: Env }>();
 const db: Db = {
   query: (sql, params) => current.getStore()!.db.query(sql, params),
   script: (sql) => current.getStore()!.db.script(sql),
+  transaction: (run) => current.getStore()!.db.transaction(run),
   close: async () => {}
 };
 const files = (): R2Bucket => current.getStore()!.env.FILES;
@@ -51,27 +52,36 @@ export default {
 /** Every connected player lives in this one object, so anyone can be matched with anyone. */
 export class World {
   private readonly rooms = new Rooms();
+  private readonly connections = new Set<WebSocket>();
   private timer: ReturnType<typeof setInterval> | null = null;
   constructor(_state: DurableObjectState, private readonly env: Env) {}
 
   async fetch(): Promise<Response> {
+    if (this.connections.size >= LIVE_CONNECTIONS) return new Response('The shared world is full.', { status: 503 });
     const { 0: client, 1: server } = new WebSocketPair();
     server.accept();
+    this.connections.add(server);
     const link = { send: (text: string) => { if (server.readyState === WebSocket.OPEN) server.send(text); }, close: (code: number, reason: string) => server.close(code, reason) };
     let joined = false;
     let greeted = false;
+    const hello = setTimeout(() => server.close(1008, 'Greeting timed out'), LIVE_HELLO_TIMEOUT_MS);
+    const utf8 = new TextEncoder();
     server.addEventListener('message', async ({ data }) => {
-      if (typeof data !== 'string') return;
+      if (typeof data !== 'string') return server.close(1003, 'Text messages only');
+      if (data.length > LIVE_MESSAGE_BYTES || utf8.encode(data).length > LIVE_MESSAGE_BYTES) return server.close(1009, 'Message too large');
       if (joined) return this.rooms.message(link, data);
       if (greeted) return;
       greeted = true;
-      const name = await this.accountName(data);
+      const name = await this.accountName(data).catch(() => undefined);
       if (server.readyState !== WebSocket.OPEN) return;
+      clearTimeout(hello);
       this.rooms.join(link, name);
       joined = true;
       this.timer ??= setInterval(() => this.rooms.tick(), TICK_MS);
     });
     const gone = (): void => {
+      clearTimeout(hello);
+      this.connections.delete(server);
       this.rooms.leave(link);
       // Without a timer the object can sleep, and costs nothing.
       if (this.rooms.size === 0 && this.timer) { clearInterval(this.timer); this.timer = null; }

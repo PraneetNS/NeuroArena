@@ -4,7 +4,6 @@ export default defineConfig({
   root: './',
   server: {
     port: 5173,
-    host: true,
     open: false
   },
   worker: {

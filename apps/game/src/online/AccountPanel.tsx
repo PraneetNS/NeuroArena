@@ -35,6 +35,7 @@ export const AccountPanel: React.FC<AccountPanelProps> = ({ onLoaded }) => {
   const look = (): Promise<void> => onlineSave().then(setSave, (err) => setStatus(reasonOf(err)));
   useEffect(() => {
     setSave(undefined);
+    setAsk(null);
     if (token) void look();
   }, [token]);
 

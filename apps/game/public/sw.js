@@ -9,12 +9,11 @@
  *   - Region 1 starter corpus, tokenizer, and baseline val arrays
  *   - Character model (`/models/character.glb`)
  *
- * Immutable hashed Vite bundles (`/assets/*`), workers, fonts, and KTX2 textures
- * are cached on first fetch using Cache-First. Navigation uses Network-First with
- * cached shell fallback.
+ * Hashed bundles and versioned URLs use cache-first. Other static assets revalidate
+ * online and use the stored response offline. Navigation has a cached shell fallback.
  */
 
-const CACHE_VERSION = 'neuroarena-v1';
+const CACHE_VERSION = 'neuroarena-v2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -53,7 +52,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then(async (keys) => {
       await Promise.all(
         keys
-          .filter((k) => k !== STATIC_CACHE && k !== RUNTIME_CACHE)
+          .filter((k) => /^neuroarena-v\d+-(?:static|runtime)$/.test(k) && k !== STATIC_CACHE && k !== RUNTIME_CACHE)
           .map((k) => caches.delete(k))
       );
       await self.clients.claim();
@@ -61,7 +60,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function isCacheFirstAsset(urlPath) {
+function isStaticAsset(urlPath) {
   return (
     urlPath.startsWith('/assets/') ||
     urlPath.startsWith('/basis/') ||
@@ -69,6 +68,18 @@ function isCacheFirstAsset(urlPath) {
     urlPath.startsWith('/textures/') ||
     /\.(?:wasm|ktx2|glb|woff2?|png|jpg|jpeg|bin)$/.test(urlPath)
   );
+}
+
+function isVersioned(url) {
+  return /^\/assets\/.+-[\w-]{8}\.[^.\/]+$/.test(url.pathname) || Boolean(url.searchParams.get('v'));
+}
+
+async function fetchAndStore(req, cacheName, options) {
+  const res = await fetch(req, options);
+  if (res.ok && res.status !== 206) {
+    try { await (await caches.open(cacheName)).put(req, res.clone()); } catch { /* cache may be full */ }
+  }
+  return res;
 }
 
 self.addEventListener('fetch', (event) => {
@@ -85,10 +96,9 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
-        .then((res) => {
+        .then(async (res) => {
           if (res.ok) {
-            const clone = res.clone();
-            caches.open(STATIC_CACHE).then((c) => c.put('/index.html', clone));
+            try { await (await caches.open(STATIC_CACHE)).put('/index.html', res.clone()); } catch { /* cache may be full */ }
           }
           return res;
         })
@@ -97,37 +107,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Immutable hashed assets, WASM, workers, models, textures, fonts: Cache-First
-  if (isCacheFirstAsset(url.pathname)) {
-    event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then((cached) => {
+  // Cache only the exact URL. Stable paths revalidate online and still work from cache offline.
+  if (isStaticAsset(url.pathname) && !req.headers.has('Range')) {
+    event.respondWith(isVersioned(url)
+      ? caches.match(req).then((cached) => cached || fetchAndStore(req, RUNTIME_CACHE))
+      : fetchAndStore(req, RUNTIME_CACHE, { cache: 'no-cache' }).catch(async (error) => {
+        const cached = await caches.match(req);
         if (cached) return cached;
-        return fetch(req).then((res) => {
-          if (res.ok) {
-            const clone = res.clone();
-            caches.open(RUNTIME_CACHE).then((c) => c.put(req, clone));
-          }
-          return res;
-        });
-      })
-    );
+        throw error;
+      }));
     return;
   }
 
   // Data files (corpora, tokenizer JSON): Stale-While-Revalidate
   if (url.pathname.startsWith('/data/')) {
     event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then((cached) => {
-        const networkPromise = fetch(req)
-          .then((res) => {
-            if (res.ok) {
-              const clone = res.clone();
-              caches.open(STATIC_CACHE).then((c) => c.put(req, clone));
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || networkPromise;
+      caches.match(req).then((cached) => {
+        const refresh = fetchAndStore(req, STATIC_CACHE, { cache: 'no-cache' });
+        if (!cached) return refresh;
+        event.waitUntil(refresh.catch(() => {}));
+        return cached;
       })
     );
   }

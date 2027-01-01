@@ -109,7 +109,7 @@ export class RealRuntime implements WorkbenchRuntime {
   private cpuFpsFloorPaused = false;
   private renderDutyCycleMs = 0;
   private cpuHiddenPaused = false;
-  private cpuAborted = false;
+  private trainingRun = new AbortController();
   private visibilityListener: (() => void) | null = null;
   private activeQualityTier: BudgetQualityTier = 'high';
   private batterySaverHint = false;
@@ -694,6 +694,8 @@ export class RealRuntime implements WorkbenchRuntime {
 
   public async start(graph: GraphState): Promise<void> {
     this.reset();
+    this.trainingRun = new AbortController();
+    const { signal } = this.trainingRun;
     this.fallbackReason = null;
 
     // 1. Synchronize all upstream pipeline nodes
@@ -706,6 +708,7 @@ export class RealRuntime implements WorkbenchRuntime {
     if (datasetNode) this.syncDataset(datasetNode);
     if (cleanerNode) this.applyCleaner(cleanerNode, datasetNode);
     if (tokenizerNode) await this.trainTokenizer(tokenizerNode, cleanerNode);
+    if (signal.aborted) return;
     if (modelNode) this.evaluateModelConfig(modelNode, tokenizerNode);
 
     // 2. Validate graph for teaching errors
@@ -745,9 +748,10 @@ export class RealRuntime implements WorkbenchRuntime {
 
     if (effectiveBackend === 'webgpu') {
       try {
-        await this.startWebGpuTraining(graph, tData);
+        await this.startWebGpuTraining(graph, tData, signal);
         return;
       } catch (err: any) {
+        if (signal.aborted) return;
         this.fallBackToCpu(graph, tData, err instanceof Error ? err.message : String(err));
         return;
       }
@@ -759,10 +763,16 @@ export class RealRuntime implements WorkbenchRuntime {
 
   /** Not awaited: the loop runs until training ends, and callers open the Camp as soon as it starts. */
   private runOnCpu(graph: GraphState, tData: Partial<TrainerNodeData>): void {
-    this.startCpuWasmTraining(graph, tData).catch((err) => {
+    const { signal } = this.trainingRun;
+    this.startCpuWasmTraining(graph, tData, signal).catch((err) => {
+      if (signal.aborted) return;
+      this.cpuBackend?.dispose();
+      this.cpuBackend = null;
       console.error('[RealRuntime] CPU training failed:', err);
       this.runningState = 'error';
       this.emitState('error', err instanceof Error ? err.message : String(err));
+    }).finally(() => {
+      if (signal === this.trainingRun.signal) this.clearVisibilityListener();
     });
   }
 
@@ -793,12 +803,11 @@ export class RealRuntime implements WorkbenchRuntime {
     this.runOnCpu(graph, { ...tData, maxSteps: Math.min(this.maxSteps, 1200) });
   }
 
-  private async startCpuWasmTraining(_graph: GraphState, tData: Partial<TrainerNodeData>): Promise<void> {
+  private async startCpuWasmTraining(_graph: GraphState, tData: Partial<TrainerNodeData>, signal: AbortSignal): Promise<void> {
     if (this.cpuBackend) {
       this.cpuBackend.dispose();
       this.cpuBackend = null;
     }
-    this.cpuAborted = false;
     this.cpuPaused = false;
     this.cpuBestWeights = null;
     this.valHistory = [];
@@ -821,16 +830,17 @@ export class RealRuntime implements WorkbenchRuntime {
     const evalInterval = budget.evalInterval || 100;
 
     // Auto-tune CPU thread count (~1.2s on first launch, cached in IndexedDB)
-    const calibration = await calibrateCpuThreads(cfg, B, budget.maxCpuThreads);
+    const calibration = await calibrateCpuThreads(cfg, B, budget.maxCpuThreads, signal);
+    signal.throwIfAborted();
     const tunedThreads = Math.min(calibration.bestThreads, budget.maxCpuThreads);
 
-    this.cpuBackend = createTrainerBackend({
+    const backend = this.cpuBackend = createTrainerBackend({
       deviceTrainingBackend: 'cpu-wasm',
       override: 'cpu',
       maxCpuThreads: tunedThreads
     });
 
-    await this.cpuBackend.init(
+    await backend.init(
       cfg,
       { vocabSize: cfg.vocabSize, version: this.tokenizerId },
       {
@@ -846,12 +856,11 @@ export class RealRuntime implements WorkbenchRuntime {
         threads: tunedThreads
       }
     );
+    signal.throwIfAborted();
 
     // Auto-pause when tab is hidden
     if (typeof document !== 'undefined') {
-      if (this.visibilityListener) {
-        document.removeEventListener('visibilitychange', this.visibilityListener);
-      }
+      this.clearVisibilityListener();
       this.visibilityListener = () => {
         this.cpuHiddenPaused = document.hidden;
       };
@@ -870,7 +879,7 @@ export class RealRuntime implements WorkbenchRuntime {
 
     let lastKnownValLoss: number | null = null;
     let lastEmitAt = 0;
-    const tunedStepMs = calibration.timingsMs[tunedThreads] || this.cpuBackend.capabilities.expectedStepMs;
+    const tunedStepMs = calibration.timingsMs[tunedThreads] || backend.capabilities.expectedStepMs;
     let avgStepMs = tunedStepMs;
     const tRunStart = performance.now();
     // Emit initial tuned ETA before step 1 starts (important for long Pebble-XL runs)
@@ -887,17 +896,18 @@ export class RealRuntime implements WorkbenchRuntime {
     });
 
     for (let step = 1; step <= totalSteps; step++) {
-      if (this.cpuAborted || this.runningState === 'idle') break;
-      while ((this.cpuPaused || this.cpuHiddenPaused || this.cpuFpsFloorPaused) && !this.cpuAborted) {
+      if (signal.aborted || this.runningState === 'idle') break;
+      while ((this.cpuPaused || this.cpuHiddenPaused || this.cpuFpsFloorPaused) && !signal.aborted) {
         await new Promise((r) => setTimeout(r, 150));
       }
-      if (this.cpuAborted) break;
+      if (signal.aborted) break;
 
       if (this.renderDutyCycleMs > 0) await new Promise(resolve => setTimeout(resolve, this.renderDutyCycleMs));
       if (this.overheated) await new Promise(resolve => setTimeout(resolve, avgStepMs * 2.3)); // same slowdown as the GPU
-      if (this.cpuAborted) break;
+      if (signal.aborted) break;
       const b = dl.getBatch('train', B, T);
-      const res = await this.cpuBackend.step({ inputs: b.inputs, targets: b.targets, batchSize: B, seqLen: T });
+      const res = await backend.step({ inputs: b.inputs, targets: b.targets, batchSize: B, seqLen: T });
+      signal.throwIfAborted();
       this.currentStep = step;
       avgStepMs = avgStepMs * 0.85 + res.elapsedMs * 0.15;
 
@@ -906,16 +916,20 @@ export class RealRuntime implements WorkbenchRuntime {
       const { tokensPerSec: tokPerSec, etaSeconds } = this.measureSpeed(step, B * T);
 
       if (step % evalInterval === 0 || step === totalSteps) {
-        const vLoss = await this.cpuBackend.evalLoss(fixedValBatches);
+        const vLoss = await backend.evalLoss(fixedValBatches);
+        signal.throwIfAborted();
         lastKnownValLoss = Number(vLoss.toFixed(4));
         const valLossChar = Number((lastKnownValLoss / this.charsPerTokenVal).toFixed(4));
         this.valHistory.push({ step, valLoss: lastKnownValLoss, valLossChar, elapsedSeconds });
         if (lastKnownValLoss < this.bestValLoss) {
           this.bestValLoss = lastKnownValLoss;
           this.bestStep = step;
-          this.cpuBestWeights = (await this.cpuBackend.getWeights()).slice();
+          const weights = await backend.getWeights();
+          signal.throwIfAborted();
+          this.cpuBestWeights = weights.slice();
         }
-        if (step % (evalInterval * 3) === 0 || step === totalSteps) await this.sampleOnCpu(step, vLoss);
+        if (step % (evalInterval * 3) === 0 || step === totalSteps) await this.sampleOnCpu(step, vLoss, backend, signal);
+        signal.throwIfAborted();
       }
 
       // Throttle UI updates (every 5 steps or >= 250ms or on val step) to avoid starving the worker
@@ -939,24 +953,21 @@ export class RealRuntime implements WorkbenchRuntime {
       }
     }
 
-    if (typeof document !== 'undefined' && this.visibilityListener) {
-      document.removeEventListener('visibilitychange', this.visibilityListener);
-      this.visibilityListener = null;
-    }
-
-    if (!this.cpuAborted && this.runningState === 'running') {
-      const weights = this.cpuBestWeights ?? (await this.cpuBackend.getWeights()).slice();
+    if (!signal.aborted && this.runningState === 'running') {
+      const weights = this.cpuBestWeights ?? (await backend.getWeights()).slice();
+      signal.throwIfAborted();
       await this.finishRun(cfg, weights, 'cpu-wasm');
     }
   }
 
   /** Short greedy-ish continuation from the model as it is right now. */
-  private async sampleOnCpu(step: number, valLoss: number): Promise<void> {
-    if (!this.cpuBackend) return;
+  private async sampleOnCpu(step: number, valLoss: number, backend: ITrainerBackend, signal: AbortSignal): Promise<void> {
     const ids = Array.from(this.tokenizer.encode(SAMPLE_PROMPT));
     const start = ids.length;
-    for (let i = 0; i < 28 && !this.cpuAborted; i++) {
-      const logits = await this.cpuBackend.generateNext(ids.slice(-32));
+    for (let i = 0; i < 28; i++) {
+      signal.throwIfAborted();
+      const logits = await backend.generateNext(ids.slice(-32));
+      signal.throwIfAborted();
       const top = Array.from(logits, (logit, id) => ({ id, logit })).sort((a, b) => b.logit - a.logit).slice(0, 12);
       const weights = top.map((t) => Math.exp((t.logit - top[0].logit) / 0.8));
       let r = Math.random() * weights.reduce((a, b) => a + b, 0);
@@ -999,7 +1010,7 @@ export class RealRuntime implements WorkbenchRuntime {
     };
   }
 
-  private async startWebGpuTraining(graph: GraphState, tData: Partial<TrainerNodeData>): Promise<void> {
+  private async startWebGpuTraining(graph: GraphState, tData: Partial<TrainerNodeData>, signal: AbortSignal): Promise<void> {
     if (this.client) {
       try {
         this.client.terminate();
@@ -1025,6 +1036,7 @@ export class RealRuntime implements WorkbenchRuntime {
     this.bestStep = 0;
 
     this.client.on('stats', (stats) => {
+      if (signal.aborted) return;
       this.currentStep = stats.step;
       const stepStats: TrainingStepStats = {
         step: stats.step,
@@ -1045,6 +1057,7 @@ export class RealRuntime implements WorkbenchRuntime {
     });
 
     this.client.on('valStats', (val) => {
+      if (signal.aborted) return;
       lastKnownValLoss = Number(val.valLoss.toFixed(4));
       const elapsedSeconds = Number(((performance.now() - this.startTime) / 1000).toFixed(2));
       const valLossChar = Number((lastKnownValLoss / this.charsPerTokenVal).toFixed(4));
@@ -1082,6 +1095,7 @@ export class RealRuntime implements WorkbenchRuntime {
     this.startTime = performance.now();
     let sampleText = '';
     this.client.on('sampleToken', (data) => {
+      if (signal.aborted) return;
       if (data.step === 0) sampleText = '';
       sampleText += data.token;
       this.emitToken(data.token, data.sampleId);
@@ -1089,11 +1103,13 @@ export class RealRuntime implements WorkbenchRuntime {
     });
 
     this.client.on('finished', (result) => {
+      if (signal.aborted) return;
       this.bestStep = result.bestStep || this.bestStep;
       void this.finishRun(gptCfg, result.bestWeights, 'webgpu');
     });
 
     this.client.on('error', (err) => {
+      if (signal.aborted) return;
       const neverStarted = this.currentStep === 0;
       if (this.runningState === 'running' && (neverStarted || /^Device recovery failed/.test(err.message))) {
         this.fallBackToCpu(graph, tData, err.message);
@@ -1622,7 +1638,8 @@ export class RealRuntime implements WorkbenchRuntime {
 
   public stop(): void {
     this.overheated = false;
-    this.cpuAborted = true;
+    this.trainingRun.abort();
+    this.clearVisibilityListener();
     this.cpuPaused = false;
     if (this.cpuBackend) {
       this.cpuBackend.dispose();
@@ -1633,6 +1650,12 @@ export class RealRuntime implements WorkbenchRuntime {
     }
     this.runningState = 'idle';
     this.emitState('idle');
+  }
+
+  private clearVisibilityListener(): void {
+    if (this.visibilityListener) document.removeEventListener('visibilitychange', this.visibilityListener);
+    this.visibilityListener = null;
+    this.cpuHiddenPaused = false;
   }
 
   private baseThrottle = 1;

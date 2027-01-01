@@ -33,9 +33,9 @@ export class OnlineError extends Error {
 /** Bytes of gzip the service accepts. */
 export const MAX_ONLINE_SAVE = 6 * 1024 * 1024;
 
-export function loadAccount(): OnlineAccount | null {
+function parseAccount(raw: string | null): OnlineAccount | null {
   try {
-    const a = JSON.parse(localStorage.getItem(ONLINE_ACCOUNT_KEY) ?? 'null');
+    const a = JSON.parse(raw ?? 'null');
     if (typeof a?.token !== 'string' || typeof a.name !== 'string') return null;
     return { name: a.name, token: a.token, revision: Number.isInteger(a.revision) ? a.revision : 0 };
   } catch {
@@ -43,7 +43,40 @@ export function loadAccount(): OnlineAccount | null {
   }
 }
 
+export function loadAccount(): OnlineAccount | null {
+  try { return parseAccount(localStorage.getItem(ONLINE_ACCOUNT_KEY)); } catch { return null; }
+}
+
 const listeners = new Set<() => void>();
+let accountChanges = new AbortController();
+
+function accountChanged(): void {
+  accountChanges.abort();
+  accountChanges = new AbortController();
+  listeners.forEach((listener) => listener());
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === null || event.key === ONLINE_ACCOUNT_KEY) {
+      const before = parseAccount(event.oldValue);
+      if (event.key === null || before?.token !== loadAccount()?.token) accountChanged();
+      else listeners.forEach((listener) => listener());
+    }
+  });
+}
+
+function accountOperation() {
+  const account = loadAccount();
+  if (!account) throw new OnlineError('Open an account first.', 401);
+  const { signal } = accountChanges;
+  const assertCurrent = (): OnlineAccount => {
+    const current = loadAccount();
+    if (signal.aborted || current?.token !== account.token) throw new OnlineError('The account changed. Try again on the account you want to use.', 401);
+    return current;
+  };
+  return { account, signal, assertCurrent };
+}
 /** Calls back whenever the account in this browser changes. */
 export function onAccountChange(listener: () => void): () => void {
   listeners.add(listener);
@@ -51,9 +84,11 @@ export function onAccountChange(listener: () => void): () => void {
 }
 
 function storeAccount(account: OnlineAccount | null): void {
+  const previous = loadAccount()?.token;
   if (account) localStorage.setItem(ONLINE_ACCOUNT_KEY, JSON.stringify(account));
   else localStorage.removeItem(ONLINE_ACCOUNT_KEY);
-  listeners.forEach((l) => l());
+  if (previous !== account?.token) accountChanged();
+  else listeners.forEach((l) => l());
 }
 
 export async function request(path: string, init: RequestInit = {}, token = loadAccount()?.token): Promise<Response> {
@@ -61,9 +96,11 @@ export async function request(path: string, init: RequestInit = {}, token = load
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (typeof init.body === 'string') headers.set('Content-Type', 'application/json');
   let res: Response;
+  const timeout = AbortSignal.timeout(30_000);
   try {
-    res = await fetch(ONLINE_URL + path, { ...init, headers, signal: AbortSignal.timeout(30_000) });
+    res = await fetch(ONLINE_URL + path, { ...init, headers, signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
   } catch {
+    init.signal?.throwIfAborted();
     throw new OnlineError('The online service cannot be reached. Everything in this browser still works.', 0);
   }
   if (res.ok) return res;
@@ -84,7 +121,10 @@ export async function createAccount(name: string): Promise<OnlineAccount> {
 export interface OnlineSaveInfo { revision: number; savedAt: string; bytes: number }
 
 export async function onlineSave(): Promise<OnlineSaveInfo | null> {
-  return (await (await request('/v1/me')).json()).save;
+  const { account, signal, assertCurrent } = accountOperation();
+  const answer = await (await request('/v1/me', { signal }, account.token)).json();
+  assertCurrent();
+  return answer.save;
 }
 
 /** Opens an existing account with its recovery code. This browser has not seen its save yet, so revision is 0. */
@@ -97,15 +137,18 @@ export async function openAccount(code: string): Promise<OnlineSaveInfo | null> 
 }
 
 export async function rename(name: string): Promise<void> {
-  const answer = await (await request('/v1/me', send('PATCH', { name }))).json();
-  storeAccount({ ...loadAccount()!, name: answer.name });
+  const { account, signal, assertCurrent } = accountOperation();
+  const answer = await (await request('/v1/me', { ...send('PATCH', { name }), signal }, account.token)).json();
+  storeAccount({ ...assertCurrent(), name: answer.name });
 }
 
 /** Forgets the account in this browser only. */
 export const leaveAccount = (): void => storeAccount(null);
 
 export async function deleteAccount(): Promise<void> {
-  await request('/v1/me', { method: 'DELETE' });
+  const { account, signal, assertCurrent } = accountOperation();
+  await request('/v1/me', { method: 'DELETE', signal }, account.token);
+  assertCurrent();
   storeAccount(null);
 }
 
@@ -131,28 +174,29 @@ export async function packSave(bundle: SaveBundle, most = MAX_ONLINE_SAVE): Prom
  * one last looked, unless `replace` is set. Returns how many old models did not fit.
  */
 export async function saveOnline(replace = false): Promise<number> {
-  const account = loadAccount();
-  if (!account) throw new OnlineError('Open an account first.', 401);
+  const { account, signal, assertCurrent } = accountOperation();
   const bundle = await buildSave();
   // A damaged browser database must never replace a good online save.
   if (bundle.missing) throw new OnlineError(`This browser could not read ${bundle.missing.join(', ')}, so your online save was left as it is.`, 422);
   const { data, leftOut } = await packSave(bundle);
-  const base = replace ? (await onlineSave())?.revision ?? 0 : account.revision;
-  const answer = await (await request('/v1/progress', { method: 'PUT', body: data, headers: { 'If-Match': String(base) } })).json();
-  // The player may have left or changed the account while the upload ran.
-  const now = loadAccount();
-  if (now?.token === account.token) storeAccount({ ...now, revision: answer.revision });
+  assertCurrent();
+  const base = replace ? (await (await request('/v1/me', { signal }, account.token)).json()).save?.revision ?? 0 : account.revision;
+  assertCurrent();
+  const answer = await (await request('/v1/progress', { method: 'PUT', body: data, headers: { 'If-Match': String(base) }, signal }, account.token)).json();
+  storeAccount({ ...assertCurrent(), revision: answer.revision });
   return leftOut;
 }
 
 /** Replaces this browser's pages and progress with the online save. Models here are kept. The game must be reloaded afterwards. */
 export async function loadOnline(): Promise<void> {
-  const res = await request('/v1/progress');
+  const { account, signal, assertCurrent } = accountOperation();
+  const res = await request('/v1/progress', { signal }, account.token);
   const revision = Number(res.headers.get('X-Revision'));
   const plain = await through(await res.blob(), new DecompressionStream('gzip'));
-  const result = await importSaveFile(new Blob([plain]));
+  assertCurrent();
+  const result = await importSaveFile(new Blob([plain]), { signal, assertCurrent });
   if (!result.success) throw new OnlineError(result.error ?? 'The online save could not be read.', 422);
-  storeAccount({ ...loadAccount()!, revision });
+  storeAccount({ ...assertCurrent(), revision });
 }
 
 // ---------------------------------------------------------------- Rankings

@@ -120,7 +120,7 @@ export async function requestStoragePersistence(): Promise<boolean> {
 }
 
 /** Reads or replaces every collected page. Opening here must not create the database at a lower version. */
-async function vaultStore(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest | void): Promise<unknown> {
+async function vaultStore(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest | void, signal?: AbortSignal): Promise<unknown> {
   const { VAULT_DB_NAME, VAULT_STORE_NAME } = await import('@na/game-core');
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(VAULT_DB_NAME);
@@ -134,9 +134,13 @@ async function vaultStore(mode: IDBTransactionMode, run: (store: IDBObjectStore)
       let request: IDBRequest | void;
       let failure: unknown = null;
       try {
+        signal?.throwIfAborted();
         const tx = open.result.transaction(VAULT_STORE_NAME, mode);
-        tx.oncomplete = () => { open.result.close(); resolve(request?.result); };
-        tx.onabort = () => { open.result.close(); reject(failure ?? tx.error); };
+        const abort = () => { try { tx.abort(); } catch { /* already finished */ } };
+        const close = () => { signal?.removeEventListener('abort', abort); open.result.close(); };
+        tx.oncomplete = () => { close(); resolve(request?.result); };
+        tx.onabort = () => { close(); reject(failure ?? tx.error ?? new Error('Page restore cancelled.')); };
+        signal?.addEventListener('abort', abort, { once: true });
         try {
           request = run(tx.objectStore(VAULT_STORE_NAME));
         } catch (err) {
@@ -185,7 +189,8 @@ export async function buildSave(): Promise<SaveBundle> {
   try {
     const { listPlayerModels, encodePlayerModel } = await import('@na/ml-core');
     models = [];
-    for (const model of await listPlayerModels()) {
+    const stored = await listPlayerModels({ strict: true, onUnreadable: () => missing.push('an unreadable model') });
+    for (const model of stored) {
       try {
         models.push(toBase64(encodePlayerModel(model)));
       } catch (err) {
@@ -228,11 +233,28 @@ export async function exportSaveFile(): Promise<string[]> {
   return bundle.missing ?? [];
 }
 
-/**
- * Validate and restore a save bundle from a selected JSON file.
- */
-export async function importSaveFile(file: Blob): Promise<{ success: boolean; keyCount: number; worldVersionMismatch?: boolean; error?: string }> {
+type RestoreResult = { success: boolean; keyCount: number; worldVersionMismatch?: boolean; error?: string };
+type RestoreGuard = { signal?: AbortSignal; assertCurrent?: () => void };
+let pendingRestore = Promise.resolve();
+
+/** Serialize restores so one failed import cannot roll back another. */
+export function importSaveFile(file: Blob, guard: RestoreGuard = {}): Promise<RestoreResult> {
+  const next = pendingRestore.then(() => restore(file, guard));
+  pendingRestore = next.then(() => {}, () => {});
+  return next;
+}
+
+async function restore(file: Blob, { signal, assertCurrent }: RestoreGuard): Promise<RestoreResult> {
+  const settings = new Map<string, string | null>();
+  let previousVault: unknown[] | undefined;
+  let vaultChanged = false;
+  const replaceVault = (entries: unknown[], abort?: AbortSignal) => vaultStore('readwrite', (store) => {
+    store.clear();
+    for (const entry of entries) store.put(entry);
+  }, abort);
+  const check = () => { signal?.throwIfAborted(); assertCurrent?.(); };
   try {
+    check();
     const text = await file.text();
     const parsed = JSON.parse(text) as SaveBundle;
 
@@ -259,41 +281,40 @@ export async function importSaveFile(file: Blob): Promise<{ success: boolean; ke
     if (parsed.vault !== undefined && !(Array.isArray(parsed.vault) && parsed.vault.every(isPage))) {
       return { success: false, keyCount: 0, error: 'The pages in this file are damaged. Nothing was changed.' };
     }
-    const { decodePlayerModel, savePlayerModel } = await import('@na/ml-core');
+    const { decodePlayerModel, restorePlayerModels } = await import('@na/ml-core');
     const models = (parsed.models ?? []).map((encoded) => decodePlayerModel(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))));
+    if (Array.isArray(parsed.vault)) previousVault = (await vaultStore('readonly', (s) => s.getAll(), signal)) as unknown[];
+    check();
 
     let restoredCount = 0;
     for (const [key, val] of Object.entries(parsed.data)) {
       if (!isGameKey(key)) continue;
-      try {
-        localStorage.setItem(key, val);
-        restoredCount++;
-      } catch (storageErr) {
-        if (isQuotaError(storageErr)) {
-          return {
-            success: false,
-            keyCount: restoredCount,
-            error: 'Storage quota exceeded while importing save. Free up space or export old checkpoints.'
-          };
-        }
-      }
-    }
-
-    if (Array.isArray(parsed.vault)) {
-      await vaultStore('readwrite', (store) => {
-        store.clear();
-        for (const entry of parsed.vault!) store.put(entry);
-      });
-      restoredCount += parsed.vault.length;
-    }
-    for (const model of models) {
-      await savePlayerModel(model);
+      const previous = localStorage.getItem(key);
+      localStorage.setItem(key, val);
+      settings.set(key, previous);
       restoredCount++;
     }
 
-    return { success: true, keyCount: restoredCount };
-  } catch (err: any) {
-    return { success: false, keyCount: 0, error: err?.message || 'Failed to parse JSON file.' };
+    if (Array.isArray(parsed.vault)) {
+      await replaceVault(parsed.vault, signal);
+      vaultChanged = true;
+      restoredCount += parsed.vault.length;
+    }
+    check();
+    await restorePlayerModels(models, check, signal);
+    return { success: true, keyCount: restoredCount + models.length };
+  } catch (err) {
+    let rollbackFailed = false;
+    try {
+      for (const key of settings.keys()) localStorage.removeItem(key);
+      for (const [key, value] of settings) if (value !== null) localStorage.setItem(key, value);
+    } catch { rollbackFailed = true; }
+    try {
+      if (vaultChanged && previousVault) await replaceVault(previousVault);
+    } catch { rollbackFailed = true; }
+    const error = isQuotaError(err) ? 'Storage quota exceeded while importing save. Free up space and try again.'
+      : err instanceof Error ? err.message : 'Failed to import the save.';
+    return { success: false, keyCount: 0, error: rollbackFailed ? `${error} Some previous data could not be restored. Keep the original save file.` : error };
   }
 }
 

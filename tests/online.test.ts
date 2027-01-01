@@ -9,6 +9,7 @@ import { ONLINE_ACCOUNT_KEY, SaveBundle, buildSave, importSaveFile } from '../ap
 import { OnlineError, createAccount, deleteAccount, leaveAccount, loadAccount, loadOnline, modelRankings, onlineSave, openAccount, packSave, postModel, postScore, rename, saveOnline, scoreRankings } from '../apps/game/src/online/onlineClient.ts';
 import { WORLD_CORPUS_VERSION, crystalFault, mineTexts } from '../packages/game-core/src/index.ts';
 import type { PlayerModelInfo } from '../packages/ml-core/src/index.ts';
+import { ByteBPE, TinyGPT, encodePlayerModel } from '../packages/ml-core/src/index.ts';
 
 /** Just enough of IndexedDB for pages and models: databases of one store each, keyed by the record's id. */
 function fakeIndexedDB(): IDBFactory {
@@ -103,6 +104,58 @@ test('a browser that cannot read its own pages leaves the online save alone', as
   globalThis.indexedDB = { open: () => { throw new Error('the database is damaged'); } } as unknown as IDBFactory;
   await assert.rejects(saveOnline(), rejectsWith(422));
   assert.equal((await onlineSave())!.revision, 1);
+});
+
+test('switching accounts cancels an in-flight backup before it can upload', async () => {
+  use(new Computer());
+  const b = await createAccount('Second profile');
+  await createAccount('First profile');
+  await putPages('only for the first profile');
+  const rejected = assert.rejects(saveOnline(), rejectsWith(401));
+  leaveAccount();
+  await openAccount(b.token);
+  await rejected;
+  assert.equal(await onlineSave(), null);
+});
+
+test('a model database open error leaves the previous cloud backup alone', async () => {
+  const computer = new Computer();
+  use(computer);
+  await createAccount('Model owner');
+  await saveOnline();
+  globalThis.indexedDB = { open: (name: string) => {
+    if (name !== 'neuroarena_models') return computer.indexedDB.open(name);
+    const request = {} as IDBOpenDBRequest;
+    queueMicrotask(() => (request.onerror as (() => void) | null)?.());
+    return request;
+  } } as IDBFactory;
+  await assert.rejects(saveOnline(), rejectsWith(422));
+  assert.equal((await onlineSave())?.revision, 1);
+});
+
+test('a late model restore failure rolls back settings and previously replaced pages', async () => {
+  const computer = new Computer();
+  use(computer);
+  localStorage.setItem('na_settings', 'original');
+  await putPages('original-page');
+  const config = { vocabSize: 256, dModel: 16, nLayers: 1, nHeads: 1, dFF: 32, contextLen: 8 };
+  const weights = new Float32Array(new TinyGPT(config, 4).params);
+  const model = encodePlayerModel({
+    id: 'restored-model', name: 'Restored model', config, weights, params: weights.length, tokenizerJson: new ByteBPE().toJSON(),
+    tokenizerId: 'bpe1024-v2', bestValLoss: 4, bestStep: 1, steps: 1, trainTokens: 128, pages: 1, backend: 'cpu-wasm', trainedAt: 1
+  });
+  globalThis.indexedDB = { open: (name: string) => {
+    if (name !== 'neuroarena_models') return computer.indexedDB.open(name);
+    throw new Error('Model database became unavailable');
+  } } as IDBFactory;
+  const result = await importSaveFile(new Blob([JSON.stringify({
+    version: 2, app: 'NeuroArena', worldVersion: WORLD_CORPUS_VERSION, data: { na_settings: 'replacement' },
+    vault: [page('replacement-page')], models: [Buffer.from(model).toString('base64')]
+  })]));
+  assert.equal(result.success, false);
+  assert.match(result.error!, /Model database became unavailable/);
+  assert.equal(localStorage.getItem('na_settings'), 'original');
+  assert.deepEqual(await pages(), ['original-page']);
 });
 
 test('the recovery code is never part of a save, and a save cannot replace it', async () => {

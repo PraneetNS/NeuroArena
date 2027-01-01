@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { ByteBPE } from '../packages/ml-core/src/tokenizers/bpe.ts';
 import { DataLoader } from '../packages/ml-core/src/dataset.ts';
 import { createTrainerBackend } from '../packages/ml-core/src/trainerFactory.ts';
+import { CpuWasmTrainer } from '../packages/ml-core/src/cpu/cpuWasmTrainer.ts';
 
 test('the CPU trainer learns: loss falls far below random guessing', { timeout: 60_000 }, async () => {
   const tokenizer = ByteBPE.fromJSON(readFileSync('apps/game/public/data/bpe_1024.json', 'utf8'));
@@ -23,4 +24,27 @@ test('the CPU trainer learns: loss falls far below random guessing', { timeout: 
   assert.ok(Math.abs(before - Math.log(1024)) < 0.6, `untrained loss should be near ln(1024) = 6.93, got ${before.toFixed(2)}`);
   assert.ok(after < before - 1, `loss ${before.toFixed(2)} -> ${after.toFixed(2)}`);
   trainer.dispose();
+});
+
+test('stopping CPU training rejects a step awaiting its worker', { timeout: 2000 }, async () => {
+  class TestWorker {
+    onmessage?: (event: { data: unknown }) => void;
+    postMessage({ id, cmd }: { id: number; cmd: string }): void {
+      if (cmd === 'init') queueMicrotask(() => this.onmessage?.({ data: { id, ok: true, result: {} } }));
+    }
+    terminate(): void {}
+  }
+  const original = globalThis.Worker;
+  globalThis.Worker = TestWorker as unknown as typeof Worker;
+  const trainer = new CpuWasmTrainer({ maxThreads: 1 });
+  try {
+    const config = { vocabSize: 256, dModel: 16, nLayers: 1, nHeads: 1, dFF: 32, contextLen: 8 };
+    await trainer.init(config, { vocabSize: 256, version: 'test' }, { batchSize: 1, contextLen: 8, lr: 0.003 });
+    const work = trainer.step({ inputs: new Uint32Array(8), targets: new Uint32Array(8), batchSize: 1, seqLen: 8 });
+    trainer.dispose();
+    await assert.rejects(work, { name: 'AbortError' });
+  } finally {
+    trainer.dispose();
+    globalThis.Worker = original;
+  }
 });

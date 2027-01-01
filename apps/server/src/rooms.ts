@@ -5,6 +5,9 @@
  */
 export const ROOM_SIZE = 24;
 export const TICK_MS = 100;
+export const LIVE_CONNECTIONS = 500;
+export const LIVE_MESSAGE_BYTES = 4096;
+export const LIVE_HELLO_TIMEOUT_MS = 5_000;
 const LAND = 1100;
 const BURST = 40; // messages allowed at once
 const PER_SECOND = 20;
@@ -74,7 +77,7 @@ export class Rooms {
     const now = this.now();
     guest.tokens = Math.min(BURST, guest.tokens + ((now - guest.toppedUp) / 1000) * PER_SECOND);
     guest.toppedUp = now;
-    if (--guest.tokens < 0 || text.length > 4096) {
+    if (--guest.tokens < 0 || text.length > LIVE_MESSAGE_BYTES) {
       this.leave(link);
       link.close(1008, 'Too many messages');
       return;

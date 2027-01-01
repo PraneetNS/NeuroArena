@@ -36,6 +36,7 @@ export class CpuWasmTrainer implements ITrainerBackend {
   private B = 8;
   private T = 64;
   private disposed = false;
+  private generation = 0;
 
   constructor(options?: { maxThreads?: number }) {
     const hasCOI =
@@ -85,7 +86,8 @@ export class CpuWasmTrainer implements ITrainerBackend {
     return new Promise((resolve, reject) => {
       const id = slot.nextId++;
       slot.pending.set(id, { resolve, reject });
-      slot.worker.postMessage({ id, cmd, payload }, transfer || []);
+      try { slot.worker.postMessage({ id, cmd, payload }, transfer || []); }
+      catch (error) { slot.pending.delete(id); reject(error); }
     });
   }
 
@@ -97,6 +99,7 @@ export class CpuWasmTrainer implements ITrainerBackend {
   ): Promise<void> {
     this.dispose();
     this.disposed = false;
+    const generation = this.generation;
     this.B = hyperparams.batchSize;
     this.T = hyperparams.contextLen;
     const cfg: GPTConfig = { ...modelConfig, vocabSize: tokenizerInfo.vocabSize, contextLen: this.T };
@@ -108,7 +111,7 @@ export class CpuWasmTrainer implements ITrainerBackend {
     (this.capabilities as any).threads = effectiveThreads;
 
     if (typeof Worker === 'undefined') {
-      this.fallbackEngine = await CpuWasmEngine.create(cfg, this.B, this.T, {
+      const engine = await CpuWasmEngine.create(cfg, this.B, this.T, {
         seed: hyperparams.seed,
         lr: hyperparams.lr,
         minLR: hyperparams.minLR,
@@ -118,6 +121,8 @@ export class CpuWasmTrainer implements ITrainerBackend {
         maxGradNorm: hyperparams.maxGradNorm,
         weights
       });
+      if (this.generation !== generation) throw new DOMException('CPU trainer stopped.', 'AbortError');
+      this.fallbackEngine = engine;
       return;
     }
 
@@ -143,6 +148,7 @@ export class CpuWasmTrainer implements ITrainerBackend {
       shared: useShared,
       numWorkers: useShared ? effectiveThreads : 1
     });
+    if (this.generation !== generation) throw new DOMException('CPU trainer stopped.', 'AbortError');
 
     if (useShared && initRes.memory && initRes.ctrlSab) {
       // Spawn pool workers 1..effectiveThreads-1 sharing the exact same WASM memory & ctrlSab
@@ -169,6 +175,7 @@ export class CpuWasmTrainer implements ITrainerBackend {
         );
       }
       await Promise.all(poolInits);
+      if (this.generation !== generation) throw new DOMException('CPU trainer stopped.', 'AbortError');
     }
   }
 
@@ -230,21 +237,15 @@ export class CpuWasmTrainer implements ITrainerBackend {
 
   public dispose(): void {
     this.disposed = true;
+    this.generation++;
     this.fallbackEngine = null;
-    if (this.master) {
-      try {
-        this.master.worker.postMessage({ id: 0, cmd: 'dispose' });
-      } catch {}
-      try {
-        this.master.worker.terminate();
-      } catch {}
-      this.master = null;
-    }
-    for (const slot of this.poolWorkers) {
-      try {
-        slot.worker.terminate();
-      } catch {}
-    }
+    const slots = this.master ? [this.master, ...this.poolWorkers] : this.poolWorkers;
+    this.master = null;
     this.poolWorkers = [];
+    for (const slot of slots) {
+      for (const request of slot.pending.values()) request.reject(new DOMException('CPU trainer stopped.', 'AbortError'));
+      slot.pending.clear();
+      slot.worker.terminate();
+    }
   }
 }
