@@ -116,7 +116,9 @@ function getNodeModules() {
     }
     if (!nodeFs) {
       try {
-        const req = proc.mainModule?.require || (eval('typeof require !== "undefined"') ? eval('require') : null);
+        const req =
+          proc.mainModule?.require ??
+          (typeof require !== 'undefined' ? require : null);
         if (req) {
           nodeFs = req('fs');
           nodePath = req('path');
