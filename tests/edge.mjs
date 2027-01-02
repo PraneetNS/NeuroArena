@@ -1,6 +1,6 @@
 /**
  * Runs the Cloudflare edition in Cloudflare's local runtime, with PGlite as its database, and checks
- * accounts, R2 files, memories and the shared world:  pnpm test:edge
+ * accounts, PostgreSQL adapter files, memories and the shared world:  pnpm test:edge
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -45,9 +45,10 @@ try {
   check('the Worker reaches the database and creates an account', made.status === 201 && made.cors === SITE, made.status);
   const { token } = made.data;
   const file = Uint8Array.from([78, 65, 76, 82, ...Array(5000).fill(9)]);
-  check('an adapter goes to R2', (await call('/v1/weights/adapter/a', 'PUT', token, file)).status === 200);
+  check('an adapter can be uploaded without an R2 binding', (await call('/v1/weights/adapter/a', 'PUT', token, file)).status === 200);
   check('and comes back whole', Buffer.compare(Buffer.from((await call('/v1/weights/adapter/a', 'GET', token)).data), Buffer.from(file)) === 0);
-  check('its bytes are not in the database', (await db.query('select data from weights'))[0].data === null);
+  const [stored] = await db.query('select data, object_key from weights');
+  check('its bytes are stored in PostgreSQL', stored.object_key === null && Buffer.from(stored.data).equals(Buffer.from(file)));
   const vector = Array.from({ length: 384 }, (_, i) => (i === 7 ? 1 : 0));
   await call('/v1/memories', 'POST', token, { memories: [{ id: crypto.randomUUID(), text: 'met Bit', at: Date.now(), vector }] });
   check('memories are found by meaning', (await call('/v1/memories/search', 'POST', token, { vector })).data.rows?.[0]?.text === 'met Bit');
@@ -69,7 +70,7 @@ try {
   a.ws.close();
   check('leaving is noticed', Boolean(await b.next('left')));
   b.ws.close();
-  check('deleting the account empties R2 as well', (await call('/v1/me', 'DELETE', token)).status === 204);
+  check('deleting the account removes its adapter bytes', (await call('/v1/me', 'DELETE', token)).status === 204 && (await db.query('select 1 from weights')).length === 0);
 } catch (err) {
   check('the run finishes', false, err.message);
 } finally {

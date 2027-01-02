@@ -8,6 +8,7 @@
     "dev": "pnpm --parallel --filter @na/game --filter @na/bench dev",
     "dev:game": "pnpm --filter @na/game dev",
     "dev:server": "pnpm --filter @na/server dev",
+    "start:server:neon": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx apps/server/src/index.ts --require-postgres",
     "dev:bench": "pnpm --filter @na/bench dev",
     "build": "pnpm -r build",
     "build:wasm": "node scripts/build-wasm-kernel.mjs",
@@ -24,6 +25,7 @@
     "format": "prettier --check \"**/*.{ts,js,json,css,html}\""
   },
   "devDependencies": {
+    "@neon/config": "^1.20.2",
     "@typescript-eslint/parser": "^8.72.0",
     "eslint": "^9.20.0",
     "prettier": "^3.5.0",

@@ -14,6 +14,7 @@ pnpm dev:game        # the development build of the game looks for it there
 | Variable | Meaning |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL address from Supabase, Neon or your own server. Required when `NODE_ENV=production`. |
+| `DATABASE_URL_UNPOOLED` | Optional direct PostgreSQL address for migrations. Use the same database and branch as `DATABASE_URL`. |
 | `ALLOWED_ORIGINS` | Sites that may call the service, separated by commas. Default `http://localhost:3000`. |
 | `PORT` | Default `8787`. |
 | `TRUST_PROXY` | Set to `1` behind a host's proxy (Fly, Render, Cloud Run), so rate limits count players, not the proxy. Leave it out otherwise: the header can be forged. |
@@ -21,6 +22,8 @@ pnpm dev:game        # the development build of the game looks for it there
 | `PGLITE_DIR` | Where development data is kept. |
 
 Migrations in `migrations/` run when the service starts. Rate limits are kept in memory per instance.
+
+For Neon, run `neon deploy` from the linked project root to refresh the environment file. Run `npm run start:server:neon` from that root to load `.env` or `.env.local`. The server uses Neon's pooled URL for requests and the direct URL for migrations.
 
 ## Deploy
 

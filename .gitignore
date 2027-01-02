@@ -34,6 +34,8 @@ Desktop.ini
 node_modules/
 dist/
 .npm/
+.env
+.env.local
 
 # Crashlytics / Diagnostics
 sysinfo.txt
@@ -55,3 +57,7 @@ apps/server/.data/
 
 # Local state of the Cloudflare edition
 .wrangler/
+/apps/edge/wrangler.production.toml
+
+# Local Neon project and branch selection
+.neon

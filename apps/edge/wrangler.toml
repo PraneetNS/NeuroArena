@@ -1,4 +1,4 @@
-# The online service on Cloudflare: the same code as apps/server, with R2 for files, Hyperdrive in
+# The online service on Cloudflare: the same code as apps/server, with Hyperdrive in
 # front of PostgreSQL and one Durable Object for the shared world.
 name = "neuroarena"
 main = "src/index.ts"
@@ -16,11 +16,7 @@ class_name = "World"
 tag = "v1"
 new_sqlite_classes = ["World"]
 
-[[r2_buckets]]
-binding = "FILES"
-bucket_name = "neuroarena-adapters"
-
-# Create it with: wrangler hyperdrive create neuroarena --connection-string="postgres://..."
+# Local development uses this test database. Follow README.md for production.
 [[hyperdrive]]
 binding = "DATABASE"
 id = "00000000000000000000000000000000"

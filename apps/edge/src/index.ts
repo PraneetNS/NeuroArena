@@ -9,7 +9,7 @@ import { LIVE_CONNECTIONS, LIVE_HELLO_TIMEOUT_MS, LIVE_MESSAGE_BYTES, Rooms, TIC
 interface Env {
   ALLOWED_ORIGINS: string;
   DATABASE: Hyperdrive;
-  FILES: R2Bucket;
+  FILES?: R2Bucket;
   WORLD: DurableObjectNamespace;
 }
 
@@ -21,7 +21,7 @@ const db: Db = {
   transaction: (run) => current.getStore()!.db.transaction(run),
   close: async () => {}
 };
-const files = (): R2Bucket => current.getStore()!.env.FILES;
+const files = (): R2Bucket => current.getStore()!.env.FILES!;
 const blobs: Blobs = {
   external: true,
   put: async (key, data) => void (await files().put(key, data)),
@@ -39,7 +39,7 @@ export default {
       if (!origins(env).includes(request.headers.get('Origin') ?? '')) return new Response('This site may not connect.', { status: 403 });
       return env.WORLD.get(env.WORLD.idFromName('world')).fetch(request);
     }
-    app ??= createApp({ db, blobs, allowedOrigins: origins(env), clientIp: (c) => c.req.header('CF-Connecting-IP') ?? 'unknown' });
+    app ??= createApp({ db, blobs: env.FILES ? blobs : undefined, allowedOrigins: origins(env), clientIp: (c) => c.req.header('CF-Connecting-IP') ?? 'unknown' });
     const connection = await connectPostgres(env.DATABASE.connectionString);
     try {
       return await current.run({ db: connection, env }, () => app!.fetch(request, env, ctx));

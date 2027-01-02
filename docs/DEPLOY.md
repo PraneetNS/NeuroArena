@@ -2,6 +2,8 @@
 
 This guide details the exact procedures, configuration, and verification steps for deploying NeuroArena to Vercel (or any static hosting platform supporting custom HTTP headers).
 
+For the Neon database, Cloudflare Worker, and the Vercel API URL, see the [production online-service runbook](../apps/edge/README.md#redeploy-production).
+
 ---
 
 ## 1. Architectural Requirements
