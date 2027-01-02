@@ -82,6 +82,8 @@ export const en = {
   category_next_token_distribution: 'Inference // Foundations',
   codex_fine_tuning: 'Domain Adaptation & Fine-Tuning',
   category_fine_tuning: 'Transfer // Domain Adaptation',
+  codex_lora: 'LoRA: Small Add-On Learning',
+  category_lora: 'Transfer // Domain Adaptation',
   codex_replay_buffer: 'Experience Replay & Co-Training',
   category_replay_buffer: 'Transfer // Regularization',
   codex_catastrophic_forgetting: 'Catastrophic Forgetting',

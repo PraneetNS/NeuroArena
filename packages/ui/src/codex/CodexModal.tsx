@@ -10,7 +10,7 @@ import {
   filterCodexEntries,
   formatLeakQuestSummary
 } from '@na/game-core';
-import { BASELINES, PERPLEXITY_CANONICAL, GENERATED_RESULTS, getBpeTokenizer } from '@na/ml-core';
+import { BASELINES, PERPLEXITY_CANONICAL, GENERATED_RESULTS, MODEL_PRESETS, getBpeTokenizer, loraLayout } from '@na/ml-core';
 import { CloseButton, ModalFrame } from '../components/ModalFrame.js';
 import { SlideMarker } from '../components/Segments.js';
 import { tokenStyle } from '../components/tokenStyle.js';
@@ -42,6 +42,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({ isOpen, ...book }) => {
 };
 
 const ALL_ENTRIES = Object.values(CODEX_ENTRIES);
+const LORA_BASE = loraLayout(MODEL_PRESETS.S.config, 1);
+const LORA_NUMBERS_PER_RANK = LORA_BASE.size;
+const LORA_FROZEN_NUMBERS = LORA_BASE.parts.reduce((sum, part) => sum + part.rows * part.cols, 0);
 const CHAPTERS = [...new Set(ALL_ENTRIES.map((entry) => codexCategoryParts(entry.category)[0]))];
 let lastEntry: CodexConceptId = 'token';
 
@@ -88,6 +91,7 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'> & { clearSearch: React.RefO
   });
 
   const [demoMinP, setDemoMinP] = useState<number>(0.15);
+  const [loraRank, setLoraRank] = useState(8);
   const pieces = useMemo(() => {
     const bpe = getBpeTokenizer();
     return Array.from(bpe.encode(sampleText), (id) => ({ id, text: bpe.decode([id]) }));
@@ -1137,6 +1141,27 @@ const Book: React.FC<Omit<CodexModalProps, 'isOpen'> & { clearSearch: React.RefO
                   </div>
                 );
               })()}
+
+              {/* Widget: LoRA rank. The Elder: 4 blocks, and each unit of rank adds 9,216 numbers. */}
+              {currentEntry.id === 'lora' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--na-space-3)' }}>
+                  <label htmlFor="codex-lora-rank" style={{ fontSize: 'var(--na-text-sm)', color: 'var(--na-text-secondary)' }}>
+                    Rank: {loraRank}{loraRank === 8 ? ' (the game uses this)' : ''}
+                  </label>
+                  <input
+                    id="codex-lora-rank" className="na-slider-input" type="range"
+                    min="1" max="64" value={loraRank}
+                    onChange={(e) => setLoraRank(Number(e.target.value))}
+                    style={{ width: '100%', accentColor: 'var(--na-accent)' }}
+                  />
+                  <div style={{ fontSize: 'var(--na-text-lg)', fontFamily: 'var(--na-font-mono)', color: 'var(--na-accent)' }}>
+                    {(loraRank * LORA_NUMBERS_PER_RANK).toLocaleString('en-US')} numbers to learn
+                  </div>
+                  <div style={{ fontSize: 'var(--na-text-xs)', color: 'var(--na-muted)' }}>
+                    The tables it adjusts hold {LORA_FROZEN_NUMBERS.toLocaleString('en-US')} numbers. The add-on is {((loraRank * LORA_NUMBERS_PER_RANK / LORA_FROZEN_NUMBERS) * 100).toFixed(1)}% of that.
+                  </div>
+                </div>
+              )}
 
               {/* Widget: Domain Adaptation & Fine-Tuning */}
               {currentEntry.id === 'fine_tuning' && (

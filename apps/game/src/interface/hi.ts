@@ -84,6 +84,8 @@ export default {
   category_next_token_distribution: 'अनुमान // मूल बातें',
   codex_fine_tuning: 'नए क्षेत्र के लिए अनुकूलन और फ़ाइन-ट्यूनिंग',
   category_fine_tuning: 'ज्ञान हस्तांतरण // क्षेत्र के अनुसार अनुकूलन',
+  codex_lora: 'LoRA: छोटे जोड़ से नई सीख',
+  category_lora: 'ज्ञान हस्तांतरण // क्षेत्र के अनुसार अनुकूलन',
   codex_replay_buffer: 'अनुभव दोहराना और संयुक्त प्रशिक्षण',
   category_replay_buffer: 'ज्ञान हस्तांतरण // नियमितीकरण',
   codex_catastrophic_forgetting: 'पहले सीखी गई बातें अचानक भूलना',
