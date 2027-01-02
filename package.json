@@ -28,6 +28,7 @@
     "@neon/config": "^1.20.2",
     "@typescript-eslint/parser": "^8.72.0",
     "eslint": "^9.20.0",
+    "playwright": "1.66.1",
     "prettier": "^3.5.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",

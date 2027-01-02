@@ -1,0 +1,29 @@
+name: Production browser smoke
+
+on:
+  repository_dispatch:
+    types: [vercel.deployment.promoted]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-cloud-save:
+    if: >-
+      (github.event_name == 'repository_dispatch' &&
+       github.event.client_payload.environment == 'production' &&
+       github.event.client_payload.project.id == 'prj_tMXyQOY4Zgcryi0NFophA2IARxAB') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.16.1
+      - run: pnpm install --frozen-lockfile
+      - run: node tests/production-smoke.mjs
