@@ -1,0 +1,21 @@
+name = "neuroarena"
+main = "src/index.ts"
+account_id = "REPLACE_WITH_CLOUDFLARE_ACCOUNT_ID"
+workers_dev = true
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ALLOWED_ORIGINS = "https://neuroarena.in,https://www.neuroarena.in"
+
+[[durable_objects.bindings]]
+name = "WORLD"
+class_name = "World"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["World"]
+
+[[hyperdrive]]
+binding = "DATABASE"
+id = "REPLACE_WITH_HYPERDRIVE_ID"

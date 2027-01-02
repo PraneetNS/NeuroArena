@@ -8,12 +8,21 @@ import { attachLive } from './live.js';
 import type { Server } from 'node:http';
 import { connectPostgres, migrate, openPglite } from './db.js';
 
-const { DATABASE_URL, PORT = '8787', ALLOWED_ORIGINS = 'http://localhost:3000', TRUST_PROXY, NODE_ENV, PGLITE_DIR, S3_ENDPOINT, S3_BUCKET, S3_KEY_ID, S3_SECRET, S3_REGION } = process.env;
-if (!DATABASE_URL && NODE_ENV === 'production') throw new Error('DATABASE_URL is not set.');
+const { DATABASE_URL, DATABASE_URL_UNPOOLED, PORT = '8787', ALLOWED_ORIGINS = 'http://localhost:3000', TRUST_PROXY, NODE_ENV, PGLITE_DIR, S3_ENDPOINT, S3_BUCKET, S3_KEY_ID, S3_SECRET, S3_REGION } = process.env;
+if (!DATABASE_URL && (NODE_ENV === 'production' || process.argv.includes('--require-postgres'))) {
+  throw new Error('DATABASE_URL is not set.');
+}
 
 const db = DATABASE_URL ? await connectPostgres(DATABASE_URL) : await openPglite(PGLITE_DIR ?? fileURLToPath(new URL('../.data', import.meta.url)));
-const applied = await migrate(db);
-if (applied.length > 0) console.log(`Applied ${applied.join(', ')}`);
+const migrationDb = DATABASE_URL && DATABASE_URL_UNPOOLED && DATABASE_URL_UNPOOLED !== DATABASE_URL
+  ? await connectPostgres(DATABASE_URL_UNPOOLED)
+  : db;
+try {
+  const applied = await migrate(migrationDb);
+  if (applied.length > 0) console.log(`Applied ${applied.join(', ')}`);
+} finally {
+  if (migrationDb !== db) await migrationDb.close();
+}
 
 const allowedOrigins = ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
 const app = createApp({
