@@ -13,7 +13,7 @@
  * online and use the stored response offline. Navigation has a cached shell fallback.
  */
 
-const CACHE_VERSION = 'neuroarena-v2';
+const CACHE_VERSION = 'neuroarena-v3';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -26,7 +26,11 @@ const PRECACHE_URLS = [
   '/data/starter_val_text.txt',
   '/assets/train_tokens_174k.bin',
   '/assets/val_tokens_215k.bin',
-  '/models/character.glb'
+  '/models/character.glb',
+  '/manifest.webmanifest',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-maskable-512.png'
 ];
 
 self.addEventListener('install', (event) => {
