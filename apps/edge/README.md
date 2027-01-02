@@ -36,7 +36,7 @@ Confirm the dry run lists the production `DATABASE` and `WORLD` bindings. After 
 
 In the Vercel `neuro-arena` project, set the Production variable `VITE_ONLINE_URL` to `https://neuroarena.savantpraneet.workers.dev`. This is a public build-time setting. Create a new production deployment or redeploy the current source build so Vite picks up the value. A Worker-only release at the same URL can keep the current frontend deployment.
 
-Verify at [neuroarena.in](https://neuroarena.in). Create a disposable account, save from the game, then sign in with its recovery code in a fresh browser profile and restore the save. Delete the disposable account afterward.
+The [Production browser smoke workflow](../../.github/workflows/production-browser-smoke.yml) runs after Vercel promotes a deployment of this project to production. It saves from [neuroarena.in](https://neuroarena.in), restores the same data after recovery-code sign-in in a fresh Chrome context, and deletes its disposable account. Find the result in GitHub Actions. To test the current live release on demand, run the workflow from `main` or run `node tests/production-smoke.mjs` locally with Chrome installed.
 
 For an installation with adapters in R2, include its existing `[[r2_buckets]]` binding named `FILES` in the Wrangler config so the Worker can continue to serve those files.
 
